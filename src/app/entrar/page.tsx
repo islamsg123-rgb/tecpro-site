@@ -14,7 +14,7 @@ type Props = { searchParams: Promise<{ erro?: string; continuar?: string }> };
  * Tela de login da Área do aluno.
  * Visual: lado esquerdo com a foto real da sala de aula da Tecpro (que já traz o logo, sem alteração),
  * lado direito com o formulário de entrar em dois passos (FormularioEntrar, sem mudança na lógica).
- * No celular: faixa azul com a foto (logo) e boas-vindas, e o cartão de entrar logo abaixo, subindo por cima da faixa.
+ * No celular: faixa azul curta com o logo pequeno e a frase (sem a foto), e o cartão de entrar logo abaixo, subindo por cima da faixa.
  */
 export default async function Entrar({ searchParams }: Props) {
   if (await alunoLogado()) redirect("/minha-conta");
@@ -22,13 +22,13 @@ export default async function Entrar({ searchParams }: Props) {
   return (
     <section className="bg-marca-50 lg:grid lg:min-h-[calc(100vh-72px)] lg:grid-cols-[1.05fr_1fr]">
       {/* Lado da marca (computador) / faixa do topo (celular) */}
-      <div className="relative overflow-hidden bg-marca-900 px-5 pb-28 pt-8 text-white sm:px-10 lg:flex lg:flex-col lg:justify-center lg:px-14 lg:py-14">
+      <div className="relative overflow-hidden bg-marca-900 px-5 pb-24 pt-6 text-white sm:px-10 lg:flex lg:flex-col lg:justify-center lg:px-14 lg:py-14">
         {/* Faixa diagonal laranja, a mesma "fita" do chapéu de formatura do logo */}
         <span aria-hidden className="absolute -right-24 top-0 hidden h-full w-40 rotate-[14deg] bg-laranja-500/90 lg:block" />
         <span aria-hidden className="absolute -right-10 top-0 hidden h-full w-3 rotate-[14deg] bg-laranja-500/40 lg:block" />
 
         {/* Foto real da sala de aula da Tecpro (com o logo), como uma foto impressa */}
-        <figure className="relative mx-auto max-w-md -rotate-[1.5deg] rounded-md bg-white p-2 pb-2.5 shadow-2xl shadow-black/40 lg:mx-0 lg:max-w-lg lg:p-2.5 lg:pb-3">
+        <figure className="relative mx-auto hidden max-w-md -rotate-[1.5deg] lg:block rounded-md bg-white p-2 pb-2.5 shadow-2xl shadow-black/40 lg:mx-0 lg:max-w-lg lg:p-2.5 lg:pb-3">
           <Image
             src="/tecpro-sala.jpg"
             alt="Tecpro Multi Ensino: sala de aula com alunos nos computadores"
@@ -43,9 +43,18 @@ export default async function Entrar({ searchParams }: Props) {
           </figcaption>
         </figure>
 
-        <div className="relative mt-7 lg:mt-12">
+        <div className="relative lg:mt-12">
+          {/* No celular a foto some (para o cartão não descer demais): fica só o logo pequeno */}
+          <Image
+            src="/logo-tecpro-transparente.png"
+            alt="Tecpro Multi Ensino"
+            width={453}
+            height={165}
+            priority
+            className="mb-4 h-11 w-auto lg:hidden"
+          />
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-laranja-400">Área do aluno</p>
-          <h2 className="mt-2 max-w-md text-3xl font-extrabold leading-[1.1] sm:text-4xl lg:text-5xl">
+          <h2 className="mt-2 max-w-md text-2xl font-extrabold leading-[1.15] sm:text-4xl lg:text-5xl">
             Seu lugar de estudo continua <span className="text-laranja-500">aberto.</span>
           </h2>
           <p className="mt-4 hidden max-w-sm text-base text-slate-300 sm:block lg:text-lg">
@@ -55,7 +64,7 @@ export default async function Entrar({ searchParams }: Props) {
       </div>
 
       {/* Formulário */}
-      <div className="relative -mt-20 flex items-start justify-center px-4 pb-16 lg:mt-0 lg:items-center lg:py-16">
+      <div className="relative -mt-16 flex items-start justify-center px-4 pb-16 lg:mt-0 lg:items-center lg:py-16">
         <div className="w-full max-w-md">
           <div className="overflow-hidden rounded-3xl bg-white shadow-xl shadow-marca-900/10 ring-1 ring-slate-200">
             <div aria-hidden className="h-1.5 bg-laranja-500" />
