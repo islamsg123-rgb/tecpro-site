@@ -1,50 +1,83 @@
 import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { alunoLogado, loginEmDemonstracao } from "@/lib/auth";
 import { urlSupabase } from "@/lib/supabase-url";
 import { FormularioEntrar } from "@/components/aluno/FormularioEntrar";
-import { IconeCertificado, IconeGrafico, IconePlay } from "@/components/Icones";
 
 export const metadata: Metadata = { title: "Entrar", robots: { index: false } };
 
 type Props = { searchParams: Promise<{ erro?: string; continuar?: string }> };
 
+/**
+ * Tela de login da Área do aluno.
+ * Visual: lado esquerdo com a foto real da sala de aula da Tecpro (que já traz o logo, sem alteração),
+ * lado direito com o formulário de entrar em dois passos (FormularioEntrar, sem mudança na lógica).
+ * No celular: faixa azul com a foto (logo) e boas-vindas, e o cartão de entrar logo abaixo, subindo por cima da faixa.
+ */
 export default async function Entrar({ searchParams }: Props) {
   if (await alunoLogado()) redirect("/minha-conta");
   const { erro, continuar } = await searchParams;
   return (
-    <section className="grid min-h-[calc(100vh-72px)] lg:grid-cols-2">
-      <div className="relative hidden overflow-hidden bg-marca-900 p-14 text-white lg:flex lg:flex-col lg:justify-center">
-        <div className="fundo-grade absolute inset-0" />
-        <div className="absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-laranja-500/20 blur-[100px]" />
-        <div className="relative max-w-md">
-          <h2 className="text-4xl font-extrabold leading-tight">Bem-vindo de volta! Seus estudos continuam daqui.</h2>
-          <ul className="mt-10 space-y-5 text-slate-300">
-            {[
-              { I: IconePlay, t: "Continue de onde parou" },
-              { I: IconeGrafico, t: "Acompanhe seu progresso em cada curso" },
-              { I: IconeCertificado, t: "Emita seus certificados" },
-            ].map(({ I, t }) => (
-              <li key={t} className="flex items-center gap-4">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-laranja-500"><I /></span>
-                {t}
-              </li>
-            ))}
-          </ul>
+    <section className="bg-marca-50 lg:grid lg:min-h-[calc(100vh-72px)] lg:grid-cols-[1.05fr_1fr]">
+      {/* Lado da marca (computador) / faixa do topo (celular) */}
+      <div className="relative overflow-hidden bg-marca-900 px-5 pb-28 pt-8 text-white sm:px-10 lg:flex lg:flex-col lg:justify-center lg:px-14 lg:py-14">
+        {/* Faixa diagonal laranja, a mesma "fita" do chapéu de formatura do logo */}
+        <span aria-hidden className="absolute -right-24 top-0 hidden h-full w-40 rotate-[14deg] bg-laranja-500/90 lg:block" />
+        <span aria-hidden className="absolute -right-10 top-0 hidden h-full w-3 rotate-[14deg] bg-laranja-500/40 lg:block" />
+
+        {/* Foto real da sala de aula da Tecpro (com o logo), como uma foto impressa */}
+        <figure className="relative mx-auto max-w-md -rotate-[1.5deg] rounded-md bg-white p-2 pb-2.5 shadow-2xl shadow-black/40 lg:mx-0 lg:max-w-lg lg:p-2.5 lg:pb-3">
+          <Image
+            src="/tecpro-sala.jpg"
+            alt="Tecpro Multi Ensino: sala de aula com alunos nos computadores"
+            width={1920}
+            height={1080}
+            priority
+            className="aspect-video w-full rounded-sm object-cover"
+          />
+          <figcaption className="mt-2 flex items-center justify-between px-1 text-[11px] text-slate-500 lg:mt-2.5 lg:text-xs">
+            <span>Nossa sala de aula</span>
+            <span className="font-semibold text-marca-900">Agora também online</span>
+          </figcaption>
+        </figure>
+
+        <div className="relative mt-7 lg:mt-12">
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-laranja-400">Área do aluno</p>
+          <h2 className="mt-2 max-w-md text-3xl font-extrabold leading-[1.1] sm:text-4xl lg:text-5xl">
+            Seu lugar de estudo continua <span className="text-laranja-500">aberto.</span>
+          </h2>
+          <p className="mt-4 hidden max-w-sm text-base text-slate-300 sm:block lg:text-lg">
+            Entre para assistir às aulas, fazer as provas e baixar seus certificados.
+          </p>
         </div>
       </div>
-      <div className="flex items-center justify-center px-4 py-16">
-        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-xl shadow-marca-900/5 sm:p-10">
-          {continuar && (
-            <p className="mb-6 rounded-2xl bg-laranja-500/15 p-4 text-sm font-semibold text-marca-900">
-              Entre com o seu e-mail para continuar o curso de onde parou. Seu progresso está salvo.
-            </p>
-          )}
-          <FormularioEntrar
-            demonstracao={loginEmDemonstracao}
-            erroLink={erro === "link"}
-            supabase={loginEmDemonstracao ? undefined : { url: urlSupabase()!, chave: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY! }}
-          />
+
+      {/* Formulário */}
+      <div className="relative -mt-20 flex items-start justify-center px-4 pb-16 lg:mt-0 lg:items-center lg:py-16">
+        <div className="w-full max-w-md">
+          <div className="overflow-hidden rounded-3xl bg-white shadow-xl shadow-marca-900/10 ring-1 ring-slate-200">
+            <div aria-hidden className="h-1.5 bg-laranja-500" />
+            <div className="p-7 sm:p-10">
+              {continuar && (
+                <p className="mb-6 rounded-2xl bg-laranja-500/15 p-4 text-sm font-semibold text-marca-900">
+                  Entre com o seu e-mail para continuar o curso de onde parou. Seu progresso está salvo.
+                </p>
+              )}
+              <FormularioEntrar
+                demonstracao={loginEmDemonstracao}
+                erroLink={erro === "link"}
+                supabase={loginEmDemonstracao ? undefined : { url: urlSupabase()!, chave: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY! }}
+              />
+            </div>
+          </div>
+          <p className="mt-6 text-center text-sm text-slate-600">
+            Ainda não é aluno?{" "}
+            <Link href="/cursos?tipo=gratuitos" className="font-semibold text-marca-700 underline decoration-laranja-500 decoration-2 underline-offset-4 hover:text-marca-900">
+              Conheça os cursos gratuitos
+            </Link>
+          </p>
         </div>
       </div>
     </section>
