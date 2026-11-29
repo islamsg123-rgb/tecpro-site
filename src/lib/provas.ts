@@ -34,9 +34,22 @@ export function provaDaAula(cursoNome: string, posicao: number, titulo: string):
   }));
 }
 
+/**
+ * Nota mínima: provas curtas (de cada aula) exigem acertar todas; provas longas
+ * (mais de 10 perguntas, as provas finais) passam com 70%. Decisão do Islam em 2026-11-29.
+ */
+export const LIMITE_PROVA_LONGA = 10;
+export const PCT_MINIMO_PROVA_LONGA = 0.7;
+export function minimoParaAprovar(total: number): number {
+  return total > LIMITE_PROVA_LONGA ? Math.ceil(PCT_MINIMO_PROVA_LONGA * total) : total;
+}
+
 export interface ResultadoProva {
   acertos: number;
   total: number;
+  /** Quantos acertos precisa para passar. */
+  minimo: number;
+  aprovado: boolean;
   /** Índice da alternativa certa de cada pergunta (só depois de enviar). */
   corretas: number[];
   respostas: number[];
@@ -56,5 +69,6 @@ export function corrigir(cursoNome: string, posicao: number, titulo: string, res
     return alts.slice(0, c).filter((a) => a && a.trim()).length;
   });
   const acertos = corretas.filter((c, i) => respostas[i] === c).length;
-  return { acertos, total: ps.length, corretas, respostas };
+  const minimo = minimoParaAprovar(ps.length);
+  return { acertos, total: ps.length, minimo, aprovado: acertos >= minimo, corretas, respostas };
 }

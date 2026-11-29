@@ -97,7 +97,7 @@ export async function corrigirProva(
     return v === null ? -1 : Number(v);
   });
   const r = corrigir(c.curso.nome, i, c.aulas[i].titulo, respostas);
-  if (r && r.acertos === r.total) await marcarEtapa(aluno.email, c.curso.id, aulaId, "prova");
+  if (r?.aprovado) await marcarEtapa(aluno.email, c.curso.id, aulaId, "prova");
   return r;
 }
 
