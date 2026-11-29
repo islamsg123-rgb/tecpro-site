@@ -7,8 +7,8 @@ import type { PerguntaPublica, ResultadoProva } from "@/lib/provas";
 const LETRAS = ["A", "B", "C", "D", "E", "F"];
 
 export function ProvaAula({
-  slug, aulaId, perguntas, jaAprovado = false, onAprovado,
-}: { slug: string; aulaId: string; perguntas: PerguntaPublica[]; jaAprovado?: boolean; onAprovado?: () => void }) {
+  slug, aulaId, perguntas, jaAprovado = false, onAprovado, faltaVideo = false,
+}: { slug: string; aulaId: string; perguntas: PerguntaPublica[]; jaAprovado?: boolean; onAprovado?: () => void; faltaVideo?: boolean }) {
   const [resultado, enviar, enviando] = useActionState(corrigirProva, null);
   const [tentativa, setTentativa] = useState(0);
   const [descartado, setDescartado] = useState<ResultadoProva | null>(null);
@@ -28,7 +28,7 @@ export function ProvaAula({
 
       {r && (
         <div className={`mt-5 rounded-2xl p-4 font-semibold ${aprovado ? "bg-green-50 text-green-800" : "bg-amber-50 text-amber-900"}`}>
-          Você acertou {r.acertos} de {r.total}. {aprovado ? "Muito bem! Prova aprovada." : "Para liberar a próxima aula você precisa acertar todas. Reveja a aula e refaça a prova."}
+          Você acertou {r.acertos} de {r.total}. {aprovado ? (faltaVideo ? "Muito bem! Prova aprovada. Agora falta só assistir a pelo menos 80% do vídeo da aula." : "Muito bem! Prova aprovada. Clique no botão abaixo para ir à próxima aula.") : "Para liberar a próxima aula você precisa acertar todas. Reveja a aula e refaça a prova."}
         </div>
       )}
 

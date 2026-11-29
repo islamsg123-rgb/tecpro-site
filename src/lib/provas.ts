@@ -45,8 +45,16 @@ export interface ResultadoProva {
 export function corrigir(cursoNome: string, posicao: number, titulo: string, respostas: number[]): ResultadoProva | null {
   const ps = perguntasDaAula(cursoNome, posicao, titulo);
   if (!ps.length) return null;
-  // índices relativos às alternativas não vazias (as mesmas mostradas ao aluno)
-  const corretas = ps.map(([, alts, c]) => alts.slice(0, c).filter((a) => a && a.trim()).length);
+  // Algumas provas da Escola Avançada repetem o texto da alternativa certa em duas letras.
+  // Quem marcou a cópia com o mesmo texto também acertou.
+  const corretas = ps.map(([, alts, c], i) => {
+    const visiveis = alts.filter((a) => a && a.trim());
+    const certa = alts[c]?.trim().toLowerCase();
+    const r = respostas[i];
+    if (certa && r >= 0 && visiveis[r]?.trim().toLowerCase() === certa) return r;
+    // índice relativo às alternativas não vazias (as mesmas mostradas ao aluno)
+    return alts.slice(0, c).filter((a) => a && a.trim()).length;
+  });
   const acertos = corretas.filter((c, i) => respostas[i] === c).length;
   return { acertos, total: ps.length, corretas, respostas };
 }
