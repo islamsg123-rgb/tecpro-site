@@ -135,7 +135,23 @@ export interface LinhaVisita {
   criadoEm: string;
 }
 const gv = globalThis as unknown as { __visitasDemo?: LinhaVisita[] };
-const visitasDemo = () => (gv.__visitasDemo ??= []);
+const visitasDemo = () => (gv.__visitasDemo ??= process.env.FOTOS_DEMO ? exemploVisitas() : []);
+
+/** Só para as prévias (modo demonstração com FOTOS_DEMO). */
+function exemploVisitas(): LinhaVisita[] {
+  const r: LinhaVisita[] = [];
+  const add = (n: number, canal: Canal, anuncio: boolean, campanha = "") => {
+    for (let i = 0; i < n; i++) r.push({ dia: diaBR(Date.now() - (i % 6) * 86400_000), visitante: `v${r.length}`, canal, anuncio, campanha, site: "", entrada: "/", email: null, criadoEm: new Date().toISOString() });
+  };
+  add(184, "instagram", false, "bio-do-instagram");
+  add(392, "instagram", true, "anuncio-excel-novembro");
+  add(61, "whatsapp", false, "grupo-de-maes-do-bairro");
+  add(12, "facebook", false, "pagina-do-facebook");
+  add(140, "google", false);
+  add(48, "instagram", false);
+  add(260, "direto", false);
+  return r;
+}
 
 export async function registrarVisita(visitante: string, email: string | null, o: OrigemVisita): Promise<void> {
   const linha: LinhaVisita = {

@@ -55,7 +55,23 @@ async function origemDaCobranca(cobrancaId: string): Promise<Origem | null> {
   return (data?.valor as Origem | undefined) ?? null;
 }
 const g = globalThis as unknown as { __avisosVendaDemo?: AvisoVenda[] };
-const demo = (g.__avisosVendaDemo ??= []);
+const demo = (g.__avisosVendaDemo ??= process.env.FOTOS_DEMO ? exemploVendas() : []);
+
+/** Só para as prévias (modo demonstração com FOTOS_DEMO). */
+function exemploVendas(): AvisoVenda[] {
+  const r: AvisoVenda[] = [];
+  const add = (n: number, item: string, valor: number, origem: Origem | null) => {
+    for (let i = 0; i < n; i++) r.push({ cobrancaId: `ex${r.length}`, valorCentavos: valor, nome: "Cliente", item, em: new Date(Date.now() - (r.length + 1) * 5 * 3600e3).toISOString(), origem });
+  };
+  add(4, "Certificado de Excel", 3790, { canal: "instagram", anuncio: false, campanha: "bio-do-instagram" });
+  add(2, "Excel Avançado", 9790, { canal: "instagram", anuncio: false, campanha: "bio-do-instagram" });
+  add(9, "Certificado de Excel", 3790, { canal: "instagram", anuncio: true, campanha: "anuncio-excel-novembro" });
+  add(3, "Certificado (pacote com 3)", 8990, { canal: "instagram", anuncio: true, campanha: "anuncio-excel-novembro" });
+  add(3, "Certificado de Informática", 3790, { canal: "whatsapp", anuncio: false, campanha: "grupo-de-maes-do-bairro" });
+  add(2, "Certificado de Excel", 3790, { canal: "google", anuncio: false });
+  add(5, "Certificado de Informática", 3790, null);
+  return r;
+}
 
 /** Registra a venda. Nunca derruba a liberação do curso: se der erro, só registra no log. */
 export async function registrarAvisoVenda(

@@ -20,6 +20,7 @@ import { salvarContatoAluno, salvarLocalidadeAluno } from "@/lib/dados/painel";
 import { opcoesParcelas as parcelasPara } from "@/lib/config-loja";
 import { contarUsoCupom, registrarCarrinho } from "@/lib/dados/carrinhos";
 import { COOKIE_CONTATO_CHECKOUT } from "@/lib/online-cookie";
+import { registrarCadastroGratis } from "@/lib/dados/links-divulgacao";
 import type { Curso } from "@/lib/types";
 import {
   cartaoValido, cepValido, cpfValido, emailValido, soDigitos, telefoneValido, validadeValida,
@@ -243,6 +244,8 @@ export async function matricularGratis(_anterior: EstadoGratis, f: FormData): Pr
     await salvarContatoAluno(comprador.email, comprador.cpf, comprador.telefone).catch((e) => console.warn("[matricula-gratis] cpf/celular", e));
     await salvarLocalidadeAluno(comprador.email, cidade, estado).catch((e) => console.warn("[matricula-gratis] cidade/estado", e));
     await registrarCarrinho({ email: comprador.email, cursoId: curso.id, tipo: "curso", etapa: "matriculado", valorCentavos: 0 });
+    // De onde veio quem se cadastrou (painel > De onde vêm as vendas > Seus links de divulgação).
+    await registrarCadastroGratis(comprador.email, curso.id, origemDoCookie((await cookies()).get(COOKIE_ORIGEM)?.value));
   } catch (e) {
     console.error("[matricula-gratis]", e);
     return { erro: "Não conseguimos concluir a matrícula agora. Tente novamente em alguns minutos." };
