@@ -13,7 +13,8 @@ import { createSign } from "node:crypto";
  *   A Vercel entrega um token OIDC a cada chamada (cabeçalho x-vercel-oidc-token); o Google troca por um acesso de leitura.
  * Alternativa: GA_CREDENCIAIS com o .json de uma chave de conta de serviço.
  *
- * Loja x portal: o site manda os eventos "na_loja" e "no_portal" junto de cada página vista (GoogleAnalytics.tsx).
+ * Loja x portal: o site grava a propriedade do usuário "area_site" (loja/portal) em cada página vista (GoogleAnalytics.tsx),
+ * registrada no GA4 como dimensão personalizada de usuário "area_site" (o tempo real não cruza eventName com usuários).
  */
 
 const PROPRIEDADE = process.env.GA_PROPRIEDADE_ID?.trim().replace(/^properties\//, "");
@@ -159,18 +160,28 @@ export async function onlineDoGA(forcar = false, oidc?: string | null): Promise<
     { name: "agora", startMinutesAgo: 4, endMinutesAgo: 0 },
     { name: "meia", startMinutesAgo: 29, endMinutesAgo: 0 },
   ];
-  const [porArea, total, paginas, aparelhos, cidades] = await Promise.all([
-    relatorio(token, {
-      dimensions: [{ name: "eventName" }],
-      metrics: [{ name: "activeUsers" }],
-      minuteRanges: faixas,
-      dimensionFilter: { filter: { fieldName: "eventName", inListFilter: { values: ["na_loja", "no_portal"] } } },
-    }),
-    relatorio(token, { metrics: [{ name: "activeUsers" }], minuteRanges: faixas }),
-    relatorio(token, { dimensions: [{ name: "unifiedScreenName" }], metrics: [{ name: "activeUsers" }], limit: 10 }),
-    relatorio(token, { dimensions: [{ name: "deviceCategory" }], metrics: [{ name: "activeUsers" }] }),
-    relatorio(token, { dimensions: [{ name: "city" }], metrics: [{ name: "activeUsers" }], limit: 8 }),
+  // Cada consulta separada: se uma falhar, as outras ainda aparecem (e o erro fica no log com o nome dela).
+  const pedir = async (nome: string, pedido: Record<string, unknown>): Promise<Linha[] | null> => {
+    try {
+      return await relatorio(token, pedido);
+    } catch (e) {
+      console.error(`[online-ga] ${nome}:`, e instanceof Error ? e.message : e);
+      return null;
+    }
+  };
+  const [porAreaUsuario, total, paginas, aparelhos, cidades] = await Promise.all([
+    // "area_site" é a propriedade do usuário (loja/portal) registrada como dimensão personalizada no GA4.
+    pedir("area", { dimensions: [{ name: "customUser:area_site" }], metrics: [{ name: "activeUsers" }], minuteRanges: faixas }),
+    pedir("total", { metrics: [{ name: "activeUsers" }], minuteRanges: faixas }),
+    pedir("paginas", { dimensions: [{ name: "unifiedScreenName" }], metrics: [{ name: "activeUsers" }], limit: 10 }),
+    pedir("aparelhos", { dimensions: [{ name: "deviceCategory" }], metrics: [{ name: "activeUsers" }] }),
+    pedir("cidades", { dimensions: [{ name: "city" }], metrics: [{ name: "activeUsers" }], limit: 8 }),
   ]);
+  if (!total) throw new Error("Analytics não respondeu o total");
+  const porArea = (porAreaUsuario ?? []).map((l) => ({
+    ...l,
+    dimensionValues: [{ value: dim(l) === "portal" ? "no_portal" : dim(l) === "loja" ? "na_loja" : dim(l) }, ...(l.dimensionValues ?? []).slice(1)],
+  }));
   // Com minuteRanges, o Google acrescenta a dimensão "dateRange" (nome da faixa) no fim de cada linha.
   const faixa = (l: Linha) => l.dimensionValues?.[l.dimensionValues.length - 1]?.value ?? "";
   const somar = (linhas: Linha[], f: string, evento?: string) =>
@@ -180,9 +191,9 @@ export async function onlineDoGA(forcar = false, oidc?: string | null): Promise<
   const dados: OnlineGA = {
     agora: { total: somar(total, "agora"), loja: somar(porArea, "agora", "na_loja"), portal: somar(porArea, "agora", "no_portal") },
     meiaHora: { total: somar(total, "meia"), loja: somar(porArea, "meia", "na_loja"), portal: somar(porArea, "meia", "no_portal") },
-    paginas: lista(paginas, (t) => (/^Tecpro Multi Ensino\s*\|/.test(t) ? "Página inicial" : t.replace(/\s*\|\s*Tecpro Multi Ensino$/, ""))),
-    aparelhos: lista(aparelhos, (a) => NOME_APARELHO[a] ?? a),
-    cidades: lista(cidades, (c) => (c === "(not set)" ? "Não identificada" : c)),
+    paginas: lista(paginas ?? [], (t) => (/^Tecpro Multi Ensino\s*\|/.test(t) ? "Página inicial" : t.replace(/\s*\|\s*Tecpro Multi Ensino$/, ""))),
+    aparelhos: lista(aparelhos ?? [], (a) => NOME_APARELHO[a] ?? a),
+    cidades: lista(cidades ?? [], (c) => (c === "(not set)" ? "Não identificada" : c)),
     atualizadoEm: new Date().toISOString(),
   };
   g.__gaCache = { em: Date.now(), dados };

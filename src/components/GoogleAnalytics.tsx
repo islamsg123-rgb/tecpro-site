@@ -42,9 +42,12 @@ export function GoogleAnalytics() {
   // Cada troca de página conta como uma visualização.
   useEffect(() => {
     if (!id || pathname.startsWith("/admin")) return;
+    const portal = pathname.startsWith("/minha-conta");
+    // Para o "Online agora" do painel separar loja e portal do aluno (lido do Analytics em tempo real):
+    // propriedade do usuário "area_site" (dimensão personalizada no GA4) + evento na_loja/no_portal.
+    (window as Janela).gtag?.("set", "user_properties", { area_site: portal ? "portal" : "loja" });
     (window as Janela).gtag?.("event", "page_view", { page_path: pathname, page_location: window.location.href, page_title: document.title });
-    // Para o "Online agora" do painel separar loja e portal do aluno (lido do Analytics em tempo real).
-    (window as Janela).gtag?.("event", pathname.startsWith("/minha-conta") ? "no_portal" : "na_loja");
+    (window as Janela).gtag?.("event", portal ? "no_portal" : "na_loja");
   }, [id, pathname]);
 
   return null;
