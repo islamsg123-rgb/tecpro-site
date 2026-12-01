@@ -2,7 +2,7 @@ import { CNPJ_TECPRO } from "./site";
 
 /**
  * Termos de uso e Política de privacidade: o texto fica aqui para aparecer igual
- * nas páginas /termos e /privacidade e na janela "Ler os termos" da inscrição.
+ * nas páginas /termos e /privacidade e na janela dos termos na inscrição.
  *
  * Ao mudar qualquer texto, troque VERSAO_TERMOS (data da mudança). Cada aluno fica
  * registrado com a versão que aceitou (painel > ficha do aluno).

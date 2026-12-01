@@ -11,9 +11,6 @@ import { ESTADOS } from "@/lib/estados";
 import { AvisoVisivel } from "../AvisoVisivel";
 import { CaixaTermos } from "./CaixaTermos";
 
-/** Linha curta, em letra pequena, embaixo da caixinha (o principal da regra dos cursos grátis). */
-const RESUMO_GRATIS = "Nos cursos grátis, o certificado é opcional e pago ao final. Sem ele, o acesso fica disponível por 30 dias após concluir.";
-
 /** Matrícula em curso gratuito: só os dados do aluno, sem pagamento. */
 export function FormularioGratis({ cursoId, nomeInicial, emailInicial, cidadeInicial, estadoInicial, cpfInicial, telefoneInicial }: {
   cursoId: string; nomeInicial?: string; emailInicial?: string; cidadeInicial?: string; estadoInicial?: string; cpfInicial?: string; telefoneInicial?: string;
@@ -81,7 +78,7 @@ export function FormularioGratis({ cursoId, nomeInicial, emailInicial, cidadeIni
           </label>
           <Campo nome="cidade" rotulo="Cidade" autoComplete="address-level2" defaultValue={cidadeInicial} erro={e.cidade} required />
         </div>
-        <CaixaTermos erro={e.termos} resumo={RESUMO_GRATIS} />
+        <CaixaTermos erro={e.termos} />
       </fieldset>
 
       {estado.erro && (

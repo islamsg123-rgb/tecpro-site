@@ -6,13 +6,11 @@ import { SECOES_PRIVACIDADE, SECOES_TERMOS, VERSAO_TERMOS, versaoPorExtenso, typ
 type Aba = "termos" | "privacidade";
 
 /**
- * Caixinha obrigatória da inscrição ("Li e concordo...") + botão "Ler os termos",
- * que abre os Termos e a Política de privacidade numa janela, sem sair da inscrição.
+ * Caixinha obrigatória da inscrição ("Li e concordo com os Termos de uso e a Política de privacidade").
+ * Clicar em "Termos de uso" ou "Política de privacidade" abre os Termos e a Política de privacidade numa janela, sem sair da inscrição.
  * O formulário envia "termos=on" e a versão aceita; o servidor confere e registra o aceite.
- *
- * resumo: linha curta em letra pequena com o principal da regra dos cursos grátis.
  */
-export function CaixaTermos({ erro, resumo }: { erro?: string; resumo?: string }) {
+export function CaixaTermos({ erro }: { erro?: string }) {
   const [marcado, setMarcado] = useState(false);
   const [aba, setAba] = useState<Aba | null>(null);
 
@@ -29,21 +27,12 @@ export function CaixaTermos({ erro, resumo }: { erro?: string; resumo?: string }
           className="mt-0.5 h-4 w-4 shrink-0 accent-[#011749]"
         />
         <span>
-          Li e concordo com os <strong className="font-semibold text-slate-700">Termos de uso</strong> e a{" "}
-          <strong className="font-semibold text-slate-700">Política de privacidade</strong>.
-          {resumo && <span className="mt-1 block text-xs leading-relaxed text-slate-500">{resumo}</span>}
+          Li e concordo com os{" "}
+          <button type="button" onClick={(e) => { e.preventDefault(); setAba("termos"); }} className="font-semibold text-marca-700 underline underline-offset-2 hover:text-marca-500">Termos de uso</button>
+          {" "}e a{" "}
+          <button type="button" onClick={(e) => { e.preventDefault(); setAba("privacidade"); }} className="font-semibold text-marca-700 underline underline-offset-2 hover:text-marca-500">Política de privacidade</button>.
         </span>
       </label>
-      <button
-        type="button"
-        onClick={() => setAba("termos")}
-        className="ml-6.5 mt-2 inline-flex items-center gap-1.5 rounded-full border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-marca-700 transition hover:border-marca-500 hover:bg-marca-50"
-      >
-        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h6" />
-        </svg>
-        Ler os termos
-      </button>
       {erro && <p className="mt-2 text-xs font-medium text-red-600">{erro}</p>}
 
       {aba && (

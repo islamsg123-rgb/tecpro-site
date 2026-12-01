@@ -5,7 +5,7 @@ import { SECOES_TERMOS, versaoPorExtenso } from "@/lib/termos";
 
 export const metadata: Metadata = { title: "Termos de uso" };
 
-/** Termos de uso. O texto fica em src/lib/termos.ts (o mesmo da janela "Ler os termos" da inscrição). */
+/** Termos de uso. O texto fica em src/lib/termos.ts (o mesmo da janela dos termos na inscrição). */
 export default function Termos() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
