@@ -57,7 +57,10 @@ export function FormularioGratis({ cursoId, nomeInicial, emailInicial, cidadeIni
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <Campo nome="nome" rotulo="Nome completo" autoComplete="name" defaultValue={nomeInicial} erro={e.nome} className="sm:col-span-2" required />
           <Campo nome="email" rotulo="E-mail" type="email" autoComplete="email" defaultValue={emailInicial} erro={e.email} className="sm:col-span-2" required />
-          <Campo nome="cpf" rotulo="CPF" inputMode="numeric" placeholder="000.000.000-00" mascara={mascaraCpf} defaultValue={cpfInicial ? mascaraCpf(cpfInicial) : undefined} erro={e.cpf} required />
+          {/* CPF só aparece se a Escola Avançada recusar o cadastro sem ele (plano B). */}
+          {estado.pedirCpf && (
+            <Campo nome="cpf" rotulo="CPF" inputMode="numeric" placeholder="000.000.000-00" mascara={mascaraCpf} defaultValue={cpfInicial ? mascaraCpf(cpfInicial) : undefined} erro={e.cpf} required />
+          )}
           <Campo nome="telefone" rotulo="Celular (WhatsApp)" inputMode="tel" autoComplete="tel" placeholder="(00) 00000-0000" mascara={mascaraTelefone} defaultValue={telefoneInicial ? mascaraTelefone(telefoneInicial) : undefined} erro={e.telefone} required />
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-slate-700">Estado</span>

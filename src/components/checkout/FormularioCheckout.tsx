@@ -51,7 +51,7 @@ export interface InfoPagamento {
 }
 
 export function FormularioCheckout({
-  cursoId, precoCentavos, parcelas, tipo = "curso", nomeInicial, emailInicial, pacote = "", pagamento,
+  cursoId, precoCentavos, parcelas, tipo = "curso", nomeInicial, emailInicial, cpfInicial, telefoneInicial, pacote = "", pagamento,
 }: {
   pagamento: InfoPagamento;
   cursoId: string;
@@ -62,6 +62,9 @@ export function FormularioCheckout({
   pacote?: string;
   nomeInicial?: string;
   emailInicial?: string;
+  /** Já guardados no cadastro do aluno: vêm preenchidos para não digitar de novo. */
+  cpfInicial?: string;
+  telefoneInicial?: string;
 }) {
   const [estado, acao, enviando] = useActionState<EstadoCheckout, FormData>(pagar, {});
   const [forma, setForma] = useState<Forma>("PIX");
@@ -212,8 +215,8 @@ export function FormularioCheckout({
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <Campo nome="nome" rotulo="Nome completo" autoComplete="name" defaultValue={nomeInicial} erro={e.nome} className="sm:col-span-2" required />
           <Campo nome="email" rotulo="E-mail" type="email" autoComplete="email" defaultValue={emailInicial} erro={e.email} className="sm:col-span-2" required />
-          <Campo nome="cpf" rotulo="CPF" inputMode="numeric" placeholder="000.000.000-00" mascara={mascaraCpf} erro={e.cpf} required />
-          <Campo nome="telefone" rotulo="Celular (WhatsApp)" inputMode="tel" autoComplete="tel" placeholder="(00) 00000-0000" mascara={mascaraTelefone} erro={e.telefone} required />
+          <Campo nome="cpf" rotulo="CPF" inputMode="numeric" placeholder="000.000.000-00" mascara={mascaraCpf} defaultValue={cpfInicial ? mascaraCpf(cpfInicial) : undefined} erro={e.cpf} required />
+          <Campo nome="telefone" rotulo="Celular (WhatsApp)" inputMode="tel" autoComplete="tel" placeholder="(00) 00000-0000" mascara={mascaraTelefone} defaultValue={telefoneInicial ? mascaraTelefone(telefoneInicial) : undefined} erro={e.telefone} required />
         </div>
         {etapa === 1 && (
           <>
