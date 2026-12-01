@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirAdmin } from "@/lib/admin";
 import { obterConfigLoja } from "@/lib/dados";
-import { SugestaoIA } from "@/components/admin/SugestaoIA";
 import { listarMensagens, TIPOS_AJUDA, type MensagemAjuda } from "@/lib/dados/mensagens";
 import { AvisoSql, Numero, Titulo, Vazio } from "@/components/admin/Blocos";
 import { anotarMensagem, excluirMensagem, marcarResolvida } from "./acoes";
@@ -103,7 +102,6 @@ function Cartao({ m, conta }: { m: MensagemAjuda; conta: string }) {
         {m.print && <a href={`/admin/mensagens/imagem/${m.id}`} target="_blank" rel="noopener noreferrer" className="text-marca-700 underline">Ver print anexado</a>}
       </div>
 
-      {m.email && <SugestaoIA id={m.id} />}
       {m.anotacao && <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><strong>Anotação da equipe:</strong> {m.anotacao}</p>}
       {m.status === "resolvida" && m.resolvidaEm && <p className="mt-2 text-xs text-slate-500">Resolvida em {quando(m.resolvidaEm)}{m.resolvidaPor ? ` por ${m.resolvidaPor}` : ""}.</p>}
 
