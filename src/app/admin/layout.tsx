@@ -7,7 +7,6 @@ import { usandoDadosDeExemplo } from "@/lib/escola-avancada/client";
 import { AbasSecao, MenuLateral, type Contadores } from "@/components/admin/MenuLateral";
 import { contarNovas } from "@/lib/dados/mensagens";
 import { BarraPainel } from "@/components/admin/BarraPainel";
-import { OnlinePlaquinha } from "@/components/admin/OnlinePlaquinha";
 import { sair } from "../entrar/acoes";
 
 export const metadata: Metadata = { title: { default: "Painel", template: "%s | Painel Tecpro" }, robots: { index: false } };
@@ -17,7 +16,6 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
   await exigirAdmin();
   const acesso = (await acessoPainel())!;
   const secoes = ["painel", ...acesso.permissoes, ...(acesso.dono ? ["sistema"] : [])] as Parameters<typeof MenuLateral>[0]["secoes"];
-  const veFinanceiro = acesso.permissoes.includes("financeiro");
   // Mensagens novas do botão de ajuda (número vermelho no menu).
   const contadores: Contadores = {};
   if (acesso.permissoes.includes("mensagens")) {
@@ -31,8 +29,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
 
   return (
     <>
-    <BarraPainel secoes={secoes} contadores={contadores} veFinanceiro={veFinanceiro} />
-    <OnlinePlaquinha />
+    <BarraPainel secoes={secoes} contadores={contadores} />
     <div className="min-h-[calc(100vh-56px)] bg-[#f3f6fb] md:flex">
       <MenuLateral
         secoes={secoes}
