@@ -323,9 +323,12 @@ const rodapeSair = (linkSair: string) =>
   `<p style="max-width:560px;font-size:12px;line-height:1.5;color:#94a3b8;margin:16px auto 0;text-align:center">Você recebeu este e-mail porque concluiu um curso na Tecpro Multi Ensino.<br><a href="${escapar(linkSair)}" style="color:#94a3b8">Não quero mais receber lembretes</a></p>`;
 
 /** Aviso discreto do prazo de 30 dias (1º, 2º e 3º e-mails do certificado), em letra pequena e cinza. */
-const NOTA_PRAZO = "Importante: nos cursos gratuitos, o curso e o seu progresso ficam disponíveis por 30 dias depois da conclusão. Emitindo o certificado, o acesso passa a ser para sempre.";
+const NOTA_PRAZO = "Importante: o curso e o seu progresso ficam disponíveis por 30 dias depois da conclusão. Emitindo o certificado, o acesso passa a ser para sempre.";
+/** Quadrinho suave logo antes do botão (pedido do dono: visível desde o 1º e-mail, sem exagero). */
 const notaPrazo = (ligado?: boolean) =>
-  ligado ? `<p style="font-size:12px;line-height:1.5;margin:0 0 16px;color:#94a3b8">${NOTA_PRAZO}</p>\n` : "";
+  ligado
+    ? `<table width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 0;background:#f4f7fe;border-left:4px solid #FFA500;border-radius:8px"><tr><td style="padding:12px 16px;font-size:14px;line-height:1.55;color:#334155">⏳ <strong style="color:#011749">Importante:</strong> o curso e o seu progresso ficam disponíveis por <strong style="color:#011749">30 dias</strong> depois da conclusão. Emitindo o certificado, o acesso passa a ser para sempre.</td></tr></table>\n`
+    : "";
 
 const fim = (extra = "") => `</td></tr></table>${extra}</td></tr></table></body></html>`;
 
@@ -356,10 +359,10 @@ ${miniCertificado(nomeCompleto || "Seu nome aqui", d.curso, d.horas, "Falta só 
 ${beneficios.map(([t, s]) => `<tr><td width="28" valign="top" style="padding:5px 0;font-size:16px;color:#16a34a">✔</td><td style="padding:5px 0;font-size:14px;line-height:1.5"><strong>${t}</strong> ${s}</td></tr>`).join("\n")}
 </table>
 <p style="font-size:15px;line-height:1.6;margin:0 0 4px">Sem o certificado, todo o tempo que você dedicou fica sem comprovação. Com ele, o seu esforço vira <strong>oportunidade</strong>.</p>
-<p style="margin:24px 0 10px;text-align:center">${botaoLaranja(d.link, "Emitir meu certificado")}</p>
+${notaPrazo(d.prazo)}<p style="margin:24px 0 10px;text-align:center">${botaoLaranja(d.link, "Emitir meu certificado")}</p>
 <p style="font-size:13px;line-height:1.5;margin:0 0 22px;color:#64748b;text-align:center">Leva menos de 2 minutos. Você baixa o PDF na hora e recebe uma cópia por e-mail.</p>
 <p style="font-size:14px;line-height:1.6;margin:0 0 16px;color:#475569">Tem alguma dúvida? Fale com a gente pelo botão de ajuda no site.</p>
-${notaPrazo(d.prazo)}<p style="font-size:13px;color:#64748b;margin:0">Um abraço e parabéns de novo!<br>Equipe Tecpro Multi Ensino</p>
+<p style="font-size:13px;color:#64748b;margin:0">Um abraço e parabéns de novo!<br>Equipe Tecpro Multi Ensino</p>
 </td></tr>${fim(rodapeSair(d.linkSair))}`;
   const texto = [
     `Parabéns${primeiro ? `, ${primeiro}` : ""}!`, ``,
@@ -367,9 +370,9 @@ ${notaPrazo(d.prazo)}<p style="font-size:13px;color:#64748b;margin:0">Um abraço
     `Agora falta só um passo: emitir o seu certificado. Com ele você:`,
     ...beneficios.map(([t, s]) => `- ${t} ${s}`), ``,
     `Sem o certificado, o tempo que você dedicou fica sem comprovação. Com ele, o seu esforço vira oportunidade.`, ``,
+    ...(d.prazo ? [NOTA_PRAZO, ``] : []),
     `Emitir meu certificado: ${d.link}`, ``,
     `Leva menos de 2 minutos. Você baixa o PDF na hora e recebe uma cópia por e-mail.`, ``,
-    ...(d.prazo ? [NOTA_PRAZO, ``] : []),
     `Equipe Tecpro Multi Ensino`, ``,
     `Não quer mais receber lembretes? ${d.linkSair}`,
   ].join("\n");
@@ -404,9 +407,9 @@ ${usos.map(([t, s]) => `<tr><td width="28" valign="top" style="padding:5px 0;fon
 <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 6px;background:#f4f7fe;border-radius:12px"><tr><td style="padding:14px 18px;font-size:14px;line-height:1.6">
 <strong>Qualquer empresa confere em segundos</strong> se o seu certificado é verdadeiro, pelo código e pelo QR Code impressos nele.
 </td></tr></table>
-<p style="margin:24px 0 10px;text-align:center">${botaoLaranja(d.link, "Emitir meu certificado")}</p>
+${notaPrazo(d.prazo)}<p style="margin:24px 0 10px;text-align:center">${botaoLaranja(d.link, "Emitir meu certificado")}</p>
 <p style="font-size:13px;line-height:1.5;margin:0 0 22px;color:#64748b;text-align:center">Você confere o seu nome e baixa o PDF na hora. Vai fazer outros cursos? Nos pacotes, cada certificado sai mais barato.</p>
-${notaPrazo(d.prazo)}<p style="font-size:13px;color:#64748b;margin:0">Um abraço,<br>Equipe Tecpro Multi Ensino</p>
+<p style="font-size:13px;color:#64748b;margin:0">Um abraço,<br>Equipe Tecpro Multi Ensino</p>
 </td></tr>${fim(rodapeSair(d.linkSair))}`;
   const texto = [
     `${primeiro ? `${primeiro}, você` : "Você"} já fez a parte mais difícil!`, ``,
@@ -414,8 +417,8 @@ ${notaPrazo(d.prazo)}<p style="font-size:13px;color:#64748b;margin:0">Um abraço
     `O seu certificado já está pronto, com o seu nome. Onde ele faz diferença:`,
     ...usos.map(([t, s]) => `- ${t} ${s}`), ``,
     `Qualquer empresa confere se ele é verdadeiro pelo código e pelo QR Code.`, ``,
-    `Emitir meu certificado: ${d.link}`, ``,
     ...(d.prazo ? [NOTA_PRAZO, ``] : []),
+    `Emitir meu certificado: ${d.link}`, ``,
     `Equipe Tecpro Multi Ensino`, ``,
     `Não quer mais receber lembretes? ${d.linkSair}`,
   ].join("\n");
@@ -441,9 +444,9 @@ ${miniCertificado(nomeCompleto || "Seu nome aqui", d.curso, d.horas, "Ainda não
 <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 6px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px"><tr><td style="padding:14px 18px;font-size:14px;line-height:1.6">
 <strong>Não deixe para depois.</strong> Resolva agora: leva menos de 2 minutos.
 </td></tr></table>
-<p style="margin:24px 0 10px;text-align:center">${botaoLaranja(d.link, "Emitir meu certificado agora")}</p>
+${notaPrazo(d.prazo)}<p style="margin:24px 0 10px;text-align:center">${botaoLaranja(d.link, "Emitir meu certificado agora")}</p>
 <p style="font-size:13px;line-height:1.5;margin:0 0 22px;color:#64748b;text-align:center">O PDF sai na hora e você recebe uma cópia por e-mail.</p>
-${notaPrazo(d.prazo)}<p style="font-size:13px;color:#64748b;margin:0">Equipe Tecpro Multi Ensino</p>
+<p style="font-size:13px;color:#64748b;margin:0">Equipe Tecpro Multi Ensino</p>
 </td></tr>${fim(rodapeSair(d.linkSair))}`;
   const texto = [
     `AVISO IMPORTANTE`, ``,
@@ -451,8 +454,8 @@ ${notaPrazo(d.prazo)}<p style="font-size:13px;color:#64748b;margin:0">Equipe Tec
     `Você estudou ${horas} e concluiu o curso ${d.curso}, mas o seu certificado ainda não foi emitido.`,
     `Sem ele, nada disso aparece no seu currículo. Uma boa vaga pode aparecer amanhã: quem já tem o certificado se candidata na hora.`, ``,
     `Não deixe para depois. Leva menos de 2 minutos:`,
-    `Emitir meu certificado agora: ${d.link}`, ``,
     ...(d.prazo ? [NOTA_PRAZO, ``] : []),
+    `Emitir meu certificado agora: ${d.link}`, ``,
     `Equipe Tecpro Multi Ensino`, ``,
     `Não quer mais receber lembretes? ${d.linkSair}`,
   ].join("\n");
