@@ -135,7 +135,7 @@ export default async function PaginaCurso({ params }: Props) {
                   {
                     p: "Como funciona o certificado?",
                     r: gratis
-                      ? `Ao concluir as ${totalAulas} aulas, você pode emitir o certificado de ${curso.cargaHoraria} horas na área do aluno. A emissão é opcional e tem uma taxa, informada quando você conclui o curso.`
+                      ? `Ao concluir as ${totalAulas} aulas, você pode emitir o certificado de ${curso.cargaHoraria} horas na área do aluno. A emissão é opcional e tem uma taxa.`
                       : `Ao concluir as ${totalAulas} aulas, você emite o certificado de ${curso.cargaHoraria} horas na área do aluno. Neste curso o certificado já está incluído, sem taxa extra.`,
                   },
                 ]}
