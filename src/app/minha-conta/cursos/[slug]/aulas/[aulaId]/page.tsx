@@ -3,6 +3,9 @@ import Link from "next/link";
 import { after } from "next/server";
 import { situacaoCertificado } from "@/lib/certificados";
 import { lembrarDeComprar } from "@/lib/lembrete-certificado";
+import { prazoDoCurso } from "@/lib/prazo-certificado";
+import { dataCurta } from "@/lib/prazo-acesso";
+import { AvisoPrazo } from "@/components/aluno/CartaoCertificado";
 import { fonteVideo, VIDEO_PARABENS_PADRAO } from "@/lib/video";
 import { VideoParabens } from "@/components/aluno/VideoParabens";
 import { notFound, redirect } from "next/navigation";
@@ -42,11 +45,11 @@ export default async function Aula({ params }: Props) {
   const link = (id: string) => `/minha-conta/cursos/${slug}/aulas/${encodeURIComponent(id)}`;
   // Curso concluído: esta tela mostra o quadro "Emitir certificado". Se o certificado é pago e não foi comprado,
   // agenda o e-mail de parabéns (sai 1 hora depois; cancelado se comprar antes).
-  if (c.total > 0 && c.feitas === c.total) {
-    after(async () => {
-      if ((await situacaoCertificado(aluno.email, c)).estado === "aguardando_pagamento") await lembrarDeComprar(aluno.email, c.curso.id);
-    });
-  }
+  const concluido = c.total > 0 && c.feitas === c.total;
+  const aguardandoPagamento = concluido && (await situacaoCertificado(aluno.email, c)).estado === "aguardando_pagamento";
+  if (aguardandoPagamento) after(() => lembrarDeComprar(aluno.email, c.curso.id));
+  // Prazo de 30 dias (aviso discreto no quadro "Curso concluído").
+  const prazo = aguardandoPagamento ? await prazoDoCurso(aluno.email, c.curso.id).catch(() => null) : null;
 
   return (
     <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_360px]">
@@ -103,6 +106,7 @@ export default async function Aula({ params }: Props) {
             <Link href={`/minha-conta/cursos/${slug}#certificado`} className="rounded-full bg-laranja-500 px-6 py-3 font-bold text-marca-900 hover:bg-laranja-400">
               Emitir certificado
             </Link>
+            {prazo && <AvisoPrazo ate={dataCurta(prazo)} claro className="w-full" />}
           </div>
         )}
 

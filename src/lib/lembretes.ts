@@ -65,8 +65,21 @@ export interface ConfigCertificado {
   entrega: boolean;
   /** 2º e-mail (convite para emitir), X dias depois de concluir, se ainda não emitiu */
   segundo: EtapaCertificado;
-  /** 3º e-mail (último aviso), X dias depois de concluir, se ainda não emitiu */
+  /** 3º e-mail (aviso firme), X dias depois de concluir, se ainda não emitiu */
   terceiro: EtapaCertificado;
+  /** 4º e-mail (último aviso do prazo), X dias depois de concluir. Só sai com o prazo de acesso ligado. */
+  quarto: EtapaCertificado;
+  /** Prazo de acesso de 30 dias para quem concluiu e não pagou o certificado (ver prazo-certificado.ts) */
+  prazo: ConfigPrazoAcesso;
+}
+
+export interface ConfigPrazoAcesso {
+  ligado: boolean;
+  /**
+   * Quando a regra começou a valer (gravado na 1ª rodada diária). Quem concluiu antes disso
+   * conta os 30 dias a partir desta data, e não da conclusão.
+   */
+  inicio: string | null;
 }
 
 export interface EtapaCertificado {
@@ -99,7 +112,8 @@ export const MENSAGEM_WHATSAPP_NUNCA =
 export const CONFIG_LEMBRETES_PADRAO: ConfigLembretes = {
   ligado: false, dias: [3, 7, 14], limiteDias: 45, maximoPorDia: 90, mensagemWhatsapp: MENSAGEM_WHATSAPP_PADRAO,
   nuncaComecou: { ligado: false, dias: [1, 3, 7], mensagemWhatsapp: MENSAGEM_WHATSAPP_NUNCA },
-  certificado: { ligado: true, horas: 1, entrega: true, segundo: { ligado: true, dias: 1 }, terceiro: { ligado: true, dias: 7 } },
+  certificado: { ligado: true, horas: 1, entrega: true, segundo: { ligado: true, dias: 1 }, terceiro: { ligado: true, dias: 7 },
+    quarto: { ligado: true, dias: 25 }, prazo: { ligado: true, inicio: null } },
 };
 
 /** Junta o que está salvo com o padrão (configurações antigas não têm os grupos novos). */
@@ -112,6 +126,8 @@ function completar(c: Partial<ConfigLembretes> | undefined): ConfigLembretes {
       ...p.certificado, ...c?.certificado,
       segundo: { ...p.certificado.segundo, ...c?.certificado?.segundo },
       terceiro: { ...p.certificado.terceiro, ...c?.certificado?.terceiro },
+      quarto: { ...p.certificado.quarto, ...c?.certificado?.quarto },
+      prazo: { ...p.certificado.prazo, ...c?.certificado?.prazo },
     },
   };
 }

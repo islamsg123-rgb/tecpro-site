@@ -11,6 +11,7 @@ import { ErroPagamento, type FormaPagamento, type NovaCobranca, type Produto } f
 import { alunoLogado } from "@/lib/auth";
 import { cursoDoAluno } from "@/lib/area-aluno";
 import { situacaoCertificado } from "@/lib/certificados";
+import { voltarCursoRetirado } from "@/lib/prazo-certificado";
 import { liberarAcesso } from "@/lib/pagamentos/liberacao";
 import { randomUUID } from "node:crypto";
 import { aplicarCupom } from "@/lib/cupons";
@@ -246,6 +247,8 @@ export async function matricularGratis(_anterior: EstadoGratis, f: FormData): Pr
   });
   try {
     await liberarAcesso(`gratis-${randomUUID().slice(0, 8)}`, comprador, curso.id);
+    // Curso que tinha saído pelo prazo de 30 dias volta para a conta, zerado (refaz desde a 1ª aula).
+    await voltarCursoRetirado(comprador.email, curso.id);
     // Sem o SQL da cidade/estado, a matrícula segue normalmente.
     await salvarContatoAluno(comprador.email, comprador.cpf || null, comprador.telefone).catch((e) => console.warn("[matricula-gratis] cpf/celular", e));
     await salvarLocalidadeAluno(comprador.email, cidade, estado).catch((e) => console.warn("[matricula-gratis] cidade/estado", e));

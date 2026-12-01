@@ -4,7 +4,7 @@ export const metadata: Metadata = { title: "Termos de uso" };
 
 /** Termos de uso. Texto-base: revisar com um advogado antes de vender em escala. */
 export default function Termos() {
-  const secoes: { t: string; p: string[] }[] = [
+  const secoes: { id?: string; t: string; p: string[] }[] = [
     {
       t: "1. Sobre a Tecpro",
       p: ["A Tecpro Multi Ensino oferece cursos livres online. Ao se matricular, você concorda com estes termos."],
@@ -28,11 +28,21 @@ export default function Termos() {
       ],
     },
     {
-      t: "5. Arrependimento",
+      id: "prazo",
+      t: "5. Prazo de acesso nos cursos gratuitos",
+      p: [
+        "Nos cursos gratuitos, depois que você conclui todas as aulas, o curso e o seu progresso ficam disponíveis na sua área do aluno por 30 dias.",
+        "Se você emitir o certificado dentro desse prazo (com o pagamento confirmado, quando houver taxa), o curso e o seu progresso ficam disponíveis para sempre.",
+        "Se o certificado não for emitido em 30 dias, o curso sai da sua área do aluno e o progresso é apagado (aulas assistidas e atividades feitas). Para ter o certificado depois, será preciso se matricular de novo e refazer o curso desde a primeira aula.",
+        "Um Pix ou boleto gerado e não pago não garante o acesso. Esta regra não vale para os cursos pagos.",
+      ],
+    },
+    {
+      t: "6. Arrependimento",
       p: ["Compras feitas pela internet podem ser canceladas em até 7 dias, conforme o Código de Defesa do Consumidor."],
     },
     {
-      t: "6. Dados pessoais",
+      t: "7. Dados pessoais",
       p: ["Usamos seus dados apenas para a matrícula, o acesso às aulas, a emissão do certificado e o contato sobre seus cursos."],
     },
   ];
@@ -41,7 +51,7 @@ export default function Termos() {
       <h1 className="text-3xl font-extrabold text-marca-900 sm:text-4xl">Termos de uso</h1>
       <div className="mt-8 space-y-8">
         {secoes.map((s) => (
-          <section key={s.t}>
+          <section key={s.t} id={s.id} className="scroll-mt-24">
             <h2 className="text-lg font-bold text-marca-900">{s.t}</h2>
             {s.p.map((p) => <p key={p} className="mt-2 leading-relaxed text-slate-600">{p}</p>)}
           </section>
