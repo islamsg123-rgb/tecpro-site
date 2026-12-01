@@ -14,7 +14,7 @@ export async function GET(req: Request) {
   const semCache = { headers: { "Cache-Control": "no-store" } };
   if (!gaTempoRealConfigurado()) return NextResponse.json({ configurado: false }, semCache);
   try {
-    const dados = await onlineDoGA(new URL(req.url).searchParams.has("agora"));
+    const dados = await onlineDoGA(new URL(req.url).searchParams.has("agora"), req.headers.get("x-vercel-oidc-token"));
     return NextResponse.json({ configurado: true, ...dados }, semCache);
   } catch (e) {
     console.error("[online-ga]", e instanceof Error ? e.message : e);

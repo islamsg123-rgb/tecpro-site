@@ -7,7 +7,11 @@ import { createSign } from "node:crypto";
  *
  * Configuração (variáveis na Vercel):
  * - GA_PROPRIEDADE_ID: número da propriedade do Analytics (Administrador > Detalhes da propriedade), ex.: 512345678.
- * - GA_CREDENCIAIS: o conteúdo do arquivo .json da "conta de serviço" do Google Cloud (com acesso de Leitor no Analytics).
+ * Acesso SEM chave (a conta Google da Tecpro bloqueia chaves de conta de serviço, e é melhor assim):
+ * - GA_PROVEDOR_WIF: //iam.googleapis.com/projects/NUMERO/locations/global/workloadIdentityPools/vercel/providers/vercel
+ * - GA_CONTA_SERVICO: e-mail da conta de serviço (Leitor na propriedade do Analytics).
+ *   A Vercel entrega um token OIDC a cada chamada (cabeçalho x-vercel-oidc-token); o Google troca por um acesso de leitura.
+ * Alternativa: GA_CREDENCIAIS com o .json de uma chave de conta de serviço.
  *
  * Loja x portal: o site manda os eventos "na_loja" e "no_portal" junto de cada página vista (GoogleAnalytics.tsx).
  */
@@ -32,7 +36,43 @@ function lerCredenciais(): Credenciais | null {
   }
 }
 
-export const gaTempoRealConfigurado = () => Boolean(PROPRIEDADE && /^\d+$/.test(PROPRIEDADE) && lerCredenciais());
+const PROVEDOR_WIF = process.env.GA_PROVEDOR_WIF?.trim();
+const CONTA_SERVICO = process.env.GA_CONTA_SERVICO?.trim();
+const usaWIF = () => Boolean(PROVEDOR_WIF && CONTA_SERVICO);
+
+export const gaTempoRealConfigurado = () => Boolean(PROPRIEDADE && /^\d+$/.test(PROPRIEDADE) && (usaWIF() || lerCredenciais()));
+
+/** Acesso sem chave: token OIDC da Vercel -> token do Google (STS) -> acesso de leitura da conta de serviço. */
+async function tokenPorFederacao(oidc: string): Promise<string> {
+  if (g.__gaToken && g.__gaToken.ate > Date.now() + 60_000) return g.__gaToken.valor;
+  const sts = await fetch("https://sts.googleapis.com/v1/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      grantType: "urn:ietf:params:oauth:grant-type:token-exchange",
+      audience: PROVEDOR_WIF,
+      scope: "https://www.googleapis.com/auth/cloud-platform",
+      requestedTokenType: "urn:ietf:params:oauth:token-type:access_token",
+      subjectTokenType: "urn:ietf:params:oauth:token-type:jwt",
+      subjectToken: oidc,
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+  const a = (await sts.json()) as { access_token?: string; error_description?: string; error?: string };
+  if (!sts.ok || !a.access_token) throw new Error(`Google (STS) recusou: ${a.error_description ?? a.error ?? sts.status}`);
+  const r = await fetch(`https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${encodeURIComponent(CONTA_SERVICO!)}:generateAccessToken`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${a.access_token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ scope: ["https://www.googleapis.com/auth/analytics.readonly"], lifetime: "3600s" }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+  const b = (await r.json()) as { accessToken?: string; expireTime?: string; error?: { message?: string } };
+  if (!r.ok || !b.accessToken) throw new Error(`Google (conta de serviço) recusou: ${b.error?.message ?? r.status}`);
+  g.__gaToken = { valor: b.accessToken, ate: b.expireTime ? Date.parse(b.expireTime) : Date.now() + 3_000_000 };
+  return b.accessToken;
+}
 
 const b64url = (x: string | Buffer) => Buffer.from(x).toString("base64url");
 
@@ -101,12 +141,20 @@ export interface OnlineGA {
 const NOME_APARELHO: Record<string, string> = { mobile: "Celular", desktop: "Computador", tablet: "Tablet" };
 
 /** Busca no Google. Guarda a resposta por 30 segundos (várias abas do painel abertas não multiplicam as consultas). */
-export async function onlineDoGA(forcar = false): Promise<OnlineGA> {
+export async function onlineDoGA(forcar = false, oidc?: string | null): Promise<OnlineGA> {
   if (!forcar && g.__gaCache && Date.now() - g.__gaCache.em < 30_000) return g.__gaCache.dados;
   if (forcar && g.__gaCache && Date.now() - g.__gaCache.em < 10_000) return g.__gaCache.dados;
-  const c = lerCredenciais();
-  if (!PROPRIEDADE || !c) throw new Error("Google Analytics não configurado");
-  const token = await tokenGoogle(c);
+  if (!PROPRIEDADE) throw new Error("Google Analytics não configurado");
+  let token: string;
+  if (usaWIF()) {
+    const t = oidc || process.env.VERCEL_OIDC_TOKEN;
+    if (!t) throw new Error("Sem o token OIDC da Vercel (ligar em Settings > Security > OIDC Federation)");
+    token = await tokenPorFederacao(t);
+  } else {
+    const c = lerCredenciais();
+    if (!c) throw new Error("Google Analytics não configurado");
+    token = await tokenGoogle(c);
+  }
   const faixas = [
     { name: "agora", startMinutesAgo: 4, endMinutesAgo: 0 },
     { name: "meia", startMinutesAgo: 29, endMinutesAgo: 0 },
