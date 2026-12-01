@@ -391,7 +391,7 @@ interface LinhaCarrinho { email: string; cursoId: string; nome: string | null; t
 
 async function carrinhosDeCurso(): Promise<LinhaCarrinho[]> {
   if (bancoEmDemonstracao) {
-    const { lista } = await listarCarrinhos(5000);
+    const { lista } = await listarCarrinhos(50_000);
     return lista.filter((c) => c.tipo === "curso").map((c) => ({ ...c, email: norm(c.email) }));
   }
   const linhas = await lerTudo((de, ate) =>

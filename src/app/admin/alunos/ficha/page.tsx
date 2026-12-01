@@ -75,7 +75,7 @@ export default async function Ficha({ searchParams }: Props) {
   const acesso = await exigirAdmin("alunos");
   const params = await searchParams;
   const email = String(params.email ?? "").trim().toLowerCase();
-  const [registro, { lista: carrinhosTodos }] = await Promise.all([email ? obterAluno(email) : null, listarCarrinhos(2000)]);
+  const [registro, { lista: carrinhosTodos }] = await Promise.all([email ? obterAluno(email) : null, listarCarrinhos(50_000)]);
   const carrinhos = carrinhosTodos.filter((c) => c.email === email);
   if (!email || (!registro && !carrinhos.length)) {
     return (

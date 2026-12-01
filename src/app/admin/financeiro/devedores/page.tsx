@@ -26,8 +26,8 @@ function linkWhats(telefone: string, texto: string) {
 export default async function Devedores() {
   await exigirAdmin("financeiro");
   const [cobrancas, formados, { lista: carrinhos }, telefones, loja, alunos, chamadas] = await Promise.all([
-    cobrancasParaRelatorio(), listarFormados().catch(() => []), listarCarrinhos(2000),
-    telefonesDosAlunos().catch(() => new Map<string, string>()), obterConfigLoja(), listarAlunos(5000),
+    cobrancasParaRelatorio(), listarFormados().catch(() => []), listarCarrinhos(50_000),
+    telefonesDosAlunos().catch(() => new Map<string, string>()), obterConfigLoja(), listarAlunos(50_000),
     listarChamadasCertificado(),
   ]);
   const precos = { individual: loja.precoCertIndividual, essencial: loja.precoCertEssencial, profissional: loja.precoCertProfissional };
