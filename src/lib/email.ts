@@ -338,8 +338,6 @@ const fim = (extra = "") => `</td></tr></table>${extra}</td></tr></table></body>
  * (sensação de que ele já é dela), o que ela perde sem ele e como é rápido.
  */
 export function emailParabensCertificado(d: { nome: string; curso: string; horas: number; link: string; linkSair: string; prazo?: boolean }) {
-  // Sem o aviso dos 30 dias: o 1º e-mail é só parabéns (pedido do dono). O aviso vai no 2º e no 3º.
-  void d.prazo;
   const nomeCompleto = d.nome.trim().replace(/\s+/g, " ");
   const primeiro = nomeCompleto.split(" ")[0] || "";
   const assunto = `${primeiro ? `${primeiro}, p` : "P"}arabéns! Seu certificado de ${d.curso} está quase pronto`;
@@ -361,7 +359,7 @@ ${miniCertificado(nomeCompleto || "Seu nome aqui", d.curso, d.horas, "Falta só 
 ${beneficios.map(([t, s]) => `<tr><td width="28" valign="top" style="padding:5px 0;font-size:16px;color:#16a34a">✔</td><td style="padding:5px 0;font-size:14px;line-height:1.5"><strong>${t}</strong> ${s}</td></tr>`).join("\n")}
 </table>
 <p style="font-size:15px;line-height:1.6;margin:0 0 4px">Sem o certificado, todo o tempo que você dedicou fica sem comprovação. Com ele, o seu esforço vira <strong>oportunidade</strong>.</p>
-<p style="margin:24px 0 10px;text-align:center">${botaoLaranja(d.link, "Emitir meu certificado")}</p>
+${notaPrazo(d.prazo)}<p style="margin:24px 0 10px;text-align:center">${botaoLaranja(d.link, "Emitir meu certificado")}</p>
 <p style="font-size:13px;line-height:1.5;margin:0 0 22px;color:#64748b;text-align:center">Leva menos de 2 minutos. Você baixa o PDF na hora e recebe uma cópia por e-mail.</p>
 <p style="font-size:14px;line-height:1.6;margin:0 0 16px;color:#475569">Tem alguma dúvida? Fale com a gente pelo botão de ajuda no site.</p>
 <p style="font-size:13px;color:#64748b;margin:0">Um abraço e parabéns de novo!<br>Equipe Tecpro Multi Ensino</p>
@@ -372,6 +370,7 @@ ${beneficios.map(([t, s]) => `<tr><td width="28" valign="top" style="padding:5px
     `Agora falta só um passo: emitir o seu certificado. Com ele você:`,
     ...beneficios.map(([t, s]) => `- ${t} ${s}`), ``,
     `Sem o certificado, o tempo que você dedicou fica sem comprovação. Com ele, o seu esforço vira oportunidade.`, ``,
+    ...(d.prazo ? [NOTA_PRAZO, ``] : []),
     `Emitir meu certificado: ${d.link}`, ``,
     `Leva menos de 2 minutos. Você baixa o PDF na hora e recebe uma cópia por e-mail.`, ``,
     `Equipe Tecpro Multi Ensino`, ``,
