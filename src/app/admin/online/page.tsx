@@ -2,16 +2,17 @@ import type { Metadata } from "next";
 import { exigirAdmin } from "@/lib/admin";
 import { obterConfigLoja } from "@/lib/dados";
 import { Titulo } from "@/components/admin/Blocos";
+import { OnlineAgora } from "@/components/admin/OnlineAgora";
 import { OrigensPublico, PERIODOS_ORIGEM, type PeriodoOrigem } from "@/components/admin/OrigensPublico";
 import { resumoOrigens } from "@/lib/dados/online";
 import { emailsDaEquipe } from "@/lib/equipe";
 import { diaBR } from "@/lib/dias";
 import { getCursos } from "@/lib/cursos";
 
-export const metadata: Metadata = { title: "De onde vem o público" };
+export const metadata: Metadata = { title: "Online agora" };
 export const dynamic = "force-dynamic";
 
-/** De onde vem o público (Google, Instagram, direto...). Quem está online agora: ver no Google Analytics. */
+/** Detalhes do "Online agora" (aberto pelo botão "Ver no Analytics" da plaquinha do canto). */
 type Props = { searchParams: Promise<{ periodo?: string }> };
 
 export default async function PaginaOnline({ searchParams }: Props) {
@@ -38,9 +39,10 @@ export default async function PaginaOnline({ searchParams }: Props) {
   const ga = loja.googleAnalyticsId;
   return (
     <>
-      <Titulo descricao="De onde vêm as pessoas que entram no site. Para ver quem está online agora, cidades e aparelhos, use o Google Analytics (tempo real).">
-        De onde vem o público
+      <Titulo descricao="Quem está no site neste momento, onde está e de onde veio. Para cidades e aparelhos, use o Google Analytics.">
+        Online agora
       </Titulo>
+      <OnlineAgora />
       <OrigensPublico dados={origens} periodo={periodo} />
       <section className="rounded-2xl border border-slate-200 bg-white p-5 text-sm">
         <h2 className="text-base font-bold text-marca-900">Google Analytics</h2>

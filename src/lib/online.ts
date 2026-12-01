@@ -16,9 +16,12 @@ export interface LugarOnline {
   cursoSlug: string | null;
 }
 
-/** Sinal a cada minuto; online = sinal nos últimos 2 minutos (com folga para atrasos). */
-export const INTERVALO_SINAL_MS = 60_000;
-export const JANELA_ONLINE_MS = 150_000;
+/**
+ * Sinal ao abrir cada página e depois a cada 5 minutos (antes era 1 por minuto: gastava muito na Vercel).
+ * Online = sinal nos últimos 6 minutos (com folga para atrasos).
+ */
+export const INTERVALO_SINAL_MS = 300_000;
+export const JANELA_ONLINE_MS = 360_000;
 
 const SLUG = "([a-z0-9-]{1,120})";
 

@@ -6,7 +6,7 @@ import type { Canal, OrigemVisita } from "../origem";
 import { diaBR } from "../dias";
 
 /**
- * "Online agora": uma linha por visitante (navegador), atualizada a cada sinal (1 por minuto por aba aberta).
+ * "Online agora": uma linha por visitante (navegador), atualizada a cada sinal (1 a cada 5 minutos por aba aberta).
  * Tabela criada por supabase/migrations/0013_online_agora.sql (online-agora.sql).
  * Se a tabela ainda não existir, o site continua normal: o sinal só é ignorado.
  */
