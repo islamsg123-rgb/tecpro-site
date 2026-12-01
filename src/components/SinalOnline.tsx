@@ -1,14 +1,13 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
-import { INTERVALO_SINAL_MS, lugarDoCaminho } from "@/lib/online";
+import { useEffect } from "react";
+import { lugarDoCaminho } from "@/lib/online";
 import { origemDaVisita, type OrigemVisita } from "@/lib/origem";
 
 /**
- * Avisa o site "estou aqui" para o quadro "Online agora" do painel.
- * Manda um sinal ao abrir cada página e depois 1 a cada 5 minutos, só enquanto a aba está na frente
- * (aba escondida não gasta nada). A equipe do painel não conta: o navegador de quem entrou no painel fica marcado.
+ * Conta de onde vem o público (Google, Instagram, direto...) para o painel "De onde vem o público"
+ * e para os links de divulgação. Manda 1 aviso por visita. A equipe do painel não conta.
  */
 export const CHAVE_EQUIPE = "tecpro:equipe";
 const CHAVE_VISITANTE = "tecpro:visitante";
@@ -77,39 +76,24 @@ function eEquipe(): boolean {
 
 export function SinalOnline() {
   const pathname = usePathname();
-  const ultimo = useRef(0);
 
   useEffect(() => {
     if (!lugarDoCaminho(pathname)) return;
     if ((navigator as Navigator & { webdriver?: boolean }).webdriver) return;
     prepararVisita();
-    const enviar = () => {
-      if (document.visibilityState !== "visible" || eEquipe()) return;
-      const v = visitante();
-      if (!v) return;
-      ultimo.current = Date.now();
-      prepararVisita(); // aba aberta na virada do dia
-      const visita = lerVisita();
-      const nova = visita && !visita.enviado && visita.o ? visita.o : undefined;
-      if (visita && nova) guardarVisita({ ...visita, enviado: true });
-      fetch("/api/online", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ v, c: window.location.pathname, o: nova }),
-        keepalive: true,
-      }).catch(() => undefined);
-    };
-    enviar();
-    const t = setInterval(enviar, INTERVALO_SINAL_MS);
-    // Voltou para a aba depois de mais de 5 minutos: avisa na hora.
-    const aoVoltar = () => {
-      if (document.visibilityState === "visible" && Date.now() - ultimo.current > INTERVALO_SINAL_MS) enviar();
-    };
-    document.addEventListener("visibilitychange", aoVoltar);
-    return () => {
-      clearInterval(t);
-      document.removeEventListener("visibilitychange", aoVoltar);
-    };
+    // Um único aviso por visita (por aba, por dia), só para contar de onde a pessoa veio.
+    // O sinal de 1 por minuto do antigo "Online agora" foi retirado para gastar menos na Vercel.
+    const visita = lerVisita();
+    if (!visita || visita.enviado || !visita.o || eEquipe()) return;
+    const v = visitante();
+    if (!v) return;
+    guardarVisita({ ...visita, enviado: true });
+    fetch("/api/online", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ v, c: window.location.pathname, o: visita.o }),
+      keepalive: true,
+    }).catch(() => undefined);
   }, [pathname]);
 
   return null;

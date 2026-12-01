@@ -43,6 +43,8 @@ export function GoogleAnalytics() {
   useEffect(() => {
     if (!id || pathname.startsWith("/admin")) return;
     (window as Janela).gtag?.("event", "page_view", { page_path: pathname, page_location: window.location.href, page_title: document.title });
+    // Para o "Online agora" do painel separar loja e portal do aluno (lido do Analytics em tempo real).
+    (window as Janela).gtag?.("event", pathname.startsWith("/minha-conta") ? "no_portal" : "na_loja");
   }, [id, pathname]);
 
   return null;

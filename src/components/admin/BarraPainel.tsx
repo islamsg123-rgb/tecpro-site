@@ -22,7 +22,7 @@ export function BarraPainel({ secoes, contadores }: { secoes: Secao[]; contadore
   // Voltou ao painel: sai do modo "ver como aluno".
   useEffect(() => {
     definirModoAluno(false);
-    // Este navegador é da equipe: não entra na contagem do "Online agora".
+    // Este navegador é da equipe: não entra na contagem de "De onde vem o público".
     try {
       localStorage.setItem(CHAVE_EQUIPE, "1");
     } catch {
