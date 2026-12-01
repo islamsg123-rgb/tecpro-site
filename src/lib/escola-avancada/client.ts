@@ -209,7 +209,9 @@ const vinculosDemo = (g.__vinculosDemo ??= new Map([["sim-demo", new Set(["101",
  */
 export async function cursosVinculados(usuarioId: string): Promise<string[]> {
   if (usandoDadosDeExemplo) return Array.from(vinculosDemo.get(usuarioId) ?? []);
-  const r = await chamarComLog<unknown>("usuarios/cursosvinculados", { id_aluno: usuarioId });
+  // Sem chamarComLog: esta consulta roda a cada página do aluno e encheria o registro de matrículas
+  // (cada registro lê e regrava uma lista no banco, o que gastava a franquia do Supabase).
+  const r = await chamar<unknown>("usuarios/cursosvinculados", { id_aluno: usuarioId });
   const lista = (Array.isArray(r) ? r : r && typeof r === "object" ? Object.values(r) : []) as Record<string, unknown>[];
   return lista.flatMap((original) => {
     if (!original || typeof original !== "object") return [];
