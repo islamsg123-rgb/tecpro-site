@@ -88,7 +88,7 @@ export default async function PainelRapido({ searchParams }: Props) {
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Numero rotulo="Formados" valor={String(new Set(formados.map((f) => f.email)).size)} detalhe={`${formados.filter((f) => f.certificado).length} certificados emitidos`} href={verAlunos ? "/admin/alunos/formados" : undefined} cor="cinza" dica="Pessoas que concluíram pelo menos um curso. Embaixo, quantos certificados já foram gerados." />
-        <Numero rotulo="Concluíram sem certificado" valor={String(semCertificado.length)} detalhe="ainda não emitiram" href={verAlunos ? "/admin/alunos/ranking" : undefined} cor="laranja" dica="Alunos que terminaram um curso grátis e ainda não emitiram o certificado. Um lembrete pode ajudar." />
+        <Numero rotulo="Concluíram sem certificado" valor={String(semCertificado.length)} detalhe="ainda não emitiram" href={verAlunos ? "/admin/alunos/formados" : undefined} cor="laranja" dica="Alunos que terminaram um curso grátis e ainda não emitiram o certificado. Um lembrete pode ajudar." />
         <Numero rotulo="Mensagens novas" valor={String(novas)} detalhe="no botão de ajuda" href={verMensagens ? "/admin/mensagens" : undefined} cor={novas ? "vermelho" : "cinza"} dica="Mensagens enviadas pelo botão de ajuda do site que ninguém abriu ainda." />
       </div>
 

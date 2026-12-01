@@ -69,7 +69,7 @@ export default async function Devedores() {
 
   return (
     <>
-      <Titulo descricao="Vendas quase feitas: quem gerou Pix ou boleto e não pagou, e quem concluiu um curso grátis e ainda não pagou o certificado. Um WhatsApp costuma resolver. Quem desistiu no meio do checkout está em Vendas > Carrinhos abandonados.">
+      <Titulo descricao="Vendas quase feitas: quem gerou Pix ou boleto e não pagou, e quem concluiu um curso grátis e ainda não pagou o certificado. Um WhatsApp costuma resolver. Quem desistiu no meio do checkout está na aba ao lado, Carrinhos abandonados.">
         Recuperar vendas
       </Titulo>
       <div className="mb-6 grid gap-4 sm:grid-cols-3">

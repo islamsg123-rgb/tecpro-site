@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MENU, areaDaSecao, areaDoCaminho, temDuasAreas, type Area, type Contadores, type Secao } from "./MenuLateral";
+import { menuDaPessoa, areaDoCaminho, temDuasAreas, type Area, type Contadores, type Secao } from "./MenuLateral";
 
 /** Chave no topo do painel: [ Gestão | Financeiro ]. Só aparece para quem tem acesso às duas áreas. */
 export function ChavePaineis({ secoes, contadores = {} }: { secoes: Secao[]; contadores?: Contadores }) {
@@ -10,10 +10,10 @@ export function ChavePaineis({ secoes, contadores = {} }: { secoes: Secao[]; con
   if (!temDuasAreas(secoes)) return null;
   const area = areaDoCaminho(pathname);
   // Primeira página de cada área que a pessoa pode abrir.
-  const inicio = (a: Area) => MENU.find((m) => secoes.includes(m.secao) && areaDaSecao(m.secao) === a)?.href ?? "/admin";
+  const inicio = (a: Area) => menuDaPessoa(secoes).find((m) => m.area === a)?.href ?? "/admin";
   // Número de "novas" (ex.: mensagens) da outra área, para não passar despercebido.
   const novas = (a: Area) =>
-    MENU.filter((m) => secoes.includes(m.secao) && areaDaSecao(m.secao) === a)
+    menuDaPessoa(secoes).filter((m) => m.area === a)
       .flatMap((m) => [m.href, ...(m.sub?.map((s) => s.href) ?? [])])
       .reduce((t, h) => t + (contadores[h] ?? 0), 0);
 
