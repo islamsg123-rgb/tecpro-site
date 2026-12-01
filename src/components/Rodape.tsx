@@ -28,6 +28,7 @@ export async function Rodape() {
             <li><Link href="/minha-conta" className="hover:text-white">Área do aluno</Link></li>
             <li><Link href="/#duvidas" className="hover:text-white">Dúvidas frequentes</Link></li>
             <li><Link href="/termos" className="hover:text-white">Termos de uso</Link></li>
+            <li><Link href="/privacidade" className="hover:text-white">Política de privacidade</Link></li>
           </ul>
         </div>
         <div className="text-sm">

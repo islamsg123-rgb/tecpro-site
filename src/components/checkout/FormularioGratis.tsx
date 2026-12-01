@@ -9,6 +9,7 @@ import { IconeCheck } from "../Icones";
 import { Campo } from "./FormularioCheckout";
 import { ESTADOS } from "@/lib/estados";
 import { AvisoVisivel } from "../AvisoVisivel";
+import { CaixaTermos } from "./CaixaTermos";
 
 /** Matrícula em curso gratuito: só os dados do aluno, sem pagamento. */
 export function FormularioGratis({ cursoId, nomeInicial, emailInicial, cidadeInicial, estadoInicial, cpfInicial, telefoneInicial }: {
@@ -77,14 +78,7 @@ export function FormularioGratis({ cursoId, nomeInicial, emailInicial, cidadeIni
           </label>
           <Campo nome="cidade" rotulo="Cidade" autoComplete="address-level2" defaultValue={cidadeInicial} erro={e.cidade} required />
         </div>
-        <label className="mt-6 flex items-start gap-2 text-sm text-slate-600">
-          <input type="checkbox" name="termos" className="mt-0.5 h-4 w-4 accent-[#011749]" />
-          <span>
-            Li e aceito os{" "}
-            <Link href="/termos" target="_blank" className="font-semibold text-marca-700 underline">termos de uso</Link>.
-          </span>
-        </label>
-        {e.termos && <p className="mt-1 text-xs font-medium text-red-600">{e.termos}</p>}
+        <CaixaTermos erro={e.termos} />
       </fieldset>
 
       {estado.erro && (
