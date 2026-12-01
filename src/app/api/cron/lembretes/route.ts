@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { rodarLembretes } from "@/lib/lembretes";
 import { rodadaEmailsCertificado } from "@/lib/lembrete-certificado";
+import { garantirInicioDoPrazo, rodadaPrazo } from "@/lib/prazo-certificado";
 
 /**
  * Chamado pela Vercel todo dia às 10h (horário de Brasília), conforme vercel.json.
@@ -16,7 +17,14 @@ export async function GET(req: Request) {
     return NextResponse.json({ erro: "não autorizado" }, { status: 401 });
   }
   const r = await rodarLembretes("automatico");
-  // 2º e 3º e-mail do certificado (agenda no Resend os que vencem nas próximas 24h)
+  // Na 1ª rodada depois de publicar, grava o dia em que o prazo de 30 dias começou a valer.
+  await garantirInicioDoPrazo().catch((e) => console.error("[cron] início do prazo:", e instanceof Error ? e.message : e));
+  // 2º, 3º e 4º e-mail do certificado (agenda no Resend os que vencem nas próximas 24h)
   const cert = await rodadaEmailsCertificado();
-  return NextResponse.json({ enviados: r.enviados, erros: r.erros, erroGeral: r.erroGeral, certificado: cert }, { status: r.erroGeral ? 500 : 200 });
+  // Prazo de 30 dias: tira o curso e o progresso de quem concluiu há 30 dias e não pagou o certificado.
+  const prazo = await rodadaPrazo();
+  return NextResponse.json(
+    { enviados: r.enviados, erros: r.erros, erroGeral: r.erroGeral, certificado: cert, prazo },
+    { status: r.erroGeral ? 500 : 200 },
+  );
 }

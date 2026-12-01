@@ -147,6 +147,23 @@ export async function marcarEtapa(emailAluno: string, cursoId: string, aulaId: s
   if (error) throw error;
 }
 
+/**
+ * Apaga todo o progresso do aluno em um curso (aulas concluídas e etapas de vídeo/prova).
+ * Usado pelo prazo de 30 dias (prazo-certificado.ts). Devolve quantas linhas saíram.
+ */
+export async function apagarProgressoDoCurso(emailAluno: string, cursoId: string): Promise<number> {
+  const email = norm(emailAluno);
+  if (bancoEmDemonstracao) {
+    const n = mem.progresso.get(`${email}|${cursoId}`)?.size ?? 0;
+    mem.progresso.delete(`${email}|${cursoId}`);
+    for (const k of Array.from(mem.etapas?.keys() ?? [])) if (k.startsWith(`${email}|${cursoId}|`)) mem.etapas!.delete(k);
+    return n;
+  }
+  const { data, error } = await db().from("progresso").delete().eq("email", email).eq("curso_id", cursoId).select("aula_id");
+  if (error) throw error;
+  return data?.length ?? 0;
+}
+
 /* ---------- Certificados ---------- */
 
 export interface Certificado {

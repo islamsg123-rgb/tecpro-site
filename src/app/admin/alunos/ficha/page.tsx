@@ -14,6 +14,7 @@ import { getCursos } from "@/lib/cursos";
 import { formatarPreco } from "@/lib/formatar";
 import { cobrancasDoEmail, clientePorEmail } from "@/lib/pagamentos";
 import { listarCarrinhos } from "@/lib/dados/carrinhos";
+import { cursosRetiradosPeloPrazo } from "@/lib/prazo-certificado";
 import { cursosRemovidos, dadosExtrasAluno, listarPesquisas, obterFuncionario } from "@/lib/dados/painel";
 import { ESTADOS } from "@/lib/estados";
 import { DIAS_PARA_INATIVO } from "@/lib/painel-resumo";
@@ -86,7 +87,7 @@ export default async function Ficha({ searchParams }: Props) {
     );
   }
 
-  const [cursos, atividades, extras, asaas, pagamentos, removidos, todosCursos, { lista: pesquisasTodas }, loja, chamadasWhats] = await Promise.all([
+  const [cursos, atividades, extras, asaas, pagamentos, removidos, todosCursos, { lista: pesquisasTodas }, loja, chamadasWhats, retiradosPrazo] = await Promise.all([
     registro ? cursosDoAluno(email).catch(() => null) : Promise.resolve([]),
     atividadesDoAluno(email),
     dadosExtrasAluno(email),
@@ -97,6 +98,7 @@ export default async function Ficha({ searchParams }: Props) {
     listarPesquisas(500),
     obterConfigLoja(),
     listarChamadasCertificado(),
+    cursosRetiradosPeloPrazo(email),
   ]);
   const pesquisas = pesquisasTodas.filter((p) => p.email === email);
   // Mais avançados primeiro; empate: o que teve atividade mais recente.
@@ -320,7 +322,12 @@ export default async function Ficha({ searchParams }: Props) {
           <ul className="mt-2 space-y-2">
             {Array.from(removidos).map((id) => (
               <li key={id} className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-slate-600">{nomeCurso(id)}</span>
+                <span className="text-slate-600">
+                  {nomeCurso(id)}
+                  {retiradosPrazo.has(id) && (
+                    <span className="ml-2 text-xs text-slate-400">saiu pelo prazo de 30 dias sem certificado em {retiradosPrazo.get(id)} (progresso apagado)</span>
+                  )}
+                </span>
                 <form action={removerCursoAluno}>
                   <input type="hidden" name="email" value={email} />
                   <input type="hidden" name="cursoId" value={id} />

@@ -7,12 +7,13 @@ import {
   listarEmailsCertificado, NOME_EMAIL_CERTIFICADO, sequenciaCertificadoPronta, situacaoReal, type RegistroEmailCertificado, type TipoEmailCertificado,
 } from "@/lib/lembrete-certificado";
 import { AvisoSql, Titulo, Vazio } from "@/components/admin/Blocos";
+import { dataCurta, PRAZO_DIAS } from "@/lib/prazo-acesso";
 import { Dica } from "@/components/admin/Dica";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
 import { salvarEmailsCertificado, testeCertificado } from "./acoes";
 
 /**
- * Mensagens > E-mails: os 3 avisos para quem concluiu e não emitiu o certificado
+ * Mensagens > E-mails: os 4 avisos para quem concluiu e não emitiu o certificado
  * e o e-mail com o certificado em PDF. (Antes ficava em Lembretes de estudo.)
  */
 export const metadata: Metadata = { title: "E-mails" };
@@ -33,8 +34,9 @@ function Aviso({ cor, children }: { cor: "verde" | "vermelho"; children: React.R
 export default async function EmailsPage({ searchParams }: Props) {
   await exigirAdmin("mensagens");
   const q = await searchParams;
-  const [cfg, emailsCert, sequenciaOk] = await Promise.all([
+  const [cfg, emailsCert, sequenciaOk, prazoOk] = await Promise.all([
     obterConfigLembretes(), listarEmailsCertificado(200), sequenciaCertificadoPronta().catch(() => true),
+    sequenciaCertificadoPronta("comprar4").catch(() => true),
   ]);
   return (
     <>
@@ -42,8 +44,9 @@ export default async function EmailsPage({ searchParams }: Props) {
       {!emailConfigurado && <Aviso cor="vermelho">O Resend não está configurado na Vercel (RESEND_API_KEY): nenhum e-mail pode sair.</Aviso>}
       {emailsCert.tabelaFaltando && <AvisoSql arquivo="emails-certificado.sql" />}
       {!emailsCert.tabelaFaltando && !sequenciaOk && <AvisoSql arquivo="emails-certificado-3.sql" />}
+      {!emailsCert.tabelaFaltando && sequenciaOk && !prazoOk && <AvisoSql arquivo="prazo-30-dias.sql" />}
       {q.salvo && <Aviso cor="verde">Configuração salva.</Aviso>}
-      {q.teste && <Aviso cor="verde">Mandamos os 4 e-mails de exemplo para <strong>{q.teste}</strong>. Confira a caixa de entrada (e o spam).</Aviso>}
+      {q.teste && <Aviso cor="verde">Mandamos os 5 e-mails de exemplo para <strong>{q.teste}</strong>. Confira a caixa de entrada (e o spam).</Aviso>}
       {q.erroTeste && <Aviso cor="vermelho">Não deu para mandar o teste: {q.erroTeste}</Aviso>}
       <ConfigCertificado cfg={cfg} erro={q.erro} />
       <EmailsCertificado lista={emailsCert.lista} />
@@ -84,7 +87,7 @@ function ConfigCertificado({ cfg, erro }: { cfg: ConfigLembretes; erro?: string 
     <form id="certificado" action={salvarEmailsCertificado} className="scroll-mt-24 space-y-4 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
       <h2 className="text-lg font-bold text-marca-900">E-mails do certificado</h2>
       <p className="-mt-2 text-sm text-slate-500">
-        Três avisos para quem concluiu um curso gratuito e ainda não emitiu o certificado. Saem sozinhos no horário certo,
+        Quatro avisos para quem concluiu um curso gratuito e ainda não emitiu o certificado. Saem sozinhos no horário certo,
         cada um no máximo 1 vez por aluno e curso. <strong>Se a pessoa comprar, os que faltam são cancelados.</strong>
       </p>
       {etapa(1, "border-slate-200 bg-white", "Parabéns", "comprar", <>
@@ -101,13 +104,26 @@ function ConfigCertificado({ cfg, erro }: { cfg: ConfigLembretes; erro?: string 
           <>Lembra que ela já fez a parte difícil e mostra onde o certificado faz diferença: currículo, LinkedIn, entrevista, horas complementares.</>)}
         {tempoDias("c2Dias", c.segundo.dias)}
       </>)}
-      {etapa(3, "border-red-200 bg-red-50/40", "Último aviso (o mais firme)", "comprar3", <>
+      {etapa(3, "border-orange-200 bg-orange-50/60", "Aviso importante (firme)", "comprar3", <>
         {caixa("c3Ligado", c.terceiro.ligado, "Ligado",
-          <>Selo <strong>ÚLTIMO AVISO</strong>: o esforço fica sem comprovação, uma vaga pode aparecer amanhã, e é o último e-mail sobre este certificado. Não ameaça apagar nada (o acesso é vitalício).</>)}
+          <>Selo <strong>AVISO IMPORTANTE</strong>: o esforço fica sem comprovação e uma vaga pode aparecer amanhã.</>)}
         {tempoDias("c3Dias", c.terceiro.dias)}
       </>)}
-      {erro === "diasCert" && <p className="text-sm text-red-700">Informe de 1 a 60 dias, e o 3º precisa sair depois do 2º.</p>}
-      <p className="text-xs text-slate-500">O 2º e o 3º são preparados na rodada diária das 10h e guardados no Resend para sair no horário exato. Quem concluiu há muito tempo não recebe e-mails atrasados.</p>
+      {etapa(4, "border-red-200 bg-red-50/40", "Último aviso do prazo (o mais firme)", "comprar4", <>
+        {caixa("c4Ligado", c.quarto.ligado, "Ligado",
+          <>Selo <strong>ÚLTIMO AVISO</strong>, sem preço: diz a data em que o curso e o progresso saem da conta, que emitindo o certificado fica tudo para sempre, e que é o último e-mail. Só sai com o prazo de 30 dias ligado.</>)}
+        {tempoDias("c4Dias", c.quarto.dias)}
+      </>)}
+      {erro === "diasCert" && <p className="text-sm text-red-700">Informe de 1 a 60 dias, um depois do outro, e o 4º antes do 30º dia.</p>}
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+        {caixa("prazoLigado", c.prazo.ligado, `Prazo de ${PRAZO_DIAS} dias para quem não paga o certificado`,
+          <>Quem conclui um curso gratuito e não paga o certificado fica com o curso e o progresso por {PRAZO_DIAS} dias.
+            Depois disso, na rodada das 10h, o curso sai da área do aluno e o progresso é apagado. Pagou ou emitiu: fica para sempre.
+            Quem gerou Pix ou boleto nos últimos 4 dias ganha uns dias a mais, esperando o pagamento. A regra está nos Termos de uso (item 5)
+            e aparece, discreta, nos 3 primeiros e-mails e no quadro do certificado.
+            {c.prazo.inicio && <> Começou a valer em <strong>{dataCurta(c.prazo.inicio)}</strong>: quem concluiu antes conta os {PRAZO_DIAS} dias a partir desse dia.</>}</>)}
+      </div>
+      <p className="text-xs text-slate-500">O 2º, o 3º e o 4º são preparados na rodada diária das 10h e guardados no Resend para sair no horário exato. Quem concluiu há muito tempo não recebe e-mails atrasados.</p>
       <div className="border-t border-slate-100 pt-4">
         {caixa("cEntrega", c.entrega, "Mandar o certificado por e-mail quando for emitido",
           <>Separado dos avisos: na hora em que o certificado é emitido, a pessoa recebe o PDF anexo, o link para baixar de novo e o link de validação. Vale para todos os certificados (pagos e grátis).</>)}
@@ -117,7 +133,7 @@ function ConfigCertificado({ cfg, erro }: { cfg: ConfigLembretes; erro?: string 
           Ver e-mail: {NOME_EMAIL_CERTIFICADO.entrega}
         </a>
         <button formAction={testeCertificado} formNoValidate className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-marca-900 hover:border-marca-900">
-          Mandar os 4 para o meu e-mail
+          Mandar os 5 para o meu e-mail
         </button>
       </div>
       <button className="rounded-full bg-marca-900 px-6 py-3 font-bold text-white hover:bg-marca-700">Salvar</button>
@@ -137,7 +153,7 @@ function EmailsCertificado({ lista }: { lista: RegistroEmailCertificado[] }) {
   return (
     <>
       <h2 id="emails-certificado" className="mt-12 scroll-mt-24 text-xl font-bold text-marca-900">Últimos e-mails do certificado</h2>
-      <p className="mt-1 text-sm text-slate-500">Os últimos 200: os 3 avisos para quem não emitiu e os certificados mandados em PDF.</p>
+      <p className="mt-1 text-sm text-slate-500">Os últimos 200: os 4 avisos para quem não emitiu e os certificados mandados em PDF.</p>
       {!lista.length ? (
         <div className="mt-4"><Vazio>Nenhum e-mail do certificado ainda.</Vazio></div>
       ) : (

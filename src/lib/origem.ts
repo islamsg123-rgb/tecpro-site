@@ -116,7 +116,8 @@ export const NOMES_EMAIL: Record<string, string> = {
   "nunca-comecou-3": "Ainda não começou · 3º",
   "certificado-parabens": "Certificado: parabéns (1º aviso)",
   "certificado-convite": "Certificado: convite (2º aviso)",
-  "certificado-ultimo-aviso": "Certificado: último aviso (3º)",
+  "certificado-ultimo-aviso": "Certificado: aviso importante (3º)",
+  "certificado-prazo-final": "Certificado: último aviso, prazo de 30 dias (4º)",
   "certificado-emitido": "Certificado emitido (PDF)",
 };
 

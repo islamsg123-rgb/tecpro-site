@@ -4,7 +4,7 @@ import type { SituacaoCertificado } from "@/lib/certificados";
 import { IconeCadeado, IconeCertificado, IconeCheck } from "../Icones";
 
 export function CartaoCertificado({
-  s, slug, faltam, nomeSugerido, erroNome, creditos = 0, whatsappSuporte = "", emailSuporte = "", email = "", cursoNome = "",
+  s, slug, faltam, nomeSugerido, erroNome, creditos = 0, whatsappSuporte = "", emailSuporte = "", email = "", cursoNome = "", prazoAte = null,
 }: {
   s: SituacaoCertificado;
   slug: string;
@@ -18,6 +18,8 @@ export function CartaoCertificado({
   emailSuporte?: string;
   email?: string;
   cursoNome?: string;
+  /** Prazo de 30 dias (data já formatada): até quando o curso fica na conta sem o certificado. */
+  prazoAte?: string | null;
 }) {
   const zap = whatsappSuporte.replace(/\D/g, "");
   const linkSuporte = zap
@@ -71,6 +73,7 @@ export function CartaoCertificado({
                 Emitir certificado
               </Link>
             )}
+            {prazoAte && <AvisoPrazo ate={prazoAte} className="mt-4" />}
           </>
         )}
 
@@ -111,5 +114,15 @@ export function CartaoCertificado({
         )}
       </div>
     </aside>
+  );
+}
+
+/** Aviso discreto do prazo de 30 dias (regra dos Termos de uso, item 5). */
+export function AvisoPrazo({ ate, className = "", claro = false }: { ate: string; className?: string; claro?: boolean }) {
+  return (
+    <p className={`text-xs leading-relaxed ${claro ? "text-slate-400" : "text-slate-500"} ${className}`}>
+      Este curso e o seu progresso ficam disponíveis até {ate}. Emitindo o certificado, o acesso passa a ser para sempre.{" "}
+      <Link href="/termos#prazo" className="underline underline-offset-2">Saiba mais</Link>
+    </p>
   );
 }

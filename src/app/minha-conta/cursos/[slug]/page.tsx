@@ -6,6 +6,8 @@ import { cursoDoAluno, exigirAluno } from "@/lib/area-aluno";
 import { AnelProgresso } from "@/components/aluno/Progresso";
 import { CartaoCertificado } from "@/components/aluno/CartaoCertificado";
 import { situacaoCertificado } from "@/lib/certificados";
+import { prazoDoCurso } from "@/lib/prazo-certificado";
+import { dataCurta } from "@/lib/prazo-acesso";
 import { obterAluno, obterConfigLoja, saldoCreditos } from "@/lib/dados";
 import { IconeCadeado, IconeCheck, IconeChevron, IconePlay } from "@/components/Icones";
 
@@ -21,6 +23,8 @@ export default async function MeuCurso({ params, searchParams }: Props) {
     situacaoCertificado(aluno.email, c), obterAluno(aluno.email), searchParams, saldoCreditos(aluno.email).catch(() => 0), obterConfigLoja(),
   ]);
   const nomeSugerido = registro?.nome ?? "";
+  // Concluiu e não pagou o certificado: mostra (discreto) até quando fica com o curso.
+  const prazo = cert.estado === "aguardando_pagamento" ? await prazoDoCurso(aluno.email, c.curso.id).catch(() => null) : null;
   // Viu a tela do certificado e ainda não comprou: e-mail de parabéns daqui a 1 hora (cancelado se comprar antes).
   if (cert.estado === "aguardando_pagamento") after(() => lembrarDeComprar(aluno.email, c.curso.id));
   const link = (id: string) => `/minha-conta/cursos/${slug}/aulas/${encodeURIComponent(id)}`;
@@ -84,7 +88,7 @@ export default async function MeuCurso({ params, searchParams }: Props) {
           })}
         </div>
 
-        <CartaoCertificado s={cert} slug={slug} faltam={c.total - c.feitas} nomeSugerido={nomeSugerido} erroNome={erroNome === "1"} creditos={creditos} whatsappSuporte={loja.whatsapp} emailSuporte={loja.emailContato} email={aluno.email} cursoNome={c.curso.nome} />
+        <CartaoCertificado s={cert} slug={slug} faltam={c.total - c.feitas} nomeSugerido={nomeSugerido} erroNome={erroNome === "1"} creditos={creditos} whatsappSuporte={loja.whatsapp} emailSuporte={loja.emailContato} email={aluno.email} cursoNome={c.curso.nome} prazoAte={prazo ? dataCurta(prazo) : null} />
       </div>
     </>
   );
