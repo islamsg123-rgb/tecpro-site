@@ -38,7 +38,7 @@ const hojeISO = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Americ
 
 /** Alunos e interessados, cada um com a sua situação. */
 export async function pessoasDoPainel(): Promise<PessoaPainel[]> {
-  const [alunos, { lista: carrinhos }] = await Promise.all([alunosComAtividade(), listarCarrinhos(2000)]);
+  const [alunos, { lista: carrinhos }] = await Promise.all([alunosComAtividade(), listarCarrinhos(50_000)]);
   const porEmail = new Map<string, PessoaPainel>();
   const contato = new Map<string, Carrinho>();
   for (const c of carrinhos) if (!contato.has(c.email)) contato.set(c.email, c);

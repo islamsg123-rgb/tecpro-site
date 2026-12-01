@@ -27,7 +27,7 @@ export function dataHoraBR(iso: string | null | undefined): string {
 
 /** Alunos com a data da última atividade nas aulas. */
 export async function alunosComAtividade() {
-  const [alunos, atividade] = await Promise.all([listarAlunos(1000), ultimaAtividadePorAluno()]);
+  const [alunos, atividade] = await Promise.all([listarAlunos(50_000), ultimaAtividadePorAluno()]);
   return alunos.map((a) => ({ ...a, ultimaAtividade: atividade.get(a.email) ?? null }));
 }
 

@@ -396,13 +396,20 @@ export async function listarAlunos(limite = 200): Promise<AlunoListado[]> {
   if (bancoEmDemonstracao) {
     return Array.from(mem.alunos, ([email, a]) => ({ email, ...a, criadoEm: null }));
   }
-  const { data, error } = await db()
-    .from("alunos")
-    .select("email, ea_usuario_id, nome, criado_em")
-    .order("criado_em", { ascending: false })
-    .limit(limite);
-  if (error) throw error;
-  return (data ?? []).map((d) => ({ email: d.email, eaUsuarioId: d.ea_usuario_id, nome: d.nome, criadoEm: d.criado_em }));
+  // O Supabase devolve no máximo 1000 linhas por vez: lemos em páginas até o limite.
+  const out: AlunoListado[] = [];
+  for (let de = 0; de < limite; de += 1000) {
+    const { data, error } = await db()
+      .from("alunos")
+      .select("email, ea_usuario_id, nome, criado_em")
+      .order("criado_em", { ascending: false })
+      .order("email")
+      .range(de, Math.min(de + 999, limite - 1));
+    if (error) throw error;
+    out.push(...(data ?? []).map((d) => ({ email: d.email, eaUsuarioId: d.ea_usuario_id, nome: d.nome, criadoEm: d.criado_em })));
+    if (!data || data.length < Math.min(1000, limite - de)) break;
+  }
+  return out;
 }
 
 /** Totais simples para a visão geral do painel. */

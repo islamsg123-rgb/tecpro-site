@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { acessoPainel } from "@/lib/admin";
-import { getCursos } from "@/lib/cursos";
 import {
   listarFormados, pessoasDoPainel, ultimosAcontecimentos, DIAS_PARA_INATIVO, type Acontecimento,
 } from "@/lib/painel-resumo";
 import { Caixa, dataCurta, LinkVerTudo, Numero, Vazio } from "@/components/admin/Blocos";
 import { contarNovas } from "@/lib/dados/mensagens";
 import { Dica } from "@/components/admin/Dica";
-import { inicioUltimosDias } from "@/lib/dias";
+import { MatriculasPeriodo } from "@/components/admin/MatriculasPeriodo";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +27,7 @@ function quandoFoi(iso: string) {
   return d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "short" });
 }
 
-type Props = { searchParams: Promise<{ "sem-permissao"?: string }> };
+type Props = { searchParams: Promise<{ "sem-permissao"?: string; periodo?: string; de?: string; ate?: string }> };
 
 /**
  * Painel rápido da GESTÃO: só pessoas (alunos, mensagens, quem está terminando).
@@ -37,7 +36,8 @@ type Props = { searchParams: Promise<{ "sem-permissao"?: string }> };
 export default async function PainelRapido({ searchParams }: Props) {
   const acesso = (await acessoPainel())!;
   const verAlunos = acesso.permissoes.includes("alunos");
-  const semPermissao = Boolean((await searchParams)["sem-permissao"]);
+  const q = await searchParams;
+  const semPermissao = Boolean(q["sem-permissao"]);
 
   const verMensagens = acesso.permissoes.includes("mensagens");
   const [pessoas, formados, novas] = await Promise.all([
@@ -49,11 +49,6 @@ export default async function PainelRapido({ searchParams }: Props) {
   const acontecimentos = (await ultimosAcontecimentos([])).filter((a) => a.tipo !== "pagamento" && a.tipo !== "atraso");
   const conta = (s: string) => pessoas.filter((p) => p.situacao === s).length;
   const alunos = pessoas.filter((p) => p.matriculado);
-  const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-  const diaDe = (iso: string | null) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00-03:00` : iso).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }) : "");
-  const novosHoje = alunos.filter((a) => diaDe(a.desde) === hoje).length;
-  const seteDias = inicioUltimosDias(7);
-  const novos7 = alunos.filter((a) => a.desde && new Date(a.desde.length === 10 ? `${a.desde}T12:00:00-03:00` : a.desde).toISOString() >= seteDias).length;
   const semCertificado = formados.filter((f) => f.faltaPagarCertificado);
 
   return (
@@ -82,17 +77,19 @@ export default async function PainelRapido({ searchParams }: Props) {
         </Link>
       )}
 
+      <MatriculasPeriodo q={q} verAlunos={verAlunos} />
+
+      <h2 className="mb-3 text-xl font-extrabold text-marca-900">Situação dos alunos</h2>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Numero rotulo="Alunos novos hoje" valor={String(novosHoje)} detalhe={`${novos7} nos últimos 7 dias`} href={verAlunos ? "/admin/alunos" : undefined} cor="laranja" dica="Pessoas que se matricularam hoje (curso grátis ou pago). Embaixo, quantas nos últimos 7 dias." />
+        <Numero rotulo="Total de alunos" valor={String(alunos.length)} detalhe="matriculados pelo site" href={verAlunos ? "/admin/alunos" : undefined} dica="Todas as pessoas com pelo menos um curso pelo site." />
         <Numero rotulo="Alunos ativos" valor={String(conta("ativo"))} detalhe={`estudaram nos últimos ${DIAS_PARA_INATIVO} dias`} href={verAlunos ? "/admin/alunos?filtro=ativo" : undefined} cor="verde" dica={`Alunos que estudaram alguma aula nos últimos ${DIAS_PARA_INATIVO} dias.`} />
         <Numero rotulo="Parados" valor={String(conta("inativo"))} detalhe={`sem estudar há ${DIAS_PARA_INATIVO}+ dias`} href={verAlunos ? "/admin/alunos?filtro=inativo" : undefined} cor="vermelho" dica={`Alunos com curso que não estudam há ${DIAS_PARA_INATIVO} dias ou mais. Vale um lembrete.`} />
         <Numero rotulo="Nunca abriram aula" valor={String(conta("interessado"))} detalhe="cadastraram, mas não começaram" href={verAlunos ? "/admin/alunos?filtro=interessado" : undefined} dica="Pessoas que se cadastraram, mas ainda não abriram nenhuma aula." />
       </div>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Numero rotulo="Formados" valor={String(new Set(formados.map((f) => f.email)).size)} detalhe={`${formados.filter((f) => f.certificado).length} certificados emitidos`} href={verAlunos ? "/admin/alunos/formados" : undefined} cor="cinza" dica="Pessoas que concluíram pelo menos um curso. Embaixo, quantos certificados já foram gerados." />
         <Numero rotulo="Concluíram sem certificado" valor={String(semCertificado.length)} detalhe="ainda não emitiram" href={verAlunos ? "/admin/alunos/ranking" : undefined} cor="laranja" dica="Alunos que terminaram um curso grátis e ainda não emitiram o certificado. Um lembrete pode ajudar." />
         <Numero rotulo="Mensagens novas" valor={String(novas)} detalhe="no botão de ajuda" href={verMensagens ? "/admin/mensagens" : undefined} cor={novas ? "vermelho" : "cinza"} dica="Mensagens enviadas pelo botão de ajuda do site que ninguém abriu ainda." />
-        <Numero rotulo="Total de alunos" valor={String(alunos.length)} detalhe="matriculados pelo site" href={verAlunos ? "/admin/alunos" : undefined} dica="Todas as pessoas com pelo menos um curso pelo site." />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">

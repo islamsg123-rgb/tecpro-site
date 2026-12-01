@@ -108,12 +108,20 @@ export async function listarCarrinhos(limite = 500): Promise<{ lista: Carrinho[]
   if (bancoEmDemonstracao) {
     return { lista: Array.from(memCarrinhos().values()).sort((a, b) => b.atualizadoEm.localeCompare(a.atualizadoEm)), tabelaFaltando: false };
   }
-  const { data, error } = await db().from("carrinhos").select("*").order("atualizado_em", { ascending: false }).limit(limite);
-  if (error) {
-    console.error("[carrinhos]", error.message);
-    return { lista: [], tabelaFaltando: true };
+  // O Supabase devolve no máximo 1000 linhas por vez: lemos em páginas até o limite.
+  const lista: Carrinho[] = [];
+  for (let de = 0; de < limite; de += 1000) {
+    const { data, error } = await db().from("carrinhos").select("*")
+      .order("atualizado_em", { ascending: false }).order("email").order("curso_id").order("tipo")
+      .range(de, Math.min(de + 999, limite - 1));
+    if (error) {
+      console.error("[carrinhos]", error.message);
+      return { lista, tabelaFaltando: de === 0 };
+    }
+    lista.push(...(data ?? []).map(daLinha));
+    if (!data || data.length < Math.min(1000, limite - de)) break;
   }
-  return { lista: (data ?? []).map(daLinha), tabelaFaltando: false };
+  return { lista, tabelaFaltando: false };
 }
 
 export async function marcarContatado(email: string, cursoId: string, tipo: TipoCarrinho, contatado: boolean): Promise<void> {

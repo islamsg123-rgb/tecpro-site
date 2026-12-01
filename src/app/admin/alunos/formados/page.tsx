@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 export default async function Formados() {
   const acesso = await exigirAdmin("alunos");
   const [formados, alunos, telefones, loja, chamadas] = await Promise.all([
-    listarFormados(), listarAlunos(5000), telefonesDosAlunos().catch(() => new Map<string, string>()), obterConfigLoja(),
+    listarFormados(), listarAlunos(50_000), telefonesDosAlunos().catch(() => new Map<string, string>()), obterConfigLoja(),
     listarChamadasCertificado(),
   ]);
   const nome = (email: string) => alunos.find((a) => a.email === email)?.nome ?? email;
