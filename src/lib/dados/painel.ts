@@ -270,14 +270,25 @@ export async function salvarDadosAluno(email: string, d: DadosExtrasAluno & { no
   if (d.cidade !== undefined) await salvarLocalidadeAluno(e, d.cidade ?? null, d.estado ?? null);
 }
 
-/** Guarda CPF e celular informados no cadastro (para não pedir de novo no pagamento do certificado). */
-export async function salvarContatoAluno(email: string, cpf: string, telefone: string): Promise<void> {
+/**
+ * Guarda CPF e celular do aluno (para não pedir de novo no pagamento do certificado).
+ * Campo vazio (null) não apaga o que já existe. soSeVazio: só grava o CPF se o aluno ainda não tiver um.
+ */
+export async function salvarContatoAluno(email: string, cpf: string | null, telefone: string | null, soSeVazio = false): Promise<void> {
   const e = norm(email);
+  const novo: { cpf?: string; telefone?: string } = {};
+  if (cpf) novo.cpf = cpf;
+  if (telefone) novo.telefone = telefone;
+  if (!Object.keys(novo).length) return;
   if (bancoEmDemonstracao) {
-    mem().extras.set(e, { observacoes: null, ...mem().extras.get(e), cpf, telefone });
+    const atual = mem().extras.get(e);
+    if (soSeVazio && atual?.cpf) return;
+    mem().extras.set(e, { telefone: null, cpf: null, observacoes: null, ...atual, ...novo });
     return;
   }
-  const { error } = await db().from("alunos").update({ cpf, telefone }).eq("email", e);
+  let q = db().from("alunos").update(novo).eq("email", e);
+  if (soSeVazio) q = q.or("cpf.is.null,cpf.eq.");
+  const { error } = await q;
   if (error) throw new Error("colunas");
 }
 

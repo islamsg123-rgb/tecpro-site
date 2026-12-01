@@ -59,7 +59,8 @@ async function itemDaCompra(tipo: string, curso: Curso, idPacote = ""): Promise<
   };
 }
 
-function lerComprador(f: FormData) {
+/** cpfOpcional: na matrícula grátis o CPF não é pedido (só é conferido se vier preenchido). */
+function lerComprador(f: FormData, cpfOpcional = false) {
   const comprador = {
     nome: texto(f, "nome"),
     email: texto(f, "email").toLowerCase(),
@@ -69,7 +70,7 @@ function lerComprador(f: FormData) {
   const campos: Record<string, string> = {};
   if (comprador.nome.split(/\s+/).length < 2) campos.nome = "Informe nome e sobrenome.";
   if (!emailValido(comprador.email)) campos.email = "E-mail inválido.";
-  if (!cpfValido(comprador.cpf)) campos.cpf = "CPF inválido.";
+  if (!(cpfOpcional && !comprador.cpf) && !cpfValido(comprador.cpf)) campos.cpf = "CPF inválido.";
   if (!telefoneValido(comprador.telefone)) campos.telefone = "Telefone inválido.";
   return { comprador, campos };
 }
@@ -197,6 +198,8 @@ export async function pagar(_anterior: EstadoCheckout, f: FormData): Promise<Est
   try {
     const cobranca = await criarCobranca(nova);
     id = cobranca.id;
+    // Quem se matriculou grátis sem CPF passa a ter o CPF guardado (só se ainda não tiver um).
+    await salvarContatoAluno(comprador.email, comprador.cpf, null, true).catch(() => undefined);
     if (cupomUsado) await contarUsoCupom(cupomUsado);
     // Pix/boleto gerado (ou cartão em análise): fica como "pagamento" até o aviso de pago chegar.
     if (cobranca.situacao !== "pago") {
@@ -219,6 +222,8 @@ export interface EstadoGratis {
   campos?: Record<string, string>;
   /** E-mail do aluno, quando a matrícula deu certo. */
   matriculadoEm?: string;
+  /** A Escola Avançada recusou o cadastro sem CPF: o formulário passa a mostrar o campo. */
+  pedirCpf?: boolean;
 }
 
 /** Matrícula em curso gratuito: cria o aluno e libera o curso na Escola Avançada, sem cobrança. */
@@ -227,7 +232,8 @@ export async function matricularGratis(_anterior: EstadoGratis, f: FormData): Pr
   // O servidor confere de novo que o curso é mesmo gratuito e está na vitrine.
   if (!curso || !curso.visivel || !curso.gratuito) return { erro: "Este curso não está disponível para matrícula gratuita." };
 
-  const { comprador, campos } = lerComprador(f);
+  // O CPF não é pedido no cadastro grátis (só no pagamento). Só aparece se a Escola Avançada recusar sem ele.
+  const { comprador, campos } = lerComprador(f, true);
   const estado = texto(f, "estado").toUpperCase();
   const cidade = texto(f, "cidade").replace(/\s+/g, " ").slice(0, 80);
   if (!estadoValido(estado)) campos.estado = "Escolha o seu estado.";
@@ -241,13 +247,18 @@ export async function matricularGratis(_anterior: EstadoGratis, f: FormData): Pr
   try {
     await liberarAcesso(`gratis-${randomUUID().slice(0, 8)}`, comprador, curso.id);
     // Sem o SQL da cidade/estado, a matrícula segue normalmente.
-    await salvarContatoAluno(comprador.email, comprador.cpf, comprador.telefone).catch((e) => console.warn("[matricula-gratis] cpf/celular", e));
+    await salvarContatoAluno(comprador.email, comprador.cpf || null, comprador.telefone).catch((e) => console.warn("[matricula-gratis] cpf/celular", e));
     await salvarLocalidadeAluno(comprador.email, cidade, estado).catch((e) => console.warn("[matricula-gratis] cidade/estado", e));
     await registrarCarrinho({ email: comprador.email, cursoId: curso.id, tipo: "curso", etapa: "matriculado", valorCentavos: 0 });
     // De onde veio quem se cadastrou (painel > De onde vêm as vendas > Seus links de divulgação).
     await registrarCadastroGratis(comprador.email, curso.id, origemDoCookie((await cookies()).get(COOKIE_ORIGEM)?.value));
   } catch (e) {
     console.error("[matricula-gratis]", e);
+    // Plano B: se a Escola Avançada não aceitar o cadastro sem CPF, pedimos o CPF só nesse caso.
+    const msg = e instanceof Error ? e.message : String(e);
+    if (!comprador.cpf && /cpf|não devolveu o código do aluno/i.test(msg)) {
+      return { erro: "Para liberar o curso, precisamos também do seu CPF.", campos: { cpf: "Informe o seu CPF." }, pedirCpf: true };
+    }
     return { erro: "Não conseguimos concluir a matrícula agora. Tente novamente em alguns minutos." };
   }
   return { matriculadoEm: comprador.email };

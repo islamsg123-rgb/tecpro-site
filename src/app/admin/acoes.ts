@@ -356,12 +356,12 @@ export async function cadastrarAlunoAcao(f: FormData) {
   const erro = (e: string) => redirect(`/admin/alunos/novo?erro=${e}`);
   if (nome.length < 3) erro("nome");
   if (!emailValido(email)) erro("email");
-  if (!cpfValido(cpf)) erro("cpf");
+  if (cpf && !cpfValido(cpf)) erro("cpf");
   if (!telefoneValido(telefone)) erro("telefone");
   if (!(await getCursos()).some((c) => c.id === cursoId)) erro("curso");
   try {
     await liberarAcesso(`painel-${Date.now().toString(36)}`, { nome, email, cpf, telefone }, cursoId);
-    await salvarDadosAluno(email, { nome, cpf, telefone, observacoes: "Cadastrado pelo painel" }).catch(() => undefined);
+    await salvarDadosAluno(email, { nome, cpf: cpf || null, telefone, observacoes: "Cadastrado pelo painel" }).catch(() => undefined);
   } catch {
     erro("matricula");
   }
