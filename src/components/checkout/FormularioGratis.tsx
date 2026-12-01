@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState } from "react";
+import { startTransition, useActionState, useEffect } from "react";
+import { eventoMeta } from "../MetaPixel";
 import { matricularGratis, type EstadoGratis } from "@/app/checkout/acoes";
 import { mascaraCpf, mascaraTelefone } from "@/lib/validacao";
 import { IconeCheck } from "../Icones";
@@ -15,6 +16,11 @@ export function FormularioGratis({ cursoId, nomeInicial, emailInicial, cidadeIni
 }) {
   const [estado, acao, enviando] = useActionState<EstadoGratis, FormData>(matricularGratis, {});
   const e = estado.campos ?? {};
+
+  // Matrícula grátis concluída: avisa o pixel da Meta (é o resultado que os anúncios otimizam).
+  useEffect(() => {
+    if (estado.matriculadoEm) eventoMeta("CompleteRegistration", { content_name: cursoId, status: "gratis" });
+  }, [estado.matriculadoEm, cursoId]);
 
   if (estado.matriculadoEm) {
     return (
