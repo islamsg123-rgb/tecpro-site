@@ -132,7 +132,12 @@ export default async function PaginaCurso({ params }: Props) {
                       : "Assim que o pagamento for confirmado, você recebe o acesso por e-mail e pode começar na hora.",
                   },
                   { p: "Preciso de algum conhecimento prévio?", r: "Não. O curso foi pensado para quem está começando e evolui passo a passo." },
-                  { p: "Como funciona o certificado?", r: `Ao concluir as ${totalAulas} aulas, você emite o certificado de ${curso.cargaHoraria} horas na área do aluno.` },
+                  {
+                    p: "Como funciona o certificado?",
+                    r: gratis
+                      ? `Ao concluir as ${totalAulas} aulas, você pode emitir o certificado de ${curso.cargaHoraria} horas na área do aluno. A emissão é opcional e tem uma taxa, informada quando você conclui o curso.`
+                      : `Ao concluir as ${totalAulas} aulas, você emite o certificado de ${curso.cargaHoraria} horas na área do aluno. Neste curso o certificado já está incluído, sem taxa extra.`,
+                  },
                 ]}
               />
             </div>
@@ -154,7 +159,7 @@ export default async function PaginaCurso({ params }: Props) {
                 {gratis ? "Matricular grátis" : "Quero me matricular"}
               </Link>
               <ul className="mt-6 space-y-3 text-sm text-slate-600">
-                {[gratis ? "Acesso liberado na hora" : "Acesso liberado após o pagamento", "Estude no seu ritmo", "Certificado ao concluir"].map((t) => (
+                {[gratis ? "Acesso liberado na hora" : "Acesso liberado após o pagamento", "Estude no seu ritmo", gratis ? "Aulas no celular e computador" : "Certificado incluído ao concluir"].map((t) => (
                   <li key={t} className="flex items-center gap-2"><IconeCheck className="h-5 w-5 text-laranja-600" /> {t}</li>
                 ))}
               </ul>
