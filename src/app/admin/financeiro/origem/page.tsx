@@ -45,12 +45,19 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
   const visitas = await resumoOrigens(diaBR(inicio), [...equipe]).catch(() => null);
 
   // Números de cada link (lugar + anúncio + nome da campanha): visitas, cadastros grátis e compras.
+  const chavesSalvas = new Set(links.map((l) => chaveDoLink(l)));
   type Conta = { visitas: number; pessoas: Set<string>; matriculas: number; compras: number; certificados: number; cursosPagos: number; total: number; nome: string };
   const contas = new Map<string, Conta>();
   const nomeDaChave = (canal: string, anuncio: boolean, campanha?: string) =>
     canal === "direto" ? "Direto ou não identificado" : `${nomeOrigem({ canal: canal as never, anuncio })}${campanha ? ` · ${nomeCampanha(campanha)}` : ""}`;
   const conta = (o: { canal: string; anuncio: boolean; campanha?: string | null } | null | undefined) => {
-    const k = !o || o.canal === "direto" ? "nenhuma" : chaveDoLink(o);
+    let k = !o || o.canal === "direto" ? "nenhuma" : chaveDoLink(o);
+    // Mesmo nome de campanha com outra marca de lugar (ex.: o anúncio da Meta acrescenta utm_source=ig):
+    // conta para o link salvo, quando só um link salvo tem esse nome.
+    if (o?.campanha && !chavesSalvas.has(k)) {
+      const donos = links.filter((l) => l.campanha === o.campanha);
+      if (donos.length === 1) k = chaveDoLink(donos[0]);
+    }
     let c = contas.get(k);
     if (!c) {
       c = { visitas: 0, pessoas: new Set(), matriculas: 0, compras: 0, certificados: 0, cursosPagos: 0, total: 0, nome: o && k !== "nenhuma" ? nomeDaChave(o.canal, o.anuncio, o.campanha ?? undefined) : "Direto ou não identificado" };
@@ -71,7 +78,6 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
     if (v.item.startsWith("Certificado")) x.certificados++;
     else x.cursosPagos++;
   }
-  const chavesSalvas = new Set(links.map((l) => chaveDoLink(l)));
   const semLink = [...contas.entries()]
     .filter(([k, c]) => !chavesSalvas.has(k) && (c.visitas || c.matriculas || c.compras))
     .map(([, c]) => c)
