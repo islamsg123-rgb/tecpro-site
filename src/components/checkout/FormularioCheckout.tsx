@@ -8,6 +8,7 @@ import {
   cartaoValido, mascaraCartao, mascaraCep, mascaraCpf, mascaraTelefone, soDigitos, validadeValida,
 } from "@/lib/validacao";
 import { parcelasMp, preCarregarSdk, tokenizarCartao, type ParcelaMp } from "./mercadopago-navegador";
+import { CaixaTermos } from "./CaixaTermos";
 import { IconeCadeado, IconeCartao, IconeCodigoBarras, IconePix } from "../Icones";
 
 type Forma = "PIX" | "CREDIT_CARD" | "BOLETO";
@@ -350,6 +351,10 @@ export function FormularioCheckout({
           </div>
         )}
       </fieldset>
+
+      <div className="-mt-2 px-1">
+        <CaixaTermos erro={e.termos} />
+      </div>
 
       {(erroCartao || estado.erro) && (
         <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700">

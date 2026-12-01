@@ -23,6 +23,8 @@ import { contarUsoCupom, registrarCarrinho } from "@/lib/dados/carrinhos";
 import { COOKIE_CONTATO_CHECKOUT } from "@/lib/online-cookie";
 import { registrarCadastroGratis } from "@/lib/dados/links-divulgacao";
 import type { Curso } from "@/lib/types";
+import { registrarAceiteTermos, type OndeAceitou } from "@/lib/dados/aceite-termos";
+import { VERSAO_TERMOS } from "@/lib/termos";
 import {
   cartaoValido, cepValido, cpfValido, emailValido, soDigitos, telefoneValido, validadeValida,
 } from "@/lib/validacao";
@@ -74,6 +76,19 @@ function lerComprador(f: FormData, cpfOpcional = false) {
   if (!(cpfOpcional && !comprador.cpf) && !cpfValido(comprador.cpf)) campos.cpf = "CPF inválido.";
   if (!telefoneValido(comprador.telefone)) campos.telefone = "Telefone inválido.";
   return { comprador, campos };
+}
+
+const MSG_TERMOS = "Para continuar, marque que leu e concorda com os termos.";
+
+/** Guarda a prova do aceite: e-mail, curso, versão dos termos, data/hora, IP e navegador. */
+async function guardarAceite(f: FormData, email: string, cursoId: string, onde: OndeAceitou) {
+  const h = await headers();
+  await registrarAceiteTermos({
+    email, cursoId, onde,
+    versao: texto(f, "termosVersao").slice(0, 20) || VERSAO_TERMOS,
+    ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null,
+    navegador: (h.get("user-agent") ?? "").slice(0, 300) || null,
+  });
 }
 
 const tipoDoForm = (f: FormData) => (texto(f, "tipo") === "certificado" ? "certificado" : "curso") as "curso" | "certificado";
@@ -193,7 +208,9 @@ export async function pagar(_anterior: EstadoCheckout, f: FormData): Promise<Est
     }
   }
 
+  if (f.get("termos") !== "on") campos.termos = MSG_TERMOS;
   if (Object.keys(campos).length) return { erro: "Confira os campos destacados.", campos };
+  await guardarAceite(f, comprador.email, curso.id, item.produto.tipo === "certificado" ? "compra-certificado" : "compra-curso");
 
   let id: string;
   try {
@@ -239,8 +256,9 @@ export async function matricularGratis(_anterior: EstadoGratis, f: FormData): Pr
   const cidade = texto(f, "cidade").replace(/\s+/g, " ").slice(0, 80);
   if (!estadoValido(estado)) campos.estado = "Escolha o seu estado.";
   if (cidade.length < 2) campos.cidade = "Informe a sua cidade.";
-  if (f.get("termos") !== "on") campos.termos = "Para continuar, aceite os termos de uso.";
+  if (f.get("termos") !== "on") campos.termos = MSG_TERMOS;
   if (Object.keys(campos).length) return { erro: "Confira os campos destacados.", campos };
+  await guardarAceite(f, comprador.email, curso.id, "matricula-gratis");
 
   await registrarCarrinho({
     email: comprador.email, cursoId: curso.id, tipo: "curso", etapa: "contato", nome: comprador.nome, telefone: comprador.telefone,
