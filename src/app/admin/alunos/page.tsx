@@ -24,8 +24,8 @@ function data(iso: string | null) {
 const filtros = [
   { id: "", rotulo: "Todos" },
   { id: "ativo", rotulo: "Ativos" },
-  { id: "inativo", rotulo: "Inativos" },
-  { id: "interessado", rotulo: "Interessados" },
+  { id: "inativo", rotulo: "Parados (30+ dias)" },
+  { id: "interessado", rotulo: "Nunca abriram aula" },
   { id: "7", rotulo: "Parados há 7+ dias" },
 ];
 
@@ -49,7 +49,7 @@ export default async function Alunos({ searchParams }: Props) {
     <>
       <Titulo
         acao={<div className="flex flex-wrap gap-2"><Link href="/admin/alunos/ranking" className="rounded-full border border-marca-900 bg-white px-4 py-2 text-sm font-bold text-marca-900 hover:bg-marca-50">Progresso dos alunos</Link><Link href="/admin/alunos/novo" className="rounded-full bg-laranja-500 px-4 py-2 text-sm font-bold text-marca-900 hover:bg-laranja-400">+ Cadastrar aluno</Link><BotaoExportar tipo="alunos" /></div>}
-        descricao={<>Clique no nome para abrir a ficha completa: dados, pagamentos, cursos (adicionar ou remover), progresso e certificados. <strong>Ativo</strong> = estudou nos últimos {DIAS_PARA_INATIVO} dias; <strong>inativo</strong> = parou há mais tempo; <strong>interessado</strong> = se cadastrou, mas ainda não viu nenhuma aula.</>}
+        descricao={<>Clique no nome para abrir a ficha completa: dados, pagamentos, cursos (adicionar ou remover), progresso e certificados. <strong>Ativo</strong> = estudou nos últimos {DIAS_PARA_INATIVO} dias; <strong>parado</strong> = parou há mais tempo; <strong>nunca abriu aula</strong> = se cadastrou, mas ainda não viu nenhuma aula.</>}
       >
         Alunos
       </Titulo>
@@ -65,8 +65,8 @@ export default async function Alunos({ searchParams }: Props) {
       <div className="mb-5 grid gap-3 sm:grid-cols-4">
         <Numero rotulo="Total" valor={String(todos.length)} detalhe={`${todos.filter((p) => p.matriculado).length} matriculados`} dica="Todas as pessoas cadastradas no site. Matriculados são os que têm pelo menos um curso." />
         <Numero rotulo="Ativos" valor={String(conta("ativo"))} cor="verde" href="/admin/alunos?filtro=ativo" dica={`Estudaram alguma aula nos últimos ${DIAS_PARA_INATIVO} dias.`} />
-        <Numero rotulo="Inativos" valor={String(conta("inativo"))} cor="vermelho" href="/admin/alunos?filtro=inativo" dica={`Têm curso, mas não estudam há ${DIAS_PARA_INATIVO} dias ou mais.`} />
-        <Numero rotulo="Interessados" valor={String(conta("interessado"))} cor="laranja" href="/admin/alunos?filtro=interessado" dica="Se cadastraram, mas ainda não abriram nenhuma aula." />
+        <Numero rotulo="Parados" valor={String(conta("inativo"))} detalhe={`sem estudar há ${DIAS_PARA_INATIVO}+ dias`} cor="vermelho" href="/admin/alunos?filtro=inativo" dica={`Têm curso, mas não estudam há ${DIAS_PARA_INATIVO} dias ou mais.`} />
+        <Numero rotulo="Nunca abriram aula" valor={String(conta("interessado"))} detalhe="cadastraram, mas não começaram" cor="laranja" href="/admin/alunos?filtro=interessado" dica="Se cadastraram, mas ainda não abriram nenhuma aula." />
       </div>
       <form className="flex flex-wrap items-center gap-2">
         {filtros.map((f) => (

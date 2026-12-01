@@ -1,3 +1,4 @@
+import { AbasFormados } from "@/components/admin/AbasFormados";
 import type { Metadata } from "next";
 import { exigirAdmin } from "@/lib/admin";
 import Link from "next/link";
@@ -25,8 +26,9 @@ export default async function Certificados({ searchParams }: Props) {
 
   return (
     <>
+      <AbasFormados atual="certificados" />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold text-marca-900">Certificados</h1>
+        <h1 className="text-3xl font-extrabold text-marca-900">Certificados emitidos</h1>
         <BotaoExportar tipo="certificados" />
       </div>
       <p className="mt-2 text-sm text-slate-500">
