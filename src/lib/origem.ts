@@ -33,6 +33,10 @@ export interface Origem {
 }
 
 const PALAVRAS: [RegExp, Canal][] = [
+  // Códigos curtos que os anúncios da Meta usam em utm_source ({{site_source_name}}): ig = Instagram,
+  // fb = Facebook, an = Audience Network, msg = Messenger, threads = Threads.
+  [/^(ig|threads)$/i, "instagram"],
+  [/^(an|msg|messenger)$/i, "facebook"],
   [/insta/i, "instagram"],
   [/face|fb|meta/i, "facebook"],
   [/google|gads|adwords/i, "google"],
