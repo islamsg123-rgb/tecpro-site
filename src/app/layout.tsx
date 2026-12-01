@@ -11,6 +11,7 @@ import { VoltarAoPainel } from "@/components/VoltarAoPainel";
 import { RegistraOrigem } from "@/components/RegistraOrigem";
 import { SinalOnline } from "@/components/SinalOnline";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
+import { MetaPixel } from "@/components/MetaPixel";
 
 const titulo = Poppins({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--fonte-titulo" });
 const texto = Inter({ subsets: ["latin"], variable: "--fonte-texto" });
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <RegistraOrigem />
         <SinalOnline />
         <GoogleAnalytics />
+        <MetaPixel />
       </body>
     </html>
   );
