@@ -120,7 +120,7 @@ function ConfigCertificado({ cfg, erro }: { cfg: ConfigLembretes; erro?: string 
           <>Quem conclui um curso gratuito e não paga o certificado fica com o curso e o progresso por {PRAZO_DIAS} dias.
             Depois disso, na rodada das 10h, o curso sai da área do aluno e o progresso é apagado. Pagou ou emitiu: fica para sempre.
             Quem gerou Pix ou boleto nos últimos 4 dias ganha uns dias a mais, esperando o pagamento. A regra está nos Termos de uso (item 5)
-            e aparece, discreta, nos 3 primeiros e-mails e no quadro do certificado.
+            e aparece no 2º e no 3º e-mail e no quadro do certificado.
             {c.prazo.inicio && <> Começou a valer em <strong>{dataCurta(c.prazo.inicio)}</strong>: quem concluiu antes conta os {PRAZO_DIAS} dias a partir desse dia.</>}</>)}
       </div>
       <p className="text-xs text-slate-500">O 2º, o 3º e o 4º são preparados na rodada diária das 10h e guardados no Resend para sair no horário exato. Quem concluiu há muito tempo não recebe e-mails atrasados.</p>
