@@ -2,8 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { exigirAdmin } from "@/lib/admin";
-import { apagarMensagem, definirStatus, obterMensagem, salvarAnotacao } from "@/lib/dados/mensagens";
-import { montarPedidoClaude } from "@/lib/resposta-ia";
+import { apagarMensagem, definirStatus, salvarAnotacao } from "@/lib/dados/mensagens";
 
 const id = (f: FormData) => Number(f.get("id"));
 const atualizar = () => revalidatePath("/admin", "layout");
@@ -26,15 +25,3 @@ export async function excluirMensagem(f: FormData) {
   atualizar();
 }
 
-/** Monta o pedido para colar no Claude (claude.ai). Não tem custo: nada é enviado a uma IA daqui. */
-export async function prepararPedidoClaude(id: number): Promise<{ texto?: string; erro?: string }> {
-  await exigirAdmin("mensagens");
-  const m = await obterMensagem(id);
-  if (!m) return { erro: "Mensagem não encontrada." };
-  try {
-    return { texto: await montarPedidoClaude(m) };
-  } catch (e) {
-    console.error("[ajuda] pedido Claude", e instanceof Error ? e.message : e);
-    return { erro: "Não conseguimos preparar o texto agora. Tente de novo." };
-  }
-}

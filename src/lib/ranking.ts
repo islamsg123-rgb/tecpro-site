@@ -66,7 +66,7 @@ const PESO: Record<SituacaoCurso, number> = { quase: 0, concluido_sem_certificad
 export async function calcularProgresso(): Promise<ProgressoAluno[]> {
   const [brutas, alunos, certificados, catalogo] = await Promise.all([
     todasAsLinhasDeProgresso(),
-    listarAlunos(5000),
+    listarAlunos(50_000),
     listarCertificados(20000).catch(() => []),
     getCursos().catch(() => []),
   ]);

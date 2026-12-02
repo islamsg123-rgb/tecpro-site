@@ -3,13 +3,10 @@
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { alunoLogado } from "@/lib/auth";
-import { obterAluno, obterConfigLoja } from "@/lib/dados";
+import { obterAluno } from "@/lib/dados";
 import { envioRecentesDoIp, registrarMensagem, TIPOS_AJUDA, type TipoAjuda } from "@/lib/dados/mensagens";
 import { getCursoPorSlug, getModulos } from "@/lib/cursos";
-import { emailConfigurado, enviarEmail } from "@/lib/email";
 import { emailValido } from "@/lib/validacao";
-
-const EMAIL_ESCOLA_PADRAO = "contato@tecpromultiensino.com.br";
 
 /** Dados de quem está logado, para já preencher o nome e o e-mail na janelinha de ajuda. */
 export async function quemEstaLogado(): Promise<{ email: string; nome: string | null } | null> {
@@ -48,8 +45,6 @@ async function cursoDaPagina(caminho: string): Promise<{ curso: string | null; a
     return { curso: null, aula: null };
   }
 }
-
-const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export async function enviarMensagemAjuda(_: EstadoAjuda, f: FormData): Promise<EstadoAjuda> {
   // Armadilha para robôs: campo escondido que pessoas não preenchem.
@@ -96,32 +91,6 @@ export async function enviarMensagemAjuda(_: EstadoAjuda, f: FormData): Promise<
     return { erro: "Não conseguimos enviar agora. Tente de novo em alguns minutos." };
   }
 
-  // Aviso por e-mail para a equipe (se o envio de e-mails estiver ligado). Falha aqui não atrapalha.
-  if (emailConfigurado) {
-    const site = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "";
-    const onde = origem === "aluno" ? "Área do aluno" : "Loja virtual";
-    const linhas = [
-      `Nova mensagem de ajuda (${onde})`,
-      `Assunto: ${TIPOS_AJUDA[tipo]}`,
-      `De: ${nome ?? "(sem nome)"} <${email}>${telefone ? ` · ${telefone}` : ""}`,
-      curso ? `Curso: ${curso}${aula ? ` · ${aula}` : ""}` : "",
-      `Página: ${caminho}`,
-      "",
-      mensagem,
-      "",
-      `Ver no painel: ${site}/admin/mensagens`,
-    ].filter((l, i) => l !== "" || i > 4);
-    const html = `<div style="font-family:Arial,sans-serif;color:#011749;font-size:14px;line-height:1.5">
-<p style="font-size:16px;font-weight:bold">Nova mensagem de ajuda · ${esc(onde)}</p>
-<p><strong>Assunto:</strong> ${esc(TIPOS_AJUDA[tipo])}<br><strong>De:</strong> ${esc(nome ?? "(sem nome)")} &lt;${esc(email)}&gt;${telefone ? ` · ${esc(telefone)}` : ""}${curso ? `<br><strong>Curso:</strong> ${esc(curso)}${aula ? ` · ${esc(aula)}` : ""}` : ""}<br><strong>Página:</strong> ${esc(caminho)}</p>
-<p style="white-space:pre-line;background:#f4f7fe;border-radius:12px;padding:12px">${esc(mensagem)}</p>
-<p><a href="${esc(site)}/admin/mensagens" style="color:#011749;font-weight:bold">Abrir no painel</a></p></div>`;
-    // Vai para o e-mail da escola (Configurações > E-mail de contato), não para o e-mail pessoal do dono.
-    const loja = await obterConfigLoja().catch(() => null);
-    const para = loja?.emailContato?.trim() || EMAIL_ESCOLA_PADRAO;
-    await enviarEmail({ para, assunto: `[Ajuda] ${TIPOS_AJUDA[tipo]} · ${onde}`, html, texto: linhas.join("\n"), tipo: "equipe" }).catch((e) =>
-      console.error("[ajuda] aviso por e-mail", e instanceof Error ? e.message : e),
-    );
-  }
+  // Sem aviso por e-mail para a escola (pedido do dono, 2026-12-01): as mensagens ficam no painel > Mensagens.
   return { ok: true };
 }

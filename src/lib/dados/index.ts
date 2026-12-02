@@ -147,6 +147,23 @@ export async function marcarEtapa(emailAluno: string, cursoId: string, aulaId: s
   if (error) throw error;
 }
 
+/**
+ * Apaga todo o progresso do aluno em um curso (aulas concluídas e etapas de vídeo/prova).
+ * Usado pelo prazo de 30 dias (prazo-certificado.ts). Devolve quantas linhas saíram.
+ */
+export async function apagarProgressoDoCurso(emailAluno: string, cursoId: string): Promise<number> {
+  const email = norm(emailAluno);
+  if (bancoEmDemonstracao) {
+    const n = mem.progresso.get(`${email}|${cursoId}`)?.size ?? 0;
+    mem.progresso.delete(`${email}|${cursoId}`);
+    for (const k of Array.from(mem.etapas?.keys() ?? [])) if (k.startsWith(`${email}|${cursoId}|`)) mem.etapas!.delete(k);
+    return n;
+  }
+  const { data, error } = await db().from("progresso").delete().eq("email", email).eq("curso_id", cursoId).select("aula_id");
+  if (error) throw error;
+  return data?.length ?? 0;
+}
+
 /* ---------- Certificados ---------- */
 
 export interface Certificado {
@@ -237,6 +254,28 @@ export interface ConfigCurso {
   certificadoPrecoCentavos: number | null;
 }
 
+/* ---------- Memória curta para configurações lidas em toda página ----------
+ * Preços, cursos grátis e configuração da loja mudam raramente, mas eram lidos do banco em cada página
+ * (milhares de vezes por hora). Guardamos por alguns minutos; ao salvar pelo painel, a memória é limpa. */
+const MEMORIA_MS = 5 * 60 * 1000;
+const gMemoria = globalThis as unknown as { __memoriaConfig?: Map<string, { ate: number; valor: Promise<unknown> }> };
+const memoriaConfig = () => (gMemoria.__memoriaConfig ??= new Map());
+
+function lembrar<T>(chave: string, buscar: () => Promise<T>): Promise<T> {
+  const m = memoriaConfig();
+  const atual = m.get(chave);
+  if (atual && atual.ate > Date.now()) return atual.valor as Promise<T>;
+  const valor = buscar();
+  m.set(chave, { ate: Date.now() + MEMORIA_MS, valor });
+  // Se falhar, não guardamos o erro: a próxima página tenta de novo.
+  valor.catch(() => m.delete(chave));
+  return valor;
+}
+
+function esquecer(chave: string) {
+  memoriaConfig().delete(chave);
+}
+
 // Demonstração: o curso 104 com certificado pago, para mostrar os dois casos.
 const configs = () =>
   (mem.configuracoes ??= new Map([
@@ -245,10 +284,15 @@ const configs = () =>
 
 export async function configuracoesDosCursos(): Promise<Map<string, ConfigCurso>> {
   if (bancoEmDemonstracao) return new Map(configs());
+  return new Map(await lembrar("configuracoes_curso", lerConfiguracoesDosCursos));
+}
+
+async function lerConfiguracoesDosCursos(): Promise<Map<string, ConfigCurso>> {
   const { data, error } = await db().from("configuracoes_curso").select("*");
   if (error) {
     // Se o banco cair, a vitrine continua no ar com os dados da Escola Avançada.
     console.error("[dados] configuracoes_curso", error.message);
+    esquecer("configuracoes_curso");
     return new Map();
   }
   return new Map(
@@ -291,6 +335,7 @@ export async function salvarConfiguracoesCursos(lista: ConfigCurso[]): Promise<v
     { onConflict: "curso_id" },
   );
   if (error) throw error;
+  esquecer("configuracoes_curso");
 }
 
 /* ---------- Configurações gerais da loja ---------- */
@@ -329,9 +374,14 @@ const gLoja = globalThis as unknown as { __configLojaDemo?: ConfigLoja };
 
 export async function obterConfigLoja(): Promise<ConfigLoja> {
   if (bancoEmDemonstracao) return { ...CONFIG_LOJA_PADRAO, ...gLoja.__configLojaDemo };
+  return { ...(await lembrar("config_loja", lerConfigLoja)) };
+}
+
+async function lerConfigLoja(): Promise<ConfigLoja> {
   const { data, error } = await db().from("configuracoes_loja").select("valor").eq("chave", "geral").maybeSingle();
   if (error) {
     console.error("[dados] configuracoes_loja", error.message);
+    esquecer("config_loja");
     return CONFIG_LOJA_PADRAO;
   }
   return { ...CONFIG_LOJA_PADRAO, ...((data?.valor as Partial<ConfigLoja>) ?? {}) };
@@ -346,6 +396,7 @@ export async function salvarConfigLoja(c: ConfigLoja): Promise<void> {
     .from("configuracoes_loja")
     .upsert({ chave: "geral", valor: c, atualizado_em: new Date().toISOString() }, { onConflict: "chave" });
   if (error) throw error;
+  esquecer("config_loja");
 }
 
 /* ---------- Registro das matrículas (para ver no painel sem abrir os logs da Vercel) ---------- */
@@ -396,13 +447,20 @@ export async function listarAlunos(limite = 200): Promise<AlunoListado[]> {
   if (bancoEmDemonstracao) {
     return Array.from(mem.alunos, ([email, a]) => ({ email, ...a, criadoEm: null }));
   }
-  const { data, error } = await db()
-    .from("alunos")
-    .select("email, ea_usuario_id, nome, criado_em")
-    .order("criado_em", { ascending: false })
-    .limit(limite);
-  if (error) throw error;
-  return (data ?? []).map((d) => ({ email: d.email, eaUsuarioId: d.ea_usuario_id, nome: d.nome, criadoEm: d.criado_em }));
+  // O Supabase devolve no máximo 1000 linhas por vez: lemos em páginas até o limite.
+  const out: AlunoListado[] = [];
+  for (let de = 0; de < limite; de += 1000) {
+    const { data, error } = await db()
+      .from("alunos")
+      .select("email, ea_usuario_id, nome, criado_em")
+      .order("criado_em", { ascending: false })
+      .order("email")
+      .range(de, Math.min(de + 999, limite - 1));
+    if (error) throw error;
+    out.push(...(data ?? []).map((d) => ({ email: d.email, eaUsuarioId: d.ea_usuario_id, nome: d.nome, criadoEm: d.criado_em })));
+    if (!data || data.length < Math.min(1000, limite - de)) break;
+  }
+  return out;
 }
 
 /** Totais simples para a visão geral do painel. */
@@ -422,9 +480,14 @@ const gGratis = globalThis as unknown as { __gratisDemo?: string[] };
 
 export async function cursosGratuitos(): Promise<Set<string>> {
   if (bancoEmDemonstracao) return new Set(gGratis.__gratisDemo ?? []);
+  return new Set(await lembrar("cursos_gratuitos", lerCursosGratuitos));
+}
+
+async function lerCursosGratuitos(): Promise<Set<string>> {
   const { data, error } = await db().from("configuracoes_loja").select("valor").eq("chave", "cursos_gratuitos").maybeSingle();
   if (error) {
     console.error("[dados] cursos_gratuitos", error.message);
+    esquecer("cursos_gratuitos");
     return new Set();
   }
   return new Set(Array.isArray(data?.valor) ? (data.valor as string[]).map(String) : []);
@@ -449,6 +512,7 @@ export async function definirCursosGratuitos(ids: string[]): Promise<void> {
     .from("configuracoes_loja")
     .upsert({ chave: "cursos_gratuitos", valor: lista, atualizado_em: new Date().toISOString() }, { onConflict: "chave" });
   if (error) throw error;
+  esquecer("cursos_gratuitos");
 }
 
 /* ---------- Relatórios do painel ---------- */

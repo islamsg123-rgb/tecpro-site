@@ -8,18 +8,39 @@ import { useEffect, useState } from "react";
  * Menu do painel: uma barra fina com ícones na lateral, que abre ao passar o mouse.
  * No celular, vira um botão "Menu" que abre a lista por cima da página.
  * Também mostra as abas da seção aberta no topo da página.
+ *
+ * Organização (dez/2026):
+ *  Gestão     — Painel rápido · Alunos · Cursos · Comunicação · Loja virtual · Sistema
+ *  Financeiro — Vendas · Recuperar vendas · Divulgação
+ * Cada sub-item tem a sua permissão (secao). Os endereços das páginas não mudaram.
  */
 
 export type Secao = "painel" | "financeiro" | "vendas" | "alunos" | "cursos" | "loja" | "funcionarios" | "mensagens" | "sistema";
 /** Números de "novas" mostrados ao lado do item do menu, pelo endereço (ex.: mensagens novas). */
 export type Contadores = Record<string, number>;
 
+/**
+ * O painel tem duas áreas, trocadas pela chave no topo: Gestão (alunos, cursos, equipe) e Financeiro (dinheiro).
+ * O login e o sistema são um só; cada área mostra só os itens dela no menu.
+ */
+export type Area = "gestao" | "financeiro";
+
+interface Sub {
+  rotulo: string;
+  href: string;
+  /** Permissão para ver este item (padrão: a do grupo). */
+  secao?: Secao;
+  /** Outros endereços que também acendem este item (ex.: /admin/certificados em "Formados e certificados"). */
+  tambem?: string[];
+}
+
 interface Item {
+  area: Area;
   secao: Secao;
   rotulo: string;
   href: string;
   icone: React.ReactNode;
-  sub?: { rotulo: string; href: string }[];
+  sub?: Sub[];
 }
 
 const svg = (d: React.ReactNode) => (
@@ -29,103 +50,126 @@ const svg = (d: React.ReactNode) => (
 );
 
 export const MENU: Item[] = [
-  { secao: "painel", rotulo: "Painel rápido", href: "/admin", icone: svg(<><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>) },
+  /* ---------------- Gestão ---------------- */
+  { area: "gestao", secao: "painel", rotulo: "Painel rápido", href: "/admin", icone: svg(<><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>) },
   {
-    secao: "financeiro", rotulo: "Financeiro", href: "/admin/financeiro/hoje",
-    icone: svg(<><rect x="2.5" y="6" width="19" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 9.5v5M18 9.5v5" /></>),
-    sub: [
-      { rotulo: "Hoje", href: "/admin/financeiro/hoje" },
-      { rotulo: "Resumo do mês", href: "/admin/financeiro" },
-      { rotulo: "Extrato de vendas", href: "/admin/financeiro/recebimentos" },
-      { rotulo: "Recuperar vendas", href: "/admin/financeiro/devedores" },
-      { rotulo: "De onde vêm as vendas", href: "/admin/financeiro/origem" },
-      { rotulo: "Taxas e prazos", href: "/admin/financeiro/taxas" },
-    ],
-  },
-  {
-    secao: "vendas", rotulo: "Vendas", href: "/admin/carrinhos",
-    icone: svg(<><path d="M3 4h2l2.4 11h10.2L20 8H6.2" /><circle cx="9" cy="19.5" r="1.3" /><circle cx="17" cy="19.5" r="1.3" /></>),
-    sub: [
-      { rotulo: "Carrinhos abandonados", href: "/admin/carrinhos" },
-      { rotulo: "Cupons de desconto", href: "/admin/cupons" },
-    ],
-  },
-  {
-    secao: "alunos", rotulo: "Alunos", href: "/admin/alunos",
+    area: "gestao", secao: "alunos", rotulo: "Alunos", href: "/admin/alunos",
     icone: svg(<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5" /><circle cx="17" cy="9" r="2.5" /><path d="M17 14.5c2.3 0 4 1.5 4.5 4" /></>),
     sub: [
       { rotulo: "Todos os alunos", href: "/admin/alunos" },
       { rotulo: "Progresso", href: "/admin/alunos/ranking" },
-      { rotulo: "Lembretes de estudo", href: "/admin/lembretes" },
-      { rotulo: "Formados", href: "/admin/alunos/formados" },
-      { rotulo: "Certificados", href: "/admin/certificados" },
-      { rotulo: "Pesquisa de satisfação", href: "/admin/pesquisa" },
+      { rotulo: "Formados e certificados", href: "/admin/alunos/formados", tambem: ["/admin/certificados"] },
       { rotulo: "Cadastrar aluno", href: "/admin/alunos/novo" },
     ],
   },
   {
-    secao: "cursos", rotulo: "Cursos", href: "/admin/cursos/alunos",
+    area: "gestao", secao: "cursos", rotulo: "Cursos", href: "/admin/cursos/alunos",
     icone: svg(<><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" /><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" /><path d="M9 7.5h7" /></>),
     sub: [
       { rotulo: "Alunos por curso", href: "/admin/cursos/alunos" },
       { rotulo: "Preço e vitrine", href: "/admin/cursos" },
+      { rotulo: "Pesquisa de satisfação", href: "/admin/pesquisa", secao: "alunos" },
     ],
   },
   {
-    secao: "loja", rotulo: "Loja virtual", href: "/admin/loja/depoimentos",
-    icone: svg(<><path d="M3 9.5 4.5 4h15L21 9.5" /><path d="M3 9.5c0 1.4 1.1 2.5 2.5 2.5S8 10.9 8 9.5c0 1.4 1.1 2.5 2.5 2.5h3c1.4 0 2.5-1.1 2.5-2.5 0 1.4 1.1 2.5 2.5 2.5S21 10.9 21 9.5" /><path d="M5 12v8h14v-8M10 20v-4h4v4" /></>),
-    sub: [
-      { rotulo: "Depoimentos", href: "/admin/loja/depoimentos" },
-      { rotulo: "Configurações da loja", href: "/admin/configuracoes" },
-    ],
-  },
-  {
-    secao: "mensagens", rotulo: "Mensagens", href: "/admin/mensagens",
+    area: "gestao", secao: "mensagens", rotulo: "Comunicação", href: "/admin/mensagens",
     icone: svg(<><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A1.5 1.5 0 0 1 4 14.5z" /><path d="M8 8.5h8M8 11.5h5" /></>),
     sub: [
       { rotulo: "Suporte", href: "/admin/mensagens" },
-      { rotulo: "E-mails", href: "/admin/mensagens/emails" },
+      { rotulo: "Lembretes de estudo", href: "/admin/lembretes", secao: "alunos" },
+      { rotulo: "E-mails do certificado", href: "/admin/mensagens/emails" },
     ],
   },
-  { secao: "funcionarios", rotulo: "Funcionários", href: "/admin/funcionarios", icone: svg(<><rect x="4" y="3" width="16" height="18" rx="2" /><circle cx="12" cy="10" r="2.8" /><path d="M7.5 17.5c.7-2 2.5-3.2 4.5-3.2s3.8 1.2 4.5 3.2" /></>) },
-  { secao: "sistema", rotulo: "Integrações", href: "/admin/integracoes", icone: svg(<><path d="M9 15 15 9" /><path d="M11 6.5 12.5 5a3.5 3.5 0 0 1 5 5L16 11.5M13 17.5 11.5 19a3.5 3.5 0 0 1-5-5L8 12.5" /></>) },
-  { secao: "sistema", rotulo: "Conexão (API)", href: "/admin/diagnostico", icone: svg(<><path d="M9 7 4 12l5 5M15 7l5 5-5 5" /></>) },
+  {
+    area: "gestao", secao: "loja", rotulo: "Loja virtual", href: "/admin/configuracoes",
+    icone: svg(<><path d="M3 9.5 4.5 4h15L21 9.5" /><path d="M3 9.5c0 1.4 1.1 2.5 2.5 2.5S8 10.9 8 9.5c0 1.4 1.1 2.5 2.5 2.5h3c1.4 0 2.5-1.1 2.5-2.5 0 1.4 1.1 2.5 2.5 2.5S21 10.9 21 9.5" /><path d="M5 12v8h14v-8M10 20v-4h4v4" /></>),
+    sub: [
+      { rotulo: "Configurações da loja", href: "/admin/configuracoes" },
+      { rotulo: "Depoimentos", href: "/admin/loja/depoimentos" },
+      { rotulo: "Online agora", href: "/admin/online", secao: "painel" },
+    ],
+  },
+  {
+    area: "gestao", secao: "sistema", rotulo: "Sistema", href: "/admin/funcionarios",
+    icone: svg(<><circle cx="12" cy="12" r="3" /><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" /></>),
+    sub: [
+      { rotulo: "Funcionários", href: "/admin/funcionarios", secao: "funcionarios" },
+      { rotulo: "Integrações", href: "/admin/integracoes" },
+      { rotulo: "Conexão (API)", href: "/admin/diagnostico" },
+    ],
+  },
+
+  /* ---------------- Financeiro ---------------- */
+  {
+    area: "financeiro", secao: "financeiro", rotulo: "Vendas", href: "/admin/financeiro/hoje",
+    icone: svg(<><rect x="2.5" y="6" width="19" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 9.5v5M18 9.5v5" /></>),
+    sub: [
+      { rotulo: "Vendas por período", href: "/admin/financeiro/hoje" },
+      { rotulo: "Resumo do mês", href: "/admin/financeiro" },
+      { rotulo: "Extrato de vendas", href: "/admin/financeiro/recebimentos" },
+      { rotulo: "Taxas e prazos", href: "/admin/financeiro/taxas" },
+    ],
+  },
+  {
+    area: "financeiro", secao: "financeiro", rotulo: "Recuperar vendas", href: "/admin/financeiro/devedores",
+    icone: svg(<><path d="M3 4h2l2.4 11h10.2L20 8H6.2" /><circle cx="9" cy="19.5" r="1.3" /><circle cx="17" cy="19.5" r="1.3" /></>),
+    sub: [
+      { rotulo: "Pix, boleto e certificado", href: "/admin/financeiro/devedores" },
+      { rotulo: "Carrinhos abandonados", href: "/admin/carrinhos", secao: "vendas", tambem: ["/admin/vendas"] },
+    ],
+  },
+  {
+    area: "financeiro", secao: "vendas", rotulo: "Divulgação", href: "/admin/financeiro/origem",
+    icone: svg(<><path d="M3 10v4a1 1 0 0 0 1 1h2l5 4V5L6 9H4a1 1 0 0 0-1 1z" /><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" /></>),
+    sub: [
+      { rotulo: "De onde vêm as vendas", href: "/admin/financeiro/origem", secao: "financeiro" },
+      { rotulo: "Cupons de desconto", href: "/admin/cupons" },
+    ],
+  },
 ];
 
-/**
- * O painel tem duas áreas, trocadas pela chave no topo: Gestão (alunos, cursos, equipe) e Financeiro (dinheiro).
- * O login e o sistema são um só; cada área mostra só os itens dela no menu.
- */
-export type Area = "gestao" | "financeiro";
-const SECOES_FINANCEIRO: Secao[] = ["financeiro", "vendas"];
-export const areaDaSecao = (s: Secao): Area => (SECOES_FINANCEIRO.includes(s) ? "financeiro" : "gestao");
+/** O que a pessoa pode ver: cada grupo só com os sub-itens que ela tem permissão. */
+export function menuDaPessoa(secoes: Secao[]): Item[] {
+  const pode = (s: Secao) => secoes.includes(s);
+  return MENU.flatMap((m) => {
+    if (!m.sub) return pode(m.secao) ? [m] : [];
+    const sub = m.sub.filter((s) => pode(s.secao ?? m.secao));
+    if (!sub.length) return [];
+    return [{ ...m, sub, href: sub.some((s) => s.href === m.href) ? m.href : sub[0].href }];
+  });
+}
+
+const NA_AREA_FINANCEIRO: Secao[] = ["financeiro", "vendas"];
 export const NOME_AREA: Record<Area, string> = { gestao: "Painel de Gestão", financeiro: "Painel Financeiro" };
 
 /** Área da página aberta (pelo endereço). */
 export function areaDoCaminho(pathname: string): Area {
-  const fin = MENU.filter((m) => areaDaSecao(m.secao) === "financeiro");
-  return ativo(pathname, fin) ? "financeiro" : "gestao";
+  return ativo(pathname, MENU)?.item.area ?? "gestao";
 }
 
 /** Quem tem acesso às duas áreas vê a chave; o menu mostra só a área aberta. */
 export function temDuasAreas(secoes: Secao[]) {
-  return secoes.some((s) => areaDaSecao(s) === "financeiro") && secoes.some((s) => s !== "painel" && areaDaSecao(s) === "gestao");
+  return secoes.some((s) => NA_AREA_FINANCEIRO.includes(s)) && secoes.some((s) => s !== "painel" && !NA_AREA_FINANCEIRO.includes(s));
 }
 
 function itensDaArea(secoes: Secao[], pathname: string) {
-  const todos = MENU.filter((m) => secoes.includes(m.secao));
+  const todos = menuDaPessoa(secoes);
   if (!temDuasAreas(secoes)) return todos;
   const area = areaDoCaminho(pathname);
-  return todos.filter((m) => areaDaSecao(m.secao) === area);
+  return todos.filter((m) => m.area === area);
 }
 
 /** Item (e sub-item) que corresponde à página aberta. */
 function ativo(pathname: string, itens: Item[]) {
-  let melhor: { item: Item; href: string } | null = null;
+  let melhor: { item: Item; href: string; tam: number } | null = null;
+  const casa = (h: string) => (h === "/admin" ? pathname === "/admin" : pathname === h || pathname.startsWith(`${h}/`));
   for (const item of itens) {
-    for (const h of [item.href, ...(item.sub?.map((s) => s.href) ?? [])]) {
-      const casa = h === "/admin" ? pathname === "/admin" : pathname === h || pathname.startsWith(`${h}/`);
-      if (casa && (!melhor || h.length > melhor.href.length)) melhor = { item, href: h };
+    const alvos: { href: string; via: string }[] = [
+      { href: item.href, via: item.href },
+      ...(item.sub ?? []).flatMap((s) => [s.href, ...(s.tambem ?? [])].map((via) => ({ href: s.href, via }))),
+    ];
+    for (const a of alvos) {
+      if (casa(a.via) && (!melhor || a.via.length > melhor.tam)) melhor = { item, href: a.href, tam: a.via.length };
     }
   }
   return melhor;
@@ -151,7 +195,7 @@ export function MenuLateral({ secoes, email, sair, contadores = {} }: { secoes: 
   const corAtivo = fin ? "bg-emerald-400 text-neutral-950" : "bg-laranja-500 text-marca-900";
   const corSubAtivo = fin ? "text-emerald-300" : "text-laranja-400";
   const atual = ativo(pathname, itens);
-  const titulo = temDuasAreas(secoes) ? NOME_AREA[areaDoCaminho(pathname)] : secoes.some((s) => areaDaSecao(s) === "gestao" && s !== "painel") ? NOME_AREA.gestao : "Painel Tecpro";
+  const titulo = temDuasAreas(secoes) ? NOME_AREA[areaDoCaminho(pathname)] : secoes.some((s) => s !== "painel" && !NA_AREA_FINANCEIRO.includes(s)) ? NOME_AREA.gestao : "Painel Tecpro";
 
   const lista = (expandido: boolean) => (
     <ul className="space-y-1" onClick={(e) => (e.target as HTMLElement).closest("a") && setAberto(false)}>
@@ -242,8 +286,8 @@ export function MenuLateral({ secoes, email, sair, contadores = {} }: { secoes: 
 /** Abas da seção aberta (ex.: Financeiro > Resumo | Matrículas e recebimentos | Recuperar vendas). */
 export function AbasSecao({ secoes, contadores = {} }: { secoes: Secao[]; contadores?: Contadores }) {
   const pathname = usePathname();
-  const atual = ativo(pathname, MENU.filter((m) => secoes.includes(m.secao)));
-  if (!atual?.item.sub) return null;
+  const atual = ativo(pathname, menuDaPessoa(secoes));
+  if (!atual?.item.sub || atual.item.sub.length < 2) return null;
   const sublinhado = temDuasAreas(secoes) && areaDoCaminho(pathname) === "financeiro" ? "border-emerald-500" : "border-laranja-500";
   return (
     <nav aria-label={atual.item.rotulo} className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200 print:hidden">

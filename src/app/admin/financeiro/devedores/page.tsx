@@ -26,8 +26,8 @@ function linkWhats(telefone: string, texto: string) {
 export default async function Devedores() {
   await exigirAdmin("financeiro");
   const [cobrancas, formados, { lista: carrinhos }, telefones, loja, alunos, chamadas] = await Promise.all([
-    cobrancasParaRelatorio(), listarFormados().catch(() => []), listarCarrinhos(2000),
-    telefonesDosAlunos().catch(() => new Map<string, string>()), obterConfigLoja(), listarAlunos(5000),
+    cobrancasParaRelatorio(), listarFormados().catch(() => []), listarCarrinhos(50_000),
+    telefonesDosAlunos().catch(() => new Map<string, string>()), obterConfigLoja(), listarAlunos(50_000),
     listarChamadasCertificado(),
   ]);
   const precos = { individual: loja.precoCertIndividual, essencial: loja.precoCertEssencial, profissional: loja.precoCertProfissional };
@@ -69,7 +69,7 @@ export default async function Devedores() {
 
   return (
     <>
-      <Titulo descricao="Vendas quase feitas: quem gerou Pix ou boleto e não pagou, e quem concluiu um curso grátis e ainda não pagou o certificado. Um WhatsApp costuma resolver. Quem desistiu no meio do checkout está em Vendas > Carrinhos abandonados.">
+      <Titulo descricao="Vendas quase feitas: quem gerou Pix ou boleto e não pagou, e quem concluiu um curso grátis e ainda não pagou o certificado. Um WhatsApp costuma resolver. Quem desistiu no meio do checkout está na aba ao lado, Carrinhos abandonados.">
         Recuperar vendas
       </Titulo>
       <div className="mb-6 grid gap-4 sm:grid-cols-3">

@@ -9,6 +9,7 @@ import {
 } from "@/lib/lembretes";
 import { SITE_OFICIAL } from "@/lib/site";
 import { rodadaEmailsCertificado } from "@/lib/lembrete-certificado";
+import { garantirInicioDoPrazo } from "@/lib/prazo-certificado";
 
 const inteiro = (v: FormDataEntryValue | null, min: number, max: number) => {
   const n = Number(String(v ?? "").trim());
@@ -67,6 +68,7 @@ async function enviarTeste(tipo: TipoLembrete) {
 export async function rodarAgora() {
   await exigirAdmin("alunos");
   await rodarLembretes("painel", SITE_OFICIAL);
+  await garantirInicioDoPrazo().catch(() => undefined);
   await rodadaEmailsCertificado();
   redirect("/admin/lembretes?rodou=1#rodada");
 }

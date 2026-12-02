@@ -75,6 +75,7 @@ const CAMPANHA_DO_TIPO: Partial<Record<TipoEmail, string>> = {
   cert_parabens: "certificado-parabens",
   cert_convite: "certificado-convite",
   cert_ultimo: "certificado-ultimo-aviso",
+  cert_prazo: "certificado-prazo-final",
   cert_pdf: "certificado-emitido",
 };
 
@@ -321,6 +322,14 @@ function miniCertificado(nome: string, curso: string, horas: number, selo: strin
 const rodapeSair = (linkSair: string) =>
   `<p style="max-width:560px;font-size:12px;line-height:1.5;color:#94a3b8;margin:16px auto 0;text-align:center">Você recebeu este e-mail porque concluiu um curso na Tecpro Multi Ensino.<br><a href="${escapar(linkSair)}" style="color:#94a3b8">Não quero mais receber lembretes</a></p>`;
 
+/** Aviso discreto do prazo de 30 dias (1º, 2º e 3º e-mails do certificado), em letra pequena e cinza. */
+const NOTA_PRAZO = "Importante: o curso e o seu progresso ficam disponíveis por 30 dias depois da conclusão. Emitindo o certificado, o acesso passa a ser para sempre.";
+/** Quadrinho suave logo antes do botão (pedido do dono: visível desde o 1º e-mail, sem exagero). */
+const notaPrazo = (ligado?: boolean) =>
+  ligado
+    ? `<table width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 0;background:#f4f7fe;border-left:4px solid #FFA500;border-radius:8px"><tr><td style="padding:12px 16px;font-size:14px;line-height:1.55;color:#334155">⏳ <strong style="color:#011749">Importante:</strong> o curso e o seu progresso ficam disponíveis por <strong style="color:#011749">30 dias</strong> depois da conclusão. Emitindo o certificado, o acesso passa a ser para sempre.</td></tr></table>\n`
+    : "";
+
 const fim = (extra = "") => `</td></tr></table>${extra}</td></tr></table></body></html>`;
 
 /**
@@ -328,7 +337,7 @@ const fim = (extra = "") => `</td></tr></table>${extra}</td></tr></table></body>
  * Não fala de preço. Técnicas: reconhecimento da conquista, certificado já com o nome da pessoa
  * (sensação de que ele já é dela), o que ela perde sem ele e como é rápido.
  */
-export function emailParabensCertificado(d: { nome: string; curso: string; horas: number; link: string; linkSair: string }) {
+export function emailParabensCertificado(d: { nome: string; curso: string; horas: number; link: string; linkSair: string; prazo?: boolean }) {
   const nomeCompleto = d.nome.trim().replace(/\s+/g, " ");
   const primeiro = nomeCompleto.split(" ")[0] || "";
   const assunto = `${primeiro ? `${primeiro}, p` : "P"}arabéns! Seu certificado de ${d.curso} está quase pronto`;
@@ -350,7 +359,7 @@ ${miniCertificado(nomeCompleto || "Seu nome aqui", d.curso, d.horas, "Falta só 
 ${beneficios.map(([t, s]) => `<tr><td width="28" valign="top" style="padding:5px 0;font-size:16px;color:#16a34a">✔</td><td style="padding:5px 0;font-size:14px;line-height:1.5"><strong>${t}</strong> ${s}</td></tr>`).join("\n")}
 </table>
 <p style="font-size:15px;line-height:1.6;margin:0 0 4px">Sem o certificado, todo o tempo que você dedicou fica sem comprovação. Com ele, o seu esforço vira <strong>oportunidade</strong>.</p>
-<p style="margin:24px 0 10px;text-align:center">${botaoLaranja(d.link, "Emitir meu certificado")}</p>
+${notaPrazo(d.prazo)}<p style="margin:24px 0 10px;text-align:center">${botaoLaranja(d.link, "Emitir meu certificado")}</p>
 <p style="font-size:13px;line-height:1.5;margin:0 0 22px;color:#64748b;text-align:center">Leva menos de 2 minutos. Você baixa o PDF na hora e recebe uma cópia por e-mail.</p>
 <p style="font-size:14px;line-height:1.6;margin:0 0 16px;color:#475569">Tem alguma dúvida? Fale com a gente pelo botão de ajuda no site.</p>
 <p style="font-size:13px;color:#64748b;margin:0">Um abraço e parabéns de novo!<br>Equipe Tecpro Multi Ensino</p>
@@ -361,6 +370,7 @@ ${beneficios.map(([t, s]) => `<tr><td width="28" valign="top" style="padding:5px
     `Agora falta só um passo: emitir o seu certificado. Com ele você:`,
     ...beneficios.map(([t, s]) => `- ${t} ${s}`), ``,
     `Sem o certificado, o tempo que você dedicou fica sem comprovação. Com ele, o seu esforço vira oportunidade.`, ``,
+    ...(d.prazo ? [NOTA_PRAZO, ``] : []),
     `Emitir meu certificado: ${d.link}`, ``,
     `Leva menos de 2 minutos. Você baixa o PDF na hora e recebe uma cópia por e-mail.`, ``,
     `Equipe Tecpro Multi Ensino`, ``,
@@ -373,7 +383,7 @@ ${beneficios.map(([t, s]) => `<tr><td width="28" valign="top" style="padding:5px
  * 2º e-mail do certificado (padrão: 1 dia depois de concluir, se ainda não emitiu).
  * Mais persuasivo: mostra para que o certificado serve no dia a dia e como é rápido. Sem preço.
  */
-export function emailConviteCertificado(d: { nome: string; curso: string; horas: number; link: string; linkSair: string }) {
+export function emailConviteCertificado(d: { nome: string; curso: string; horas: number; link: string; linkSair: string; prazo?: boolean }) {
   const nomeCompleto = d.nome.trim().replace(/\s+/g, " ");
   const primeiro = nomeCompleto.split(" ")[0] || "";
   const assunto = `${primeiro ? `${primeiro}, s` : "S"}eu certificado de ${d.curso} está esperando por você`;
@@ -397,7 +407,7 @@ ${usos.map(([t, s]) => `<tr><td width="28" valign="top" style="padding:5px 0;fon
 <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 6px;background:#f4f7fe;border-radius:12px"><tr><td style="padding:14px 18px;font-size:14px;line-height:1.6">
 <strong>Qualquer empresa confere em segundos</strong> se o seu certificado é verdadeiro, pelo código e pelo QR Code impressos nele.
 </td></tr></table>
-<p style="margin:24px 0 10px;text-align:center">${botaoLaranja(d.link, "Emitir meu certificado")}</p>
+${notaPrazo(d.prazo)}<p style="margin:24px 0 10px;text-align:center">${botaoLaranja(d.link, "Emitir meu certificado")}</p>
 <p style="font-size:13px;line-height:1.5;margin:0 0 22px;color:#64748b;text-align:center">Você confere o seu nome e baixa o PDF na hora. Vai fazer outros cursos? Nos pacotes, cada certificado sai mais barato.</p>
 <p style="font-size:13px;color:#64748b;margin:0">Um abraço,<br>Equipe Tecpro Multi Ensino</p>
 </td></tr>${fim(rodapeSair(d.linkSair))}`;
@@ -407,6 +417,7 @@ ${usos.map(([t, s]) => `<tr><td width="28" valign="top" style="padding:5px 0;fon
     `O seu certificado já está pronto, com o seu nome. Onde ele faz diferença:`,
     ...usos.map(([t, s]) => `- ${t} ${s}`), ``,
     `Qualquer empresa confere se ele é verdadeiro pelo código e pelo QR Code.`, ``,
+    ...(d.prazo ? [NOTA_PRAZO, ``] : []),
     `Emitir meu certificado: ${d.link}`, ``,
     `Equipe Tecpro Multi Ensino`, ``,
     `Não quer mais receber lembretes? ${d.linkSair}`,
@@ -416,35 +427,75 @@ ${usos.map(([t, s]) => `<tr><td width="28" valign="top" style="padding:5px 0;fon
 
 /**
  * 3º e-mail do certificado (padrão: 7 dias depois de concluir, se ainda não emitiu). Tom firme,
- * mas só com coisas verdadeiras: é mesmo o último e-mail sobre este certificado e nada é apagado
- * (o acesso é vitalício). Não ameaçar com perda que não acontece (CDC art. 37).
+ * só com coisas verdadeiras (CDC art. 37). Não diz que é o último: o último é o 4º (prazo de 30 dias).
  */
-export function emailUltimoAvisoCertificado(d: { nome: string; curso: string; horas: number; link: string; linkSair: string }) {
+export function emailUltimoAvisoCertificado(d: { nome: string; curso: string; horas: number; link: string; linkSair: string; prazo?: boolean }) {
   const nomeCompleto = d.nome.trim().replace(/\s+/g, " ");
   const primeiro = nomeCompleto.split(" ")[0] || "";
-  const assunto = `Último aviso: seu certificado de ${d.curso} ainda não foi emitido`;
+  const assunto = `Aviso importante: seu certificado de ${d.curso} ainda não foi emitido`;
   const horas = d.horas ? `${d.horas} horas` : "horas";
   const html = `${topo}
 <tr><td style="padding:28px">
-<p style="margin:0 0 14px"><span style="display:inline-block;background:#fee2e2;color:#b91c1c;font-size:12px;font-weight:bold;padding:5px 12px;border-radius:999px">ÚLTIMO AVISO</span></p>
+<p style="margin:0 0 14px"><span style="display:inline-block;background:#fee2e2;color:#b91c1c;font-size:12px;font-weight:bold;padding:5px 12px;border-radius:999px">AVISO IMPORTANTE</span></p>
 <p style="font-size:20px;font-weight:bold;margin:0 0 12px">${primeiro ? `${escapar(primeiro)}, n` : "N"}ão deixe o seu esforço sem comprovação</p>
 <p style="font-size:15px;line-height:1.6;margin:0 0 12px">Você estudou <strong>${horas}</strong> e concluiu o curso <strong>${escapar(d.curso)}</strong>, mas o seu certificado <strong>ainda não foi emitido</strong>.</p>
 <p style="font-size:15px;line-height:1.6;margin:0 0 12px">Pense em todo o tempo que você dedicou. Sem o certificado, nada disso aparece no seu currículo. E uma boa vaga pode aparecer amanhã: quem já tem o certificado em mãos se candidata na hora; quem deixou para depois fica para trás.</p>
 ${miniCertificado(nomeCompleto || "Seu nome aqui", d.curso, d.horas, "Ainda não emitido")}
 <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 6px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px"><tr><td style="padding:14px 18px;font-size:14px;line-height:1.6">
-<strong>Este é o último e-mail que vamos mandar sobre este certificado.</strong> Depois dele, não vamos mais lembrar você. Resolva agora: leva menos de 2 minutos.
+<strong>Não deixe para depois.</strong> Resolva agora: leva menos de 2 minutos.
 </td></tr></table>
-<p style="margin:24px 0 10px;text-align:center">${botaoLaranja(d.link, "Emitir meu certificado agora")}</p>
+${notaPrazo(d.prazo)}<p style="margin:24px 0 10px;text-align:center">${botaoLaranja(d.link, "Emitir meu certificado agora")}</p>
 <p style="font-size:13px;line-height:1.5;margin:0 0 22px;color:#64748b;text-align:center">O PDF sai na hora e você recebe uma cópia por e-mail.</p>
 <p style="font-size:13px;color:#64748b;margin:0">Equipe Tecpro Multi Ensino</p>
 </td></tr>${fim(rodapeSair(d.linkSair))}`;
   const texto = [
-    `ÚLTIMO AVISO`, ``,
+    `AVISO IMPORTANTE`, ``,
     `${primeiro ? `${primeiro}, n` : "N"}ão deixe o seu esforço sem comprovação.`, ``,
     `Você estudou ${horas} e concluiu o curso ${d.curso}, mas o seu certificado ainda não foi emitido.`,
     `Sem ele, nada disso aparece no seu currículo. Uma boa vaga pode aparecer amanhã: quem já tem o certificado se candidata na hora.`, ``,
-    `Este é o último e-mail que vamos mandar sobre este certificado. Leva menos de 2 minutos:`,
+    `Não deixe para depois. Leva menos de 2 minutos:`,
+    ...(d.prazo ? [NOTA_PRAZO, ``] : []),
     `Emitir meu certificado agora: ${d.link}`, ``,
+    `Equipe Tecpro Multi Ensino`, ``,
+    `Não quer mais receber lembretes? ${d.linkSair}`,
+  ].join("\n");
+  return { assunto, html, texto };
+}
+
+/**
+ * 4º e-mail do certificado (padrão: 25 dias depois de concluir): o ÚLTIMO. Avisa a data em que o curso e o
+ * progresso saem da conta (prazo de 30 dias, regra real dos termos, ver prazo-certificado.ts). Sem preço.
+ */
+export function emailPrazoFinalCertificado(d: { nome: string; curso: string; horas: number; link: string; linkSair: string; venceEm: string }) {
+  const nomeCompleto = d.nome.trim().replace(/\s+/g, " ");
+  const primeiro = nomeCompleto.split(" ")[0] || "";
+  const data = new Date(d.venceEm).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  const assunto = `Último aviso: emita seu certificado de ${d.curso} até ${data}`;
+  const html = `${topo}
+<tr><td style="padding:28px">
+<p style="margin:0 0 14px"><span style="display:inline-block;background:#fee2e2;color:#b91c1c;font-size:12px;font-weight:bold;padding:5px 12px;border-radius:999px">ÚLTIMO AVISO</span></p>
+<p style="font-size:20px;font-weight:bold;margin:0 0 12px">${primeiro ? `${escapar(primeiro)}, esta` : "Esta"} é a última chamada para o seu certificado</p>
+<p style="font-size:15px;line-height:1.6;margin:0 0 12px">Você concluiu o curso <strong>${escapar(d.curso)}</strong>, mas o seu certificado <strong>ainda não foi emitido</strong>.</p>
+<table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#fef2f2;border:1px solid #fecaca;border-radius:12px"><tr><td style="padding:14px 18px;font-size:14px;line-height:1.6">
+O curso e todo o seu progresso ficam disponíveis só até <strong>${data}</strong>. Se o certificado não for emitido até lá, o curso sai da sua conta e <strong>todas as aulas feitas são apagadas</strong>. Para ter o certificado depois, seria preciso se matricular de novo e <strong>refazer o curso inteiro</strong>, desde a primeira aula.
+</td></tr></table>
+<p style="font-size:15px;line-height:1.6;margin:0 0 4px">Emitindo agora, você garante a comprovação de tudo o que aprendeu e fica com o curso e o seu progresso <strong>para sempre</strong>.</p>
+${miniCertificado(nomeCompleto || "Seu nome aqui", d.curso, d.horas, "Última chance de emitir")}
+<p style="margin:24px 0 10px;text-align:center">${botaoLaranja(d.link, "Emitir meu certificado agora")}</p>
+<p style="font-size:13px;line-height:1.5;margin:0 0 22px;color:#64748b;text-align:center">Leva menos de 2 minutos. O PDF sai na hora e você recebe uma cópia por e-mail.</p>
+<table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px"><tr><td style="padding:14px 18px;font-size:14px;line-height:1.6">
+<strong>Este é o último e-mail que vamos mandar sobre este certificado.</strong>
+</td></tr></table>
+<p style="font-size:13px;color:#64748b;margin:0">Equipe Tecpro Multi Ensino</p>
+</td></tr>${fim(rodapeSair(d.linkSair))}`;
+  const texto = [
+    `ÚLTIMO AVISO`, ``,
+    `${primeiro ? `${primeiro}, esta` : "Esta"} é a última chamada para o seu certificado.`, ``,
+    `Você concluiu o curso ${d.curso}, mas o seu certificado ainda não foi emitido.`, ``,
+    `O curso e todo o seu progresso ficam disponíveis só até ${data}. Se o certificado não for emitido até lá, o curso sai da sua conta e todas as aulas feitas são apagadas. Para ter o certificado depois, seria preciso se matricular de novo e refazer o curso inteiro.`, ``,
+    `Emitindo agora, você garante a comprovação do que aprendeu e fica com o curso e o seu progresso para sempre.`, ``,
+    `Emitir meu certificado agora: ${d.link}`, ``,
+    `Este é o último e-mail que vamos mandar sobre este certificado.`, ``,
     `Equipe Tecpro Multi Ensino`, ``,
     `Não quer mais receber lembretes? ${d.linkSair}`,
   ].join("\n");

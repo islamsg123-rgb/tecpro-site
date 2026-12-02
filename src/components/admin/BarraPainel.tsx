@@ -5,17 +5,16 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { ChavePaineis } from "./ChavePaineis";
-import { AvisoVendas } from "./AvisoVendas";
 import { NOME_AREA, areaDoCaminho, temDuasAreas, type Contadores, type Secao } from "./MenuLateral";
 import { definirModoAluno } from "../VoltarAoPainel";
 import { CHAVE_EQUIPE } from "../SinalOnline";
 
 /**
  * Barra preta no topo do painel: deixa claro que você está no painel, não no site.
- * Tem a chave Gestão | Financeiro, o som de nova venda e o botão "Ver como aluno".
+ * Tem a chave Gestão | Financeiro e o botão "Ver como aluno".
  * A linha colorida embaixo muda com a área: laranja na Gestão, verde no Financeiro.
  */
-export function BarraPainel({ secoes, contadores, veFinanceiro }: { secoes: Secao[]; contadores: Contadores; veFinanceiro: boolean }) {
+export function BarraPainel({ secoes, contadores }: { secoes: Secao[]; contadores: Contadores }) {
   const pathname = usePathname();
   const router = useRouter();
   const area = areaDoCaminho(pathname);
@@ -23,7 +22,7 @@ export function BarraPainel({ secoes, contadores, veFinanceiro }: { secoes: Seca
   // Voltou ao painel: sai do modo "ver como aluno".
   useEffect(() => {
     definirModoAluno(false);
-    // Este navegador é da equipe: não entra na contagem do "Online agora".
+    // Este navegador é da equipe: não entra na contagem de "De onde vem o público".
     try {
       localStorage.setItem(CHAVE_EQUIPE, "1");
     } catch {
@@ -54,7 +53,6 @@ export function BarraPainel({ secoes, contadores, veFinanceiro }: { secoes: Seca
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          {veFinanceiro && <AvisoVendas />}
           <button
             type="button"
             onClick={verComoAluno}

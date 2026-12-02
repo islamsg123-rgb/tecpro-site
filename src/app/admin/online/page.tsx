@@ -12,7 +12,7 @@ import { getCursos } from "@/lib/cursos";
 export const metadata: Metadata = { title: "Online agora" };
 export const dynamic = "force-dynamic";
 
-/** Detalhes do "Online agora" (aberto pelo botão "Ver no Analytics" da plaquinha do canto). */
+/** De onde vem o público (Google, Instagram, direto...). Quem está online agora: ver no Google Analytics. */
 type Props = { searchParams: Promise<{ periodo?: string }> };
 
 export default async function PaginaOnline({ searchParams }: Props) {
@@ -39,10 +39,10 @@ export default async function PaginaOnline({ searchParams }: Props) {
   const ga = loja.googleAnalyticsId;
   return (
     <>
-      <Titulo descricao="Quem está no site neste momento, onde está e de onde veio. Para cidades e aparelhos, use o Google Analytics.">
+      <Titulo descricao="Quem está no site agora (Google Analytics, tempo real) e de onde vêm as pessoas que entram.">
         Online agora
       </Titulo>
-      <OnlineAgora />
+      <OnlineAgora podeConfigurar={acesso.dono} />
       <OrigensPublico dados={origens} periodo={periodo} />
       <section className="rounded-2xl border border-slate-200 bg-white p-5 text-sm">
         <h2 className="text-base font-bold text-marca-900">Google Analytics</h2>

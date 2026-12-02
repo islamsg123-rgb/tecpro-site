@@ -17,7 +17,6 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
   await exigirAdmin();
   const acesso = (await acessoPainel())!;
   const secoes = ["painel", ...acesso.permissoes, ...(acesso.dono ? ["sistema"] : [])] as Parameters<typeof MenuLateral>[0]["secoes"];
-  const veFinanceiro = acesso.permissoes.includes("financeiro");
   // Mensagens novas do botão de ajuda (número vermelho no menu).
   const contadores: Contadores = {};
   if (acesso.permissoes.includes("mensagens")) {
@@ -31,7 +30,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
 
   return (
     <>
-    <BarraPainel secoes={secoes} contadores={contadores} veFinanceiro={veFinanceiro} />
+    <BarraPainel secoes={secoes} contadores={contadores} />
     <OnlinePlaquinha />
     <div className="min-h-[calc(100vh-56px)] bg-[#f3f6fb] md:flex">
       <MenuLateral

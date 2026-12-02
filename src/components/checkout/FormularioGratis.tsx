@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState } from "react";
+import { startTransition, useActionState, useEffect } from "react";
+import { eventoMeta } from "../MetaPixel";
 import { matricularGratis, type EstadoGratis } from "@/app/checkout/acoes";
 import { mascaraCpf, mascaraTelefone } from "@/lib/validacao";
 import { IconeCheck } from "../Icones";
 import { Campo } from "./FormularioCheckout";
 import { ESTADOS } from "@/lib/estados";
 import { AvisoVisivel } from "../AvisoVisivel";
+import { CaixaTermos } from "./CaixaTermos";
 
 /** Matrícula em curso gratuito: só os dados do aluno, sem pagamento. */
 export function FormularioGratis({ cursoId, nomeInicial, emailInicial, cidadeInicial, estadoInicial, cpfInicial, telefoneInicial }: {
@@ -15,6 +17,11 @@ export function FormularioGratis({ cursoId, nomeInicial, emailInicial, cidadeIni
 }) {
   const [estado, acao, enviando] = useActionState<EstadoGratis, FormData>(matricularGratis, {});
   const e = estado.campos ?? {};
+
+  // Matrícula grátis concluída: avisa o pixel da Meta (é o resultado que os anúncios otimizam).
+  useEffect(() => {
+    if (estado.matriculadoEm) eventoMeta("CompleteRegistration", { content_name: cursoId, status: "gratis" });
+  }, [estado.matriculadoEm, cursoId]);
 
   if (estado.matriculadoEm) {
     return (
@@ -51,7 +58,10 @@ export function FormularioGratis({ cursoId, nomeInicial, emailInicial, cidadeIni
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           <Campo nome="nome" rotulo="Nome completo" autoComplete="name" defaultValue={nomeInicial} erro={e.nome} className="sm:col-span-2" required />
           <Campo nome="email" rotulo="E-mail" type="email" autoComplete="email" defaultValue={emailInicial} erro={e.email} className="sm:col-span-2" required />
-          <Campo nome="cpf" rotulo="CPF" inputMode="numeric" placeholder="000.000.000-00" mascara={mascaraCpf} defaultValue={cpfInicial ? mascaraCpf(cpfInicial) : undefined} erro={e.cpf} required />
+          {/* CPF só aparece se a Escola Avançada recusar o cadastro sem ele (plano B). */}
+          {estado.pedirCpf && (
+            <Campo nome="cpf" rotulo="CPF" inputMode="numeric" placeholder="000.000.000-00" mascara={mascaraCpf} defaultValue={cpfInicial ? mascaraCpf(cpfInicial) : undefined} erro={e.cpf} required />
+          )}
           <Campo nome="telefone" rotulo="Celular (WhatsApp)" inputMode="tel" autoComplete="tel" placeholder="(00) 00000-0000" mascara={mascaraTelefone} defaultValue={telefoneInicial ? mascaraTelefone(telefoneInicial) : undefined} erro={e.telefone} required />
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-slate-700">Estado</span>
@@ -68,14 +78,7 @@ export function FormularioGratis({ cursoId, nomeInicial, emailInicial, cidadeIni
           </label>
           <Campo nome="cidade" rotulo="Cidade" autoComplete="address-level2" defaultValue={cidadeInicial} erro={e.cidade} required />
         </div>
-        <label className="mt-6 flex items-start gap-2 text-sm text-slate-600">
-          <input type="checkbox" name="termos" className="mt-0.5 h-4 w-4 accent-[#011749]" />
-          <span>
-            Li e aceito os{" "}
-            <Link href="/termos" target="_blank" className="font-semibold text-marca-700 underline">termos de uso</Link>.
-          </span>
-        </label>
-        {e.termos && <p className="mt-1 text-xs font-medium text-red-600">{e.termos}</p>}
+        <CaixaTermos erro={e.termos} />
       </fieldset>
 
       {estado.erro && (

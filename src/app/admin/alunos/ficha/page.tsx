@@ -14,6 +14,7 @@ import { getCursos } from "@/lib/cursos";
 import { formatarPreco } from "@/lib/formatar";
 import { cobrancasDoEmail, clientePorEmail } from "@/lib/pagamentos";
 import { listarCarrinhos } from "@/lib/dados/carrinhos";
+import { cursosRetiradosPeloPrazo } from "@/lib/prazo-certificado";
 import { cursosRemovidos, dadosExtrasAluno, listarPesquisas, obterFuncionario } from "@/lib/dados/painel";
 import { ESTADOS } from "@/lib/estados";
 import { DIAS_PARA_INATIVO } from "@/lib/painel-resumo";
@@ -27,6 +28,8 @@ import type { CursoDoAluno } from "@/lib/area-aluno";
 import { IconeChevron } from "@/components/Icones";
 import { Dica } from "@/components/admin/Dica";
 import { SenhaDoAluno } from "@/components/admin/SenhaDoAluno";
+import { aceitesDoAluno } from "@/lib/dados/aceite-termos";
+import { versaoPorExtenso } from "@/lib/termos";
 import { situacaoSenha } from "@/lib/dados/senha-aluno";
 import { SITE_OFICIAL } from "@/lib/site";
 import { HistoricoEmails } from "@/components/admin/HistoricoEmails";
@@ -75,7 +78,7 @@ export default async function Ficha({ searchParams }: Props) {
   const acesso = await exigirAdmin("alunos");
   const params = await searchParams;
   const email = String(params.email ?? "").trim().toLowerCase();
-  const [registro, { lista: carrinhosTodos }] = await Promise.all([email ? obterAluno(email) : null, listarCarrinhos(2000)]);
+  const [registro, { lista: carrinhosTodos }] = await Promise.all([email ? obterAluno(email) : null, listarCarrinhos(50_000)]);
   const carrinhos = carrinhosTodos.filter((c) => c.email === email);
   if (!email || (!registro && !carrinhos.length)) {
     return (
@@ -86,7 +89,7 @@ export default async function Ficha({ searchParams }: Props) {
     );
   }
 
-  const [cursos, atividades, extras, asaas, pagamentos, removidos, todosCursos, { lista: pesquisasTodas }, loja, chamadasWhats] = await Promise.all([
+  const [cursos, atividades, extras, asaas, pagamentos, removidos, todosCursos, { lista: pesquisasTodas }, loja, chamadasWhats, retiradosPrazo, aceites] = await Promise.all([
     registro ? cursosDoAluno(email).catch(() => null) : Promise.resolve([]),
     atividadesDoAluno(email),
     dadosExtrasAluno(email),
@@ -97,6 +100,8 @@ export default async function Ficha({ searchParams }: Props) {
     listarPesquisas(500),
     obterConfigLoja(),
     listarChamadasCertificado(),
+    cursosRetiradosPeloPrazo(email),
+    aceitesDoAluno(email).catch(() => null),
   ]);
   const pesquisas = pesquisasTodas.filter((p) => p.email === email);
   // Mais avançados primeiro; empate: o que teve atividade mais recente.
@@ -320,7 +325,12 @@ export default async function Ficha({ searchParams }: Props) {
           <ul className="mt-2 space-y-2">
             {Array.from(removidos).map((id) => (
               <li key={id} className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-slate-600">{nomeCurso(id)}</span>
+                <span className="text-slate-600">
+                  {nomeCurso(id)}
+                  {retiradosPrazo.has(id) && (
+                    <span className="ml-2 text-xs text-slate-400">saiu pelo prazo de 30 dias sem certificado em {retiradosPrazo.get(id)} (progresso apagado)</span>
+                  )}
+                </span>
                 <form action={removerCursoAluno}>
                   <input type="hidden" name="email" value={email} />
                   <input type="hidden" name="cursoId" value={id} />
@@ -344,6 +354,26 @@ export default async function Ficha({ searchParams }: Props) {
         <button className="rounded-full bg-laranja-500 px-5 py-2.5 font-bold text-marca-900 hover:bg-laranja-400">Liberar curso</button>
         <p className="w-full text-xs text-slate-500">Libera na Escola Avançada sem cobrança (para bolsas, pagamentos por fora ou correções). O aluno recebe o e-mail de boas-vindas.</p>
       </form>
+
+      <h2 className="mt-10 text-xl font-bold text-marca-900">Aceite dos termos</h2>
+      <p className="mt-1 text-sm text-slate-500">Prova de que o aluno marcou a caixinha &quot;Li e concordo com os Termos de uso e a Política de privacidade&quot; na inscrição.</p>
+      {aceites === null ? (
+        <p className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Não conseguimos consultar os aceites agora.</p>
+      ) : !aceites.length ? (
+        <p className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-500">Nenhum aceite registrado. Os aceites começaram a ser guardados em {versaoPorExtenso()}: inscrições anteriores não aparecem aqui.</p>
+      ) : (
+        <ul className="mt-4 divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white text-sm">
+          {aceites.map((a) => (
+            <li key={`${a.cursoId}|${a.versao}|${a.onde}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
+              <span>
+                <strong className="text-marca-900">{nomeCurso(a.cursoId)}</strong>
+                <span className="text-slate-500"> · {a.onde === "matricula-gratis" ? "matrícula grátis" : a.onde === "compra-curso" ? "compra do curso" : "compra do certificado"} · termos de {versaoPorExtenso(a.versao)}</span>
+              </span>
+              <span className="text-xs text-slate-500">{dataHoraBR(a.em)}{a.ip ? ` · IP ${a.ip}` : ""}</span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <h2 className="mt-10 text-xl font-bold text-marca-900">Pagamentos</h2>
       <div className="mt-4">

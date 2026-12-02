@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { lugarDoCaminho } from "@/lib/online";
-import { registrarSinal, registrarVisita } from "@/lib/dados/online";
+import { registrarVisita } from "@/lib/dados/online";
 import { limparOrigemVisita } from "@/lib/origem";
 import { emailValido } from "@/lib/validacao";
 import { COOKIE_CONTATO_CHECKOUT } from "@/lib/online-cookie";
 
 /**
- * Sinal de "estou no site" (uma vez por minuto por aba aberta, só com a aba na frente).
+ * Aviso de "cheguei no site" (1 por visita), só para contar de onde vem o público.
  * Feito para ser barato: nenhuma chamada externa além de uma gravação no banco.
  * Robôs (Google, prévias de link do WhatsApp...) não contam.
  */
@@ -53,11 +53,8 @@ export async function POST(req: Request) {
   if (jar.get("tecpro_modo_aluno")?.value === "1") return vazio;
   const contato = decodeURIComponent(jar.get(COOKIE_CONTATO_CHECKOUT)?.value ?? "").toLowerCase();
   const email = emailDaSessao(todos) ?? jar.get("tecpro_demo_email")?.value ?? (emailValido(contato) ? contato : null);
-  // 1º sinal da visita: diz de onde a pessoa chegou (Google, Instagram, direto...).
+  // Diz de onde a pessoa chegou (Google, Instagram, direto...).
   const origem = limparOrigemVisita(corpo.o);
-  await Promise.all([
-    registrarSinal(visitante, email, lugar).catch(() => undefined), // tabela ainda não criada (online-agora.sql)
-    origem ? registrarVisita(visitante, email, origem).catch(() => undefined) : undefined, // falta origens-publico.sql
-  ]);
+  if (origem) await registrarVisita(visitante, email, origem).catch(() => undefined); // falta origens-publico.sql
   return vazio;
 }

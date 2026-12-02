@@ -1,3 +1,4 @@
+import { AbasFormados } from "@/components/admin/AbasFormados";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirAdmin } from "@/lib/admin";
@@ -19,7 +20,7 @@ export const dynamic = "force-dynamic";
 export default async function Formados() {
   const acesso = await exigirAdmin("alunos");
   const [formados, alunos, telefones, loja, chamadas] = await Promise.all([
-    listarFormados(), listarAlunos(5000), telefonesDosAlunos().catch(() => new Map<string, string>()), obterConfigLoja(),
+    listarFormados(), listarAlunos(50_000), telefonesDosAlunos().catch(() => new Map<string, string>()), obterConfigLoja(),
     listarChamadasCertificado(),
   ]);
   const nome = (email: string) => alunos.find((a) => a.email === email)?.nome ?? email;
@@ -32,12 +33,13 @@ export default async function Formados() {
 
   return (
     <>
+      <AbasFormados atual="formados" />
       <Titulo acao={<BotaoExportar tipo="certificados" />} descricao="Quem concluiu todas as aulas de um curso. Um aluno aparece uma vez para cada curso concluído.">
         Formados
       </Titulo>
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Numero rotulo="Cursos concluídos" valor={String(formados.length)} detalhe={`${new Set(formados.map((f) => f.email)).size} pessoas`} dica="Quantos cursos foram terminados (todas as aulas feitas). Embaixo, quantas pessoas diferentes concluíram." />
-        <Numero rotulo="Certificados emitidos" valor={String(emitidos)} cor="verde" dica="Certificados que já foram gerados e têm código de validação." />
+        <Numero rotulo="Certificados emitidos" valor={String(emitidos)} cor="verde" href="/admin/certificados" dica="Certificados que já foram gerados e têm código de validação." />
         <Numero rotulo="Falta pagar o certificado" valor={String(faltaPagar)} cor="laranja" href={acesso.permissoes.includes("financeiro") ? "/admin/financeiro/devedores#certificados" : undefined} dica="Alunos que concluíram um curso grátis e ainda não pagaram o certificado." />
       </div>
       {exemplo && (

@@ -12,14 +12,17 @@ import { Itens, Recolhivel } from "@/components/ListaRecolhida";
 
 type Props = { params: Promise<{ slug: string }> };
 
+/**
+ * A página de cada curso fica guardada pronta por 10 minutos (e é refeita na hora quando o painel muda preço/vitrine).
+ * Antes ela era montada a cada visita e a cada "passar o dedo" no catálogo, o que gastava muito na Vercel.
+ */
+export const dynamic = "force-static";
+export const revalidate = 600;
+
 export async function generateStaticParams() {
-  // Se a API falhar na hora do build, as páginas são geradas na primeira visita.
-  try {
-    return (await getCursosPublicos()).map((c) => ({ slug: c.slug }));
-  } catch (e) {
-    console.error("[cursos/slug] generateStaticParams", e);
-    return [];
-  }
+  // Nenhuma página é montada na publicação (deixa a publicação rápida e barata):
+  // cada curso é montado na 1ª visita e fica guardado por 10 minutos.
+  return [];
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -28,8 +31,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PaginaCurso({ params }: Props) {
-  const curso = await getCursoPublicoPorSlug((await params).slug);
-  if (!curso) notFound();
+  const slug = (await params).slug;
+  const curso = await getCursoPublicoPorSlug(slug);
+  if (!curso) {
+    // Lista vazia = Escola Avançada fora do ar. Dá erro para a Vercel manter a última página boa em vez de guardar "não encontrado".
+    if (!(await getCursosPublicos()).length) throw new Error(`[cursos/slug] lista de cursos vazia ao montar ${slug}`);
+    notFound();
+  }
   const [modulos, todos] = await Promise.all([getModulos(curso.id), getCursosPublicos()]);
   const totalAulas = modulos.reduce((n, m) => n + m.aulas.length, 0);
   const relacionados = todos.filter((c) => c.id !== curso.id && c.categoria === curso.categoria).concat(
@@ -124,7 +132,12 @@ export default async function PaginaCurso({ params }: Props) {
                       : "Assim que o pagamento for confirmado, você recebe o acesso por e-mail e pode começar na hora.",
                   },
                   { p: "Preciso de algum conhecimento prévio?", r: "Não. O curso foi pensado para quem está começando e evolui passo a passo." },
-                  { p: "Como funciona o certificado?", r: `Ao concluir as ${totalAulas} aulas, você emite o certificado de ${curso.cargaHoraria} horas na área do aluno.` },
+                  {
+                    p: "Como funciona o certificado?",
+                    r: gratis
+                      ? `Ao concluir as ${totalAulas} aulas, você pode emitir o certificado de ${curso.cargaHoraria} horas na área do aluno. A emissão é opcional e tem uma taxa.`
+                      : `Ao concluir as ${totalAulas} aulas, você emite o certificado de ${curso.cargaHoraria} horas na área do aluno. Neste curso o certificado já está incluído, sem taxa extra.`,
+                  },
                 ]}
               />
             </div>
@@ -146,7 +159,7 @@ export default async function PaginaCurso({ params }: Props) {
                 {gratis ? "Matricular grátis" : "Quero me matricular"}
               </Link>
               <ul className="mt-6 space-y-3 text-sm text-slate-600">
-                {[gratis ? "Acesso liberado na hora" : "Acesso liberado após o pagamento", "Estude no seu ritmo", "Certificado ao concluir"].map((t) => (
+                {[gratis ? "Acesso liberado na hora" : "Acesso liberado após o pagamento", "Estude no seu ritmo", gratis ? "Aulas no celular e computador" : "Certificado incluído ao concluir"].map((t) => (
                   <li key={t} className="flex items-center gap-2"><IconeCheck className="h-5 w-5 text-laranja-600" /> {t}</li>
                 ))}
               </ul>

@@ -33,7 +33,7 @@ export default async function NovoAluno({ searchParams }: Props) {
           <label className="block font-semibold text-marca-900">E-mail<input name="email" type="email" required className={campo} /></label>
           <label className="block font-semibold text-marca-900">WhatsApp<input name="telefone" required placeholder="(11) 99999-9999" className={campo} /></label>
         </div>
-        <label className="block font-semibold text-marca-900">CPF<input name="cpf" required placeholder="000.000.000-00" className={campo} /></label>
+        <label className="block font-semibold text-marca-900">CPF <span className="font-normal text-slate-400">(opcional)</span><input name="cpf" placeholder="000.000.000-00" className={campo} /></label>
         <label className="block font-semibold text-marca-900">Curso
           <select name="cursoId" required defaultValue="" className={`${campo} bg-white`}>
             <option value="" disabled>Escolha…</option>

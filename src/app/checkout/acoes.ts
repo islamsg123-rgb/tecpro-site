@@ -11,6 +11,7 @@ import { ErroPagamento, type FormaPagamento, type NovaCobranca, type Produto } f
 import { alunoLogado } from "@/lib/auth";
 import { cursoDoAluno } from "@/lib/area-aluno";
 import { situacaoCertificado } from "@/lib/certificados";
+import { voltarCursoRetirado } from "@/lib/prazo-certificado";
 import { liberarAcesso } from "@/lib/pagamentos/liberacao";
 import { randomUUID } from "node:crypto";
 import { aplicarCupom } from "@/lib/cupons";
@@ -20,7 +21,10 @@ import { salvarContatoAluno, salvarLocalidadeAluno } from "@/lib/dados/painel";
 import { opcoesParcelas as parcelasPara } from "@/lib/config-loja";
 import { contarUsoCupom, registrarCarrinho } from "@/lib/dados/carrinhos";
 import { COOKIE_CONTATO_CHECKOUT } from "@/lib/online-cookie";
+import { registrarCadastroGratis } from "@/lib/dados/links-divulgacao";
 import type { Curso } from "@/lib/types";
+import { registrarAceiteTermos, type OndeAceitou } from "@/lib/dados/aceite-termos";
+import { VERSAO_TERMOS } from "@/lib/termos";
 import {
   cartaoValido, cepValido, cpfValido, emailValido, soDigitos, telefoneValido, validadeValida,
 } from "@/lib/validacao";
@@ -58,7 +62,8 @@ async function itemDaCompra(tipo: string, curso: Curso, idPacote = ""): Promise<
   };
 }
 
-function lerComprador(f: FormData) {
+/** cpfOpcional: na matrícula grátis o CPF não é pedido (só é conferido se vier preenchido). */
+function lerComprador(f: FormData, cpfOpcional = false) {
   const comprador = {
     nome: texto(f, "nome"),
     email: texto(f, "email").toLowerCase(),
@@ -68,9 +73,22 @@ function lerComprador(f: FormData) {
   const campos: Record<string, string> = {};
   if (comprador.nome.split(/\s+/).length < 2) campos.nome = "Informe nome e sobrenome.";
   if (!emailValido(comprador.email)) campos.email = "E-mail inválido.";
-  if (!cpfValido(comprador.cpf)) campos.cpf = "CPF inválido.";
+  if (!(cpfOpcional && !comprador.cpf) && !cpfValido(comprador.cpf)) campos.cpf = "CPF inválido.";
   if (!telefoneValido(comprador.telefone)) campos.telefone = "Telefone inválido.";
   return { comprador, campos };
+}
+
+const MSG_TERMOS = "Para continuar, marque que leu e concorda com os termos.";
+
+/** Guarda a prova do aceite: e-mail, curso, versão dos termos, data/hora, IP e navegador. */
+async function guardarAceite(f: FormData, email: string, cursoId: string, onde: OndeAceitou) {
+  const h = await headers();
+  await registrarAceiteTermos({
+    email, cursoId, onde,
+    versao: texto(f, "termosVersao").slice(0, 20) || VERSAO_TERMOS,
+    ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null,
+    navegador: (h.get("user-agent") ?? "").slice(0, 300) || null,
+  });
 }
 
 const tipoDoForm = (f: FormData) => (texto(f, "tipo") === "certificado" ? "certificado" : "curso") as "curso" | "certificado";
@@ -190,12 +208,16 @@ export async function pagar(_anterior: EstadoCheckout, f: FormData): Promise<Est
     }
   }
 
+  if (f.get("termos") !== "on") campos.termos = MSG_TERMOS;
   if (Object.keys(campos).length) return { erro: "Confira os campos destacados.", campos };
+  await guardarAceite(f, comprador.email, curso.id, item.produto.tipo === "certificado" ? "compra-certificado" : "compra-curso");
 
   let id: string;
   try {
     const cobranca = await criarCobranca(nova);
     id = cobranca.id;
+    // Quem se matriculou grátis sem CPF passa a ter o CPF guardado (só se ainda não tiver um).
+    await salvarContatoAluno(comprador.email, comprador.cpf, null, true).catch(() => undefined);
     if (cupomUsado) await contarUsoCupom(cupomUsado);
     // Pix/boleto gerado (ou cartão em análise): fica como "pagamento" até o aviso de pago chegar.
     if (cobranca.situacao !== "pago") {
@@ -218,6 +240,8 @@ export interface EstadoGratis {
   campos?: Record<string, string>;
   /** E-mail do aluno, quando a matrícula deu certo. */
   matriculadoEm?: string;
+  /** A Escola Avançada recusou o cadastro sem CPF: o formulário passa a mostrar o campo. */
+  pedirCpf?: boolean;
 }
 
 /** Matrícula em curso gratuito: cria o aluno e libera o curso na Escola Avançada, sem cobrança. */
@@ -226,25 +250,36 @@ export async function matricularGratis(_anterior: EstadoGratis, f: FormData): Pr
   // O servidor confere de novo que o curso é mesmo gratuito e está na vitrine.
   if (!curso || !curso.visivel || !curso.gratuito) return { erro: "Este curso não está disponível para matrícula gratuita." };
 
-  const { comprador, campos } = lerComprador(f);
+  // O CPF não é pedido no cadastro grátis (só no pagamento). Só aparece se a Escola Avançada recusar sem ele.
+  const { comprador, campos } = lerComprador(f, true);
   const estado = texto(f, "estado").toUpperCase();
   const cidade = texto(f, "cidade").replace(/\s+/g, " ").slice(0, 80);
   if (!estadoValido(estado)) campos.estado = "Escolha o seu estado.";
   if (cidade.length < 2) campos.cidade = "Informe a sua cidade.";
-  if (f.get("termos") !== "on") campos.termos = "Para continuar, aceite os termos de uso.";
+  if (f.get("termos") !== "on") campos.termos = MSG_TERMOS;
   if (Object.keys(campos).length) return { erro: "Confira os campos destacados.", campos };
+  await guardarAceite(f, comprador.email, curso.id, "matricula-gratis");
 
   await registrarCarrinho({
     email: comprador.email, cursoId: curso.id, tipo: "curso", etapa: "contato", nome: comprador.nome, telefone: comprador.telefone,
   });
   try {
     await liberarAcesso(`gratis-${randomUUID().slice(0, 8)}`, comprador, curso.id);
+    // Curso que tinha saído pelo prazo de 30 dias volta para a conta, zerado (refaz desde a 1ª aula).
+    await voltarCursoRetirado(comprador.email, curso.id);
     // Sem o SQL da cidade/estado, a matrícula segue normalmente.
-    await salvarContatoAluno(comprador.email, comprador.cpf, comprador.telefone).catch((e) => console.warn("[matricula-gratis] cpf/celular", e));
+    await salvarContatoAluno(comprador.email, comprador.cpf || null, comprador.telefone).catch((e) => console.warn("[matricula-gratis] cpf/celular", e));
     await salvarLocalidadeAluno(comprador.email, cidade, estado).catch((e) => console.warn("[matricula-gratis] cidade/estado", e));
     await registrarCarrinho({ email: comprador.email, cursoId: curso.id, tipo: "curso", etapa: "matriculado", valorCentavos: 0 });
+    // De onde veio quem se cadastrou (painel > De onde vêm as vendas > Seus links de divulgação).
+    await registrarCadastroGratis(comprador.email, curso.id, origemDoCookie((await cookies()).get(COOKIE_ORIGEM)?.value));
   } catch (e) {
     console.error("[matricula-gratis]", e);
+    // Plano B: se a Escola Avançada não aceitar o cadastro sem CPF, pedimos o CPF só nesse caso.
+    const msg = e instanceof Error ? e.message : String(e);
+    if (!comprador.cpf && /cpf|não devolveu o código do aluno/i.test(msg)) {
+      return { erro: "Para liberar o curso, precisamos também do seu CPF.", campos: { cpf: "Informe o seu CPF." }, pedirCpf: true };
+    }
     return { erro: "Não conseguimos concluir a matrícula agora. Tente novamente em alguns minutos." };
   }
   return { matriculadoEm: comprador.email };

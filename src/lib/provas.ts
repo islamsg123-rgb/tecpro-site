@@ -55,6 +55,9 @@ export interface ResultadoProva {
   respostas: number[];
 }
 
+/** O que a correção devolve para a tela: o resultado, ou um aviso de falha com as respostas marcadas. */
+export type EstadoProva = ResultadoProva | { erro: string; respostas: number[] } | null;
+
 export function corrigir(cursoNome: string, posicao: number, titulo: string, respostas: number[]): ResultadoProva | null {
   const ps = perguntasDaAula(cursoNome, posicao, titulo);
   if (!ps.length) return null;

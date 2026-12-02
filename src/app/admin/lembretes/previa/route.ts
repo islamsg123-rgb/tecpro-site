@@ -10,7 +10,8 @@ export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   const tipoCert = q.get("certificado") as TipoEmailCertificado | null;
   if (tipoCert && tipoCert in NOME_EMAIL_CERTIFICADO) {
-    const e = exemploEmailCertificado(tipoCert, "Maria Souza", "maria@exemplo.com");
+    const prazo = (await obterConfigLembretes()).certificado.prazo.ligado;
+    const e = exemploEmailCertificado(tipoCert, "Maria Souza", "maria@exemplo.com", prazo);
     const faixa = `<div style="font-family:Arial;background:#011749;color:#fff;padding:10px 16px;font-size:14px">${NOME_EMAIL_CERTIFICADO[tipoCert]} · Assunto: <strong>${e.assunto.replace(/</g, "&lt;")}</strong></div>`;
     return new Response(e.html.replace(/(<body[^>]*>)/, `$1${faixa}`), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   }

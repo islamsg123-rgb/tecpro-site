@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { cursoDoAluno, exigirAluno } from "@/lib/area-aluno";
 import { situacaoCertificado } from "@/lib/certificados";
 import { obterAluno, saldoCreditos } from "@/lib/dados";
+import { dadosExtrasAluno } from "@/lib/dados/painel";
 import { opcoesParcelas } from "@/lib/config-loja";
 import { formatarPreco } from "@/lib/formatar";
 import { infoCheckout } from "@/lib/pagamentos";
@@ -25,7 +26,9 @@ export default async function EmitirCertificado({ params, searchParams }: Props)
   const c = await cursoDoAluno(aluno.email, slug);
   const s = await situacaoCertificado(aluno.email, c);
   if (s.estado !== "aguardando_pagamento" || s.regra.modo !== "pago") redirect(`/minha-conta/cursos/${slug}#certificado`);
-  const [pacotes, registro, creditos] = await Promise.all([pacotesCertificado(), obterAluno(aluno.email), saldoCreditos(aluno.email)]);
+  const [pacotes, registro, creditos, extras] = await Promise.all([
+    pacotesCertificado(), obterAluno(aluno.email), saldoCreditos(aluno.email), dadosExtrasAluno(aluno.email).catch(() => null),
+  ]);
   const pacote = pacotes.find((p) => p.id === escolhido);
   const pagamento = await infoCheckout();
   // Viu a tela do certificado e ainda não comprou: e-mail de parabéns daqui a 1 hora (cancelado se comprar antes).
@@ -112,6 +115,8 @@ export default async function EmitirCertificado({ params, searchParams }: Props)
               parcelas={opcoesParcelas(pacote.precoCentavos)}
               nomeInicial={registro?.nome ?? undefined}
               emailInicial={aluno.email}
+              cpfInicial={extras?.cpf ?? undefined}
+              telefoneInicial={extras?.telefone ?? undefined}
             />
             <aside className="order-first rounded-3xl border border-slate-200 bg-white p-6 lg:order-none">
               <IconeCertificado className="h-8 w-8 text-laranja-600" />

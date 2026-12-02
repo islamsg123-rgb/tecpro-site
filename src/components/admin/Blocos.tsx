@@ -133,6 +133,8 @@ const corSituacao = {
   interessado: "bg-blue-100 text-blue-800",
 } as const;
 
+const nomeSituacao: Record<keyof typeof corSituacao, string> = { ativo: "ativo", inativo: "parado", interessado: "nunca abriu aula" };
+
 const dicaSituacao: Record<keyof typeof corSituacao, string> = {
   ativo: "Estudou alguma aula nos últimos 30 dias.",
   inativo: "Tem curso, mas não estuda há mais de 30 dias. Bom momento para chamar no WhatsApp.",
@@ -142,7 +144,7 @@ const dicaSituacao: Record<keyof typeof corSituacao, string> = {
 export function EtiquetaAluno({ s }: { s: keyof typeof corSituacao }) {
   return (
     <Dica texto={dicaSituacao[s]}>
-      <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${corSituacao[s]}`}>{s}</span>
+      <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${corSituacao[s]}`}>{nomeSituacao[s]}</span>
     </Dica>
   );
 }

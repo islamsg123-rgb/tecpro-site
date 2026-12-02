@@ -2,24 +2,44 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { corrigirProva } from "@/app/minha-conta/acoes";
-import type { PerguntaPublica, ResultadoProva } from "@/lib/provas";
+import type { EstadoProva, PerguntaPublica } from "@/lib/provas";
 
 const LETRAS = ["A", "B", "C", "D", "E", "F"];
+
+/** Chama a correção no servidor; se a internet do aluno cair no meio, avisa em vez de derrubar a página. */
+async function corrigirComAviso(anterior: EstadoProva, f: FormData): Promise<EstadoProva> {
+  try {
+    return await corrigirProva(anterior, f);
+  } catch (e) {
+    // Redirecionamentos do Next (ex.: login vencido) seguem normalmente.
+    if (e && typeof e === "object" && "digest" in e && String((e as { digest: unknown }).digest).startsWith("NEXT_")) throw e;
+    const total = Number(f.get("total")) || 0;
+    const respostas = Array.from({ length: Math.min(total, 200) }, (_, k) => {
+      const v = f.get(`q${k}`);
+      return v === null ? -1 : Number(v);
+    });
+    return { erro: "Não conseguimos corrigir agora (a conexão falhou). Suas respostas continuam marcadas: clique em Corrigir de novo.", respostas };
+  }
+}
 
 export function ProvaAula({
   slug, aulaId, perguntas, jaAprovado = false, onAprovado, faltaVideo = false,
 }: { slug: string; aulaId: string; perguntas: PerguntaPublica[]; jaAprovado?: boolean; onAprovado?: () => void; faltaVideo?: boolean }) {
-  const [resultado, enviar, enviando] = useActionState(corrigirProva, null);
+  const [estado, enviar, enviando] = useActionState(corrigirComAviso, null);
   const [tentativa, setTentativa] = useState(0);
-  const [descartado, setDescartado] = useState<ResultadoProva | null>(null);
-  const r = resultado && resultado !== descartado ? resultado : null;
+  const [descartado, setDescartado] = useState<EstadoProva>(null);
+  const atual = estado && estado !== descartado ? estado : null;
+  // Falha de conexão: mostra o aviso e mantém as respostas marcadas para o aluno só clicar em Corrigir de novo.
+  const falha = atual && "erro" in atual ? atual : null;
+  const r = atual && !("erro" in atual) ? atual : null;
   const aprovado = r ? r.aprovado : false;
   // Mesma regra do servidor (src/lib/provas.ts): mais de 10 perguntas passa com 70%.
   const minimo = perguntas.length > 10 ? Math.ceil(0.7 * perguntas.length) : perguntas.length;
   const regra = minimo === perguntas.length ? "acertar todas" : `acertar pelo menos ${minimo} de ${perguntas.length} (70%)`;
+  const marcadas = r?.respostas ?? falha?.respostas;
   useEffect(() => {
-    if (resultado?.aprovado) onAprovado?.();
-  }, [resultado, onAprovado]);
+    if (estado && !("erro" in estado) && estado.aprovado) onAprovado?.();
+  }, [estado, onAprovado]);
 
   return (
     <section className="mt-10 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
@@ -28,6 +48,10 @@ export function ProvaAula({
         {perguntas.length === 1 ? "1 pergunta" : `${perguntas.length} perguntas`}. Escolha uma alternativa em cada uma e clique em Corrigir.
         {jaAprovado ? " Você já foi aprovado nesta prova." : ` Para liberar a próxima aula, é preciso ${regra}.`}
       </p>
+
+      {falha && (
+        <div role="alert" className="mt-5 rounded-2xl bg-red-50 p-4 font-semibold text-red-800">{falha.erro}</div>
+      )}
 
       {r && (
         <div className={`mt-5 rounded-2xl p-4 font-semibold ${aprovado ? "bg-green-50 text-green-800" : "bg-amber-50 text-amber-900"}`}>
@@ -55,7 +79,7 @@ export function ProvaAula({
                       certa ? "border-green-500 bg-green-50" : errada ? "border-red-400 bg-red-50" : "border-slate-200 hover:border-marca-900"
                     }`}
                   >
-                    <input type="radio" name={`q${i}`} value={j} required disabled={!!r} defaultChecked={r?.respostas[i] === j} className="mt-0.5 accent-laranja-500" />
+                    <input type="radio" name={`q${i}`} value={j} required disabled={!!r} defaultChecked={marcadas?.[i] === j} className="mt-0.5 accent-laranja-500" />
                     <span><b>{LETRAS[j]})</b> {a}</span>
                   </label>
                 );
@@ -64,7 +88,7 @@ export function ProvaAula({
           </fieldset>
         ))}
         {r ? (
-          <button type="button" onClick={() => { setDescartado(resultado); setTentativa((t) => t + 1); }} className="rounded-full border-2 border-marca-900 px-6 py-3 font-bold text-marca-900 hover:bg-marca-50">
+          <button type="button" onClick={() => { setDescartado(estado); setTentativa((t) => t + 1); }} className="rounded-full border-2 border-marca-900 px-6 py-3 font-bold text-marca-900 hover:bg-marca-50">
             Refazer a prova
           </button>
         ) : (
