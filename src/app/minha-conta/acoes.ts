@@ -1,13 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { cursoDoAluno, exigirAluno } from "@/lib/area-aluno";
 import { definirAulaConcluida, marcarEtapa, obterAluno, usarCredito } from "@/lib/dados";
 import { registrarPesquisa } from "@/lib/dados/painel";
 import { PCT_MINIMO_VIDEO, situacaoDaAula } from "@/lib/regras-aula";
 import { emitirCertificado, limparNome, situacaoCertificado } from "@/lib/certificados";
-import { corrigir, type ResultadoProva } from "@/lib/provas";
+import { corrigir, type EstadoProva } from "@/lib/provas";
 import { certificadoLiberado } from "@/lib/lembrete-certificado";
 
 /** Aula pelo id, só se estiver liberada (as anteriores concluídas). */
@@ -82,23 +82,29 @@ export async function emitir(f: FormData) {
 }
 
 /** Corrige a prova de uma aula no servidor (o gabarito não vai para o navegador). */
-export async function corrigirProva(
-  _anterior: ResultadoProva | null,
-  f: FormData,
-): Promise<ResultadoProva | null> {
+export async function corrigirProva(_anterior: EstadoProva, f: FormData): Promise<EstadoProva> {
   const slug = String(f.get("slug"));
   const aulaId = String(f.get("aulaId"));
-  const x = await aulaLiberada(slug, aulaId);
-  if (!x) return null;
-  const { aluno, c, i } = x;
   const total = Number(f.get("total")) || 0;
   const respostas = Array.from({ length: Math.min(total, 200) }, (_, k) => {
     const v = f.get(`q${k}`);
     return v === null ? -1 : Number(v);
   });
-  const r = corrigir(c.curso.nome, i, c.aulas[i].titulo, respostas);
-  if (r && r.acertos === r.total) await marcarEtapa(aluno.email, c.curso.id, aulaId, "prova");
-  return r;
+  try {
+    const x = await aulaLiberada(slug, aulaId);
+    if (!x) return { erro: "Esta aula ainda não está liberada. Atualize a página e tente de novo.", respostas };
+    const { aluno, c, i } = x;
+    const r = corrigir(c.curso.nome, i, c.aulas[i].titulo, respostas);
+    if (!r) return { erro: "Não encontramos a prova desta aula. Atualize a página e tente de novo.", respostas };
+    if (r.acertos === r.total) await marcarEtapa(aluno.email, c.curso.id, aulaId, "prova");
+    return r;
+  } catch (e) {
+    // Login vencido etc.: o Next precisa desse "erro" para redirecionar.
+    unstable_rethrow(e);
+    // Escola Avançada ou banco fora do ar por um instante: avisa o aluno em vez de derrubar a página.
+    console.error("[prova] falha ao corrigir:", e instanceof Error ? e.message : e);
+    return { erro: "Não conseguimos corrigir agora (a conexão falhou). Suas respostas continuam marcadas: clique em Corrigir de novo.", respostas };
+  }
 }
 
 /* ---------- Pesquisa de satisfação (opcional, botão nas aulas) ---------- */
