@@ -207,8 +207,35 @@ const vinculosDemo = (g.__vinculosDemo ??= new Map([["sim-demo", new Set(["101",
  * A resposta pode não trazer o código do curso; nesse caso devolvemos "nome:<nome do curso>"
  * e a área do aluno faz a correspondência pelo nome.
  */
+/** Última lista boa de cursos de cada aluno (usada só quando a Escola Avançada falha). */
+const vinculosBons = ((globalThis as unknown as { __eaVinculos?: Map<string, string[]> }).__eaVinculos ??= new Map());
+
+/**
+ * Cursos do aluno na Escola Avançada. Sempre pergunta à Escola (para um curso recém-comprado aparecer na hora).
+ * A API às vezes responde "Erro ao conectar ao banco de dados": tentamos de novo e, se ainda falhar,
+ * usamos a última lista boa desse aluno. Sem lista guardada, o erro sobe (quem chama decide o que fazer).
+ */
 export async function cursosVinculados(usuarioId: string): Promise<string[]> {
   if (usandoDadosDeExemplo) return Array.from(vinculosDemo.get(usuarioId) ?? []);
+  let ultimoErro: unknown;
+  for (let tentativa = 1; tentativa <= 2; tentativa++) {
+    try {
+      const lista = await lerCursosVinculados(usuarioId);
+      vinculosBons.set(usuarioId, lista);
+      return lista;
+    } catch (e) {
+      ultimoErro = e;
+      const msg = e instanceof Error ? e.message : String(e);
+      ultimosErros.set("usuarios/cursosvinculados", `${new Date().toISOString()} ${msg}`.slice(0, 600));
+      console.error("[escola-avancada] usuarios/cursosvinculados", `tentativa ${tentativa}:`, msg);
+    }
+  }
+  const guardada = vinculosBons.get(usuarioId);
+  if (guardada) return guardada;
+  throw ultimoErro;
+}
+
+async function lerCursosVinculados(usuarioId: string): Promise<string[]> {
   // Sem chamarComLog: esta consulta roda a cada página do aluno e encheria o registro de matrículas
   // (cada registro lê e regrava uma lista no banco, o que gastava a franquia do Supabase).
   const r = await chamar<unknown>("usuarios/cursosvinculados", { id_aluno: usuarioId });

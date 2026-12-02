@@ -2,7 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { alunoLogado, type Aluno } from "./auth";
 import { getCursoPorSlug, getCursos, getModulos } from "./cursos";
-import { aulasConcluidas, obterAluno } from "./dados";
+import { aulasConcluidas, cursosGratuitos, obterAluno } from "./dados";
 import { cursosVinculados } from "./escola-avancada/client";
 import { cursosRemovidos } from "./dados/painel";
 import type { Aula, Curso, Modulo } from "./types";
@@ -81,6 +81,23 @@ export async function cursosDoAluno(email: string): Promise<CursoDoAluno[]> {
 export async function cursoDoAluno(email: string, slug: string): Promise<CursoDoAluno> {
   const curso = await getCursoPorSlug(slug);
   if (!curso) redirect("/minha-conta");
-  if (!(await idsDosCursos(email)).includes(curso.id)) redirect(`/cursos/${slug}`);
+  if (!(await matriculado(email, curso.id))) redirect(`/cursos/${slug}`);
   return montar(email, curso);
+}
+
+/**
+ * O aluno tem este curso? Quem responde é a Escola Avançada. Se ela estiver fora do ar (acontece:
+ * "Erro ao conectar ao banco de dados"), a aula não pode cair com "Application error": liberamos
+ * o curso grátis ou o curso em que o aluno já tem progresso guardado no site.
+ */
+async function matriculado(email: string, cursoId: string): Promise<boolean> {
+  try {
+    return (await idsDosCursos(email)).includes(cursoId);
+  } catch (e) {
+    console.error("[area-aluno] Escola Avançada não respondeu os cursos do aluno:", e instanceof Error ? e.message : e);
+    const [removidos, gratis, feitas] = await Promise.all([cursosRemovidos(email), cursosGratuitos(), aulasConcluidas(email, cursoId)]);
+    if (removidos.has(cursoId)) return false;
+    if (gratis.has(cursoId) || feitas.size > 0) return true;
+    throw e;
+  }
 }
