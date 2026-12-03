@@ -135,7 +135,7 @@ export default async function PaginaCurso({ params }: Props) {
                   {
                     p: "Como funciona o certificado?",
                     r: gratis
-                      ? `Ao concluir as ${totalAulas} aulas, você pode emitir o certificado de ${curso.cargaHoraria} horas na área do aluno. A emissão é opcional e tem uma taxa.`
+                      ? `Ao concluir as ${totalAulas} aulas, você tem a opção de emitir o certificado de ${curso.cargaHoraria} horas na área do aluno.`
                       : `Ao concluir as ${totalAulas} aulas, você emite o certificado de ${curso.cargaHoraria} horas na área do aluno. Neste curso o certificado já está incluído, sem taxa extra.`,
                   },
                 ]}
@@ -151,7 +151,7 @@ export default async function PaginaCurso({ params }: Props) {
             <div className="p-7">
               <p className="text-sm text-slate-500">{gratis ? "Matrícula" : "Investimento"}</p>
               <p className="font-display text-4xl font-extrabold text-marca-900">{preco}</p>
-              <p className="mt-1 text-sm text-slate-500">{gratis ? "sem pagamento para começar" : "no Pix, boleto ou cartão de crédito"}</p>
+              {!gratis && <p className="mt-1 text-sm text-slate-500">no Pix, boleto ou cartão de crédito</p>}
               <Link
                 href={`/checkout/${curso.slug}`}
                 className="mt-6 block rounded-full bg-laranja-500 py-4 text-center font-bold text-marca-900 shadow-lg shadow-laranja-500/30 transition hover:bg-laranja-400"
