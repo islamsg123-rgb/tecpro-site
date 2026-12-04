@@ -166,69 +166,113 @@ ${codigo ? `<p style="font-size:14px;line-height:1.6;margin:0 0 8px;color:#47556
 }
 
 /**
- * Lembrete para quem parou de estudar (1º, 2º ou 3º). Texto motivacional, progresso do curso
- * e botão para continuar. No fim, link para não receber mais lembretes (LGPD).
+ * Lembrete para quem parou de estudar no meio do curso: sequência de 6 e-mails (padrão 1, 3, 5, 7, 9 e 25 dias
+ * sem estudar), cada um com um motivo novo, a barra de progresso e a próxima aula. O botão leva direto para a
+ * aula que falta. Nenhum fala em prazo: o acesso a curso não concluído não vence.
  */
 export function emailLembrete(d: {
   nome: string; curso: string; pct: number; feitas: number; total: number; dias: number; etapa: number;
-  linkContinuar: string; linkSair: string;
+  proximaAula?: string | null; linkContinuar: string; linkSair: string;
 }) {
   const primeiro = d.nome.trim().split(/\s+/)[0] || "";
   const ola = primeiro ? `Olá, ${primeiro}!` : "Olá!";
-  const faltam = Math.max(d.total - d.feitas, 0);
+  const voc = (resto: string) => (primeiro ? `${primeiro}, ${resto}` : resto.charAt(0).toUpperCase() + resto.slice(1));
+  const curso = `<strong>${escapar(d.curso)}</strong>`;
+  const faltam = Math.max(d.total - d.feitas, 1);
   const faltamTxt = `${faltam} ${faltam === 1 ? "aula" : "aulas"}`;
-  const variacoes = [
+  const diasTxt = d.dias === 1 ? "ontem" : `há ${d.dias} dias`;
+  const proxima = d.proximaAula?.trim() || "";
+  const proximaHtml = proxima ? `<strong>“${escapar(proxima)}”</strong>` : "a próxima aula";
+  // Ritmo sugerido no 5º e-mail: 1 aula por dia (ou 2/3 em curso grande) e a data em que a pessoa termina.
+  const ritmo = faltam <= 15 ? 1 : faltam <= 40 ? 2 : 3;
+  const terminaEm = new Date(Date.now() + Math.ceil(faltam / ritmo) * 86_400_000)
+    .toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "numeric", month: "long" });
+
+  const variacoes: { assunto: string; paragrafos: string[]; lista?: string[]; depois?: string[]; botao: string; dica: string }[] = [
     {
-      assunto: `${primeiro ? `${primeiro}, s` : "S"}eu curso de ${d.curso} está te esperando`,
+      assunto: voc(`sua próxima aula de ${d.curso} já está pronta`),
       paragrafos: [
-        `Faz ${d.dias} dias que você não estuda <strong>${escapar(d.curso)}</strong>. Acontece com todo mundo: a rotina aperta e o curso fica para depois.`,
-        `Mas você já começou, e isso é o mais difícil! Que tal separar só 15 minutinhos hoje para assistir à próxima aula? Pequenos passos todo dia levam você até o fim.`,
+        `Você parou de estudar ${curso} ${diasTxt}, e a sua próxima aula já está esperando por você: ${proximaHtml}.`,
+        `Quem estuda um pouquinho todo dia aprende mais e chega ao fim do curso. Que tal assistir hoje e não perder o ritmo?`,
       ],
+      botao: "Assistir à próxima aula",
+      dica: "Dica: deixe o curso aberto no celular. Na fila, no ônibus ou no intervalo do trabalho já dá para assistir a uma aula.",
     },
     {
       assunto: `Você já fez ${d.pct}% de ${d.curso}. Bora continuar?`,
       paragrafos: [
-        `Já faz ${d.dias} dias desde a sua última aula de <strong>${escapar(d.curso)}</strong>, e o que você aprendeu até aqui continua valendo.`,
-        `Quem termina um curso sai na frente: tem mais confiança, mais conhecimento para mostrar e mais chances no mercado de trabalho. Faltam ${faltamTxt}, e você consegue!`,
+        `Você já concluiu ${d.feitas} ${d.feitas === 1 ? "aula" : "aulas"} de ${curso}. Isso mostra que você é capaz, e o que você aprendeu até aqui continua valendo.`,
+        `Quem termina um curso sai na frente: tem mais confiança, mais conhecimento para mostrar e mais chances no mercado de trabalho. Faltam só ${faltamTxt}!`,
       ],
+      botao: "Continuar de onde parei",
+      dica: "Ao concluir todas as aulas, você pode emitir o seu certificado na área do aluno.",
     },
     {
-      assunto: `${primeiro ? `${primeiro}, n` : "N"}ão desista: faltam ${faltamTxt} para terminar ${d.curso}`,
+      assunto: voc(`15 minutinhos hoje e você avança em ${d.curso}`),
       paragrafos: [
-        `Faz ${d.dias} dias que você não estuda <strong>${escapar(d.curso)}</strong>. Sabemos que nem sempre é fácil manter o ritmo, mas não deixe o que você já conquistou se perder.`,
-        `Lembra por que você começou? Esse objetivo continua aí. Volte hoje, mesmo que seja por uma aula só: o seu progresso está salvo e você continua exatamente de onde parou.`,
+        `Sabemos que a rotina é corrida. Por isso, separamos 3 dicas simples para você voltar a estudar ${curso} sem complicação:`,
       ],
+      lista: [
+        `<strong>Escolha um horário fixo</strong>: depois do almoço, antes de dormir ou no caminho para o trabalho.`,
+        `<strong>Comece pequeno</strong>: uma aula por dia já é um ótimo ritmo.`,
+        `<strong>Use o celular</strong>: as aulas funcionam no celular e no computador, onde você estiver.`,
+      ],
+      depois: [`Hoje, a sua aula é ${proximaHtml}. Bora?`],
+      botao: "Começar meus 15 minutos",
+      dica: "",
+    },
+    {
+      assunto: `${d.curso}: o seu progresso continua salvo`,
+      paragrafos: [
+        `Faz uma semana que você não estuda ${curso}, mas não se preocupe: tudo o que você já fez continua salvo.`,
+        `Você não precisa recomeçar do zero. É só clicar no botão abaixo e você cai direto em ${proximaHtml}, exatamente de onde parou.`,
+      ],
+      botao: "Voltar para a minha aula",
+      dica: "Teve alguma dificuldade para entrar, assistir ou fazer a prova? Use o botão “Precisa de ajuda?” no site e a gente te ajuda.",
+    },
+    {
+      assunto: voc(`faltam ${faltamTxt} para você terminar ${d.curso}`),
+      paragrafos: [
+        `Você está mais perto do fim do que imagina. Faltam ${faltamTxt} para concluir ${curso}.`,
+        `Fazendo ${ritmo === 1 ? "1 aula" : `${ritmo} aulas`} por dia, você termina até <strong>${escapar(terminaEm)}</strong>. Imagine a satisfação de dizer “eu terminei o curso”!`,
+      ],
+      botao: "Quero terminar o curso",
+      dica: "Quem conclui um curso pode emitir o certificado e colocar no currículo. Esse objetivo está ao seu alcance.",
+    },
+    {
+      assunto: voc(`ainda dá tempo de terminar ${d.curso}`),
+      paragrafos: [
+        `Faz ${d.dias} dias que você não estuda ${curso}. Este é o último lembrete que vamos mandar sobre este curso.`,
+        `Lembra por que você começou? Esse objetivo continua aí, e o seu progresso também: ${d.pct}% já feito. Volte hoje, mesmo que seja por uma aula só, e você continua exatamente de onde parou.`,
+      ],
+      botao: "Voltar a estudar hoje",
+      dica: "Torcemos por você! Se precisar de ajuda, use o botão “Precisa de ajuda?” no site.",
     },
   ];
-  const v = variacoes[Math.min(Math.max(d.etapa, 1), 3) - 1];
-  const semTags = (t: string) => t.replace(/<[^>]+>/g, "");
-  const texto = [
-    ola, ``,
-    ...v.paragrafos.map(semTags).flatMap((p) => [p, ``]),
-    `Seu progresso: ${d.pct}% (${d.feitas} de ${d.total} aulas).`, ``,
-    `Continuar de onde parei: ${d.linkContinuar}`, ``,
-    `Bons estudos!`, `Equipe Tecpro Multi Ensino`, ``,
-    `Não quer mais receber lembretes de estudo? ${d.linkSair}`,
-  ].join("\n");
+  const v = variacoes[Math.min(Math.max(d.etapa, 1), variacoes.length) - 1];
   const barra = Math.min(Math.max(d.pct, 3), 100);
-  const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f4f7fe;font-family:Arial,Helvetica,sans-serif;color:#011749">
-<table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 16px"><tr><td align="center">
-<table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden">
-<tr><td style="background:#011749;padding:20px 28px;color:#ffffff;font-size:20px;font-weight:bold">TECPRO <span style="color:#FFA500">Multi Ensino</span></td></tr>
-<tr><td style="padding:28px">
-<p style="font-size:18px;font-weight:bold;margin:0 0 12px">${escapar(ola)}</p>
-${v.paragrafos.map((p) => `<p style="font-size:15px;line-height:1.6;margin:0 0 12px">${p}</p>`).join("\n")}
-<table width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 8px;background:#f4f7fe;border-radius:12px"><tr><td style="padding:16px 18px">
+  const progresso = `<table width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0 8px;background:#f4f7fe;border-radius:12px"><tr><td style="padding:16px 18px">
 <p style="font-size:13px;color:#475569;margin:0 0 8px">Seu progresso em <strong style="color:#011749">${escapar(d.curso)}</strong></p>
 <table width="100%" cellpadding="0" cellspacing="0" style="background:#dbe3f4;border-radius:999px"><tr><td width="${barra}%" style="background:#FFA500;border-radius:999px;height:12px;font-size:0;line-height:0">&nbsp;</td><td style="font-size:0;line-height:0">&nbsp;</td></tr></table>
 <p style="font-size:14px;margin:8px 0 0"><strong>${d.pct}% concluído</strong> <span style="color:#64748b">· ${d.feitas} de ${d.total} aulas</span></p>
-</td></tr></table>
-<p style="margin:24px 0"><a href="${escapar(d.linkContinuar)}" style="display:inline-block;background:#FFA500;color:#011749;text-decoration:none;font-weight:bold;padding:14px 28px;border-radius:999px;font-size:16px">Continuar de onde parei</a></p>
-<p style="font-size:14px;line-height:1.6;margin:0 0 20px;color:#475569">Dica: estudar um pouco todo dia, no mesmo horário, ajuda a criar o hábito. Você pode assistir pelo celular, onde estiver.</p>
-<p style="font-size:13px;color:#64748b;margin:0">Bons estudos!<br>Equipe Tecpro Multi Ensino</p>
-</td></tr></table>
-<p style="max-width:520px;font-size:12px;line-height:1.5;color:#94a3b8;margin:16px auto 0;text-align:center">Você recebeu este e-mail porque está matriculado em um curso da Tecpro Multi Ensino.<br><a href="${escapar(d.linkSair)}" style="color:#94a3b8">Não quero mais receber lembretes de estudo</a></p>
-</td></tr></table></body></html>`;
+${proxima ? `<p style="font-size:14px;margin:8px 0 0;color:#475569">Próxima aula: <strong style="color:#011749">${escapar(proxima)}</strong></p>` : ""}
+</td></tr></table>`;
+  const html = moldura({
+    ola, paragrafos: v.paragrafos, meio: (v.lista ? listaEmail(v.lista) : "") + progresso, depois: v.depois,
+    botao: v.botao, link: d.linkContinuar, dica: v.dica, linkSair: d.linkSair,
+    motivo: "Você recebeu este e-mail porque está matriculado em um curso da Tecpro Multi Ensino.",
+  });
+  const texto = [
+    ola, ``,
+    ...v.paragrafos.map(semTagsTexto).flatMap((p) => [p, ``]),
+    ...(v.lista ? [...v.lista.map((i) => `- ${semTagsTexto(i)}`), ``] : []),
+    `Seu progresso: ${d.pct}% (${d.feitas} de ${d.total} aulas).${proxima ? ` Próxima aula: ${proxima}.` : ""}`, ``,
+    ...(v.depois ?? []).map(semTagsTexto).flatMap((p) => [p, ``]),
+    `${v.botao}: ${d.linkContinuar}`, ``,
+    ...(v.dica ? [semTagsTexto(v.dica), ``] : []),
+    `Bons estudos!`, `Equipe Tecpro Multi Ensino`, ``,
+    `Não quer mais receber lembretes de estudo? ${d.linkSair}`,
+  ].join("\n");
   return { assunto: v.assunto, html, texto };
 }
 

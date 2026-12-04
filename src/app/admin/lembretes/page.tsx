@@ -76,7 +76,7 @@ export default async function Lembretes({ searchParams }: Props) {
   return (
     <>
       <Titulo
-        descricao={<>O site manda sozinho, todo dia às 10h, e-mails chamando de volta dois tipos de aluno: quem <strong>parou de estudar</strong> no meio do curso e quem se <strong>matriculou e nunca abriu uma aula</strong>. Cada tipo liga separado, tem no máximo 3 lembretes e cada pessoa recebe no máximo um e-mail a cada 2 dias.</>}
+        descricao={<>O site manda sozinho, todo dia às 10h, e-mails chamando de volta dois tipos de aluno: quem <strong>parou de estudar</strong> no meio do curso e quem se <strong>matriculou e nunca abriu uma aula</strong>. Cada tipo liga separado, tem a sua sequência de e-mails (6 para quem parou, 8 para quem nunca começou) e cada pessoa recebe no máximo um e-mail a cada 2 dias.</>}
       >
         Lembretes de estudo
       </Titulo>
@@ -365,9 +365,9 @@ function Config({ cfg, erro }: { cfg: ConfigLembretes; erro?: string }) {
     <form id="config" action={salvarLembretes} className="scroll-mt-24 space-y-5 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
       <h2 className="text-lg font-bold text-marca-900">Configuração</h2>
       <p className="-mt-3 text-sm text-slate-500">Os e-mails do certificado agora ficam em <Link href="/admin/mensagens/emails" className="font-semibold text-marca-900 underline decoration-laranja-500 underline-offset-4">Mensagens &gt; E-mails</Link>.</p>
-      {erro === "dias" && <p className="text-sm text-red-700">Os dias de cada tipo precisam ser crescentes (ex.: 3, 7 e 14).</p>}
+      {erro === "dias" && <p className="text-sm text-red-700">Os dias de cada tipo precisam ser crescentes (ex.: 1, 3, 5, 7, 9 e 25).</p>}
       <Grupo
-        tipo="parado" titulo="Quem parou de estudar no meio do curso" explica="Começou o curso, não terminou e ficou sem estudar."
+        tipo="parado" titulo="Quem parou de estudar no meio do curso" explica="Começou o curso, não terminou e ficou sem estudar. São 6 e-mails, cada um com um motivo novo, a barra de progresso e o nome da próxima aula; o botão leva direto para a aula que falta. Se a pessoa voltar a estudar, os e-mails param, e recomeçam se ela parar de novo (o 1º não se repete em menos de 7 dias)."
         ligado={cfg.ligado} nomeLigado="ligado" prefixo="d" dias={cfg.dias} rotuloDias="sem estudar"
         nomeMensagem="mensagemWhatsapp" mensagem={cfg.mensagemWhatsapp} variaveis="{nome}, {curso}, {progresso}, {dias} e {link}"
       />

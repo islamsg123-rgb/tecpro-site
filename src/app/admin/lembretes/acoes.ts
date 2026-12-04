@@ -5,7 +5,7 @@ import { exigirAdmin } from "@/lib/admin";
 import { enviarEmail } from "@/lib/email";
 import {
   CONFIG_LEMBRETES_PADRAO, emailDeExemplo, MENSAGEM_WHATSAPP_NUNCA, MENSAGEM_WHATSAPP_PADRAO, NOME_TIPO,
-  obterConfigLembretes, QTD_NUNCA, rodarLembretes, salvarConfigLembretes, type TipoLembrete,
+  obterConfigLembretes, QTD_NUNCA, QTD_PARADO, rodarLembretes, salvarConfigLembretes, type TipoLembrete,
 } from "@/lib/lembretes";
 import { SITE_OFICIAL } from "@/lib/site";
 import { rodadaEmailsCertificado } from "@/lib/lembrete-certificado";
@@ -28,10 +28,10 @@ const texto = (f: FormData, nome: string, padrao: string) => String(f.get(nome) 
 
 export async function salvarLembretes(f: FormData) {
   await exigirAdmin("alunos");
-  const dias = lerDias(f, "d", 3) as [number, number, number] | null, diasN = lerDias(f, "n", QTD_NUNCA);
+  const dias = lerDias(f, "d", QTD_PARADO), diasN = lerDias(f, "n", QTD_NUNCA);
   const limite = inteiro(f.get("limite"), 1, 365), maximo = inteiro(f.get("maximo"), 1, 1000);
   if (!dias || !diasN) redirect("/admin/lembretes?erro=dias#config");
-  if (!limite || limite < Math.max(dias[2], diasN[QTD_NUNCA - 1])) redirect("/admin/lembretes?erro=limite#config");
+  if (!limite || limite < Math.max(dias[QTD_PARADO - 1], diasN[QTD_NUNCA - 1])) redirect("/admin/lembretes?erro=limite#config");
   if (!maximo) redirect("/admin/lembretes?erro=maximo#config");
   await salvarConfigLembretes({
     ...CONFIG_LEMBRETES_PADRAO,
@@ -47,12 +47,12 @@ export async function salvarLembretes(f: FormData) {
   redirect("/admin/lembretes?salvo=1");
 }
 
-/** Manda os modelos de um tipo de lembrete (3 ou 8) para o e-mail de quem está no painel, com dados de exemplo. */
+/** Manda os modelos de um tipo de lembrete (6 ou 8) para o e-mail de quem está no painel, com dados de exemplo. */
 async function enviarTeste(tipo: TipoLembrete) {
   const a = await exigirAdmin("alunos");
   const cfg = await obterConfigLembretes();
   try {
-    const qtd = tipo === "nunca" ? QTD_NUNCA : 3;
+    const qtd = tipo === "nunca" ? QTD_NUNCA : QTD_PARADO;
     for (let etapa = 1; etapa <= qtd; etapa++) {
       const e = emailDeExemplo(tipo, etapa, cfg, a.nome ?? "Maria", a.email);
       await enviarEmail({ para: a.email, ...e, assunto: `[TESTE ${NOME_TIPO[tipo]} ${etapa}º] ${e.assunto}`, tipo: "teste",
