@@ -9,7 +9,8 @@ import { bancoEmDemonstracao, db } from "./index";
 
 export type TipoEmail =
   | "boas_vindas" | "acesso" | "senha" | "lembrete" | "nunca_comecou"
-  | "cert_parabens" | "cert_convite" | "cert_ultimo" | "cert_prazo" | "cert_pdf" | "teste" | "equipe" | "outro";
+  | "cert_parabens" | "cert_convite" | "cert_ultimo" | "cert_prazo" | "cert_pdf"
+  | "cert_previa" | "cert_duvidas" | "cert_pacotes" | "cert_ultimo_aviso" | "teste" | "equipe" | "outro";
 
 export const NOME_TIPO_EMAIL: Record<string, string> = {
   boas_vindas: "Boas-vindas",
@@ -17,10 +18,14 @@ export const NOME_TIPO_EMAIL: Record<string, string> = {
   senha: "Criar ou trocar a senha",
   lembrete: "Lembrete de estudo",
   nunca_comecou: "Lembrete: ainda não começou",
-  cert_parabens: "Parabéns (certificado)",
-  cert_convite: "2º e-mail do certificado",
-  cert_ultimo: "3º e-mail do certificado (aviso importante)",
-  cert_prazo: "Último aviso do certificado (prazo de 30 dias)",
+  cert_parabens: "1º e-mail do certificado (comemoração)",
+  cert_convite: "2º e-mail do certificado (para que serve)",
+  cert_previa: "3º e-mail do certificado (prévia)",
+  cert_ultimo: "4º e-mail do certificado (onde usar; antes: aviso importante)",
+  cert_duvidas: "5º e-mail do certificado (perguntas frequentes)",
+  cert_pacotes: "6º e-mail do certificado (pacotes)",
+  cert_prazo: "7º e-mail do certificado (faltam 5 dias; antes: último aviso)",
+  cert_ultimo_aviso: "8º e-mail do certificado (último aviso)",
   cert_pdf: "Certificado em PDF",
   teste: "E-mail de teste",
   equipe: "Aviso para a equipe",
