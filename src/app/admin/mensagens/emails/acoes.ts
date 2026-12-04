@@ -5,7 +5,9 @@ import { exigirAdmin } from "@/lib/admin";
 import { enviarEmail } from "@/lib/email";
 import { obterConfigLembretes, salvarConfigLembretes } from "@/lib/lembretes";
 import { PRAZO_DIAS } from "@/lib/prazo-acesso";
-import { exemploEmailCertificado, NOME_EMAIL_CERTIFICADO, type TipoEmailCertificado } from "@/lib/lembrete-certificado";
+import {
+  exemploEmailCertificado, extrasDaLoja, NOME_EMAIL_CERTIFICADO, numeroDoEmail, SEQUENCIA_CERTIFICADO, type TipoEmailCertificado,
+} from "@/lib/lembrete-certificado";
 
 const PAGINA = "/admin/mensagens/emails";
 const inteiro = (v: FormDataEntryValue | null, min: number, max: number) => {
@@ -18,16 +20,15 @@ export async function salvarEmailsCertificado(f: FormData) {
   await exigirAdmin("mensagens");
   const horas = inteiro(f.get("cHoras"), 1, 72);
   if (!horas) redirect(`${PAGINA}?erro=horas#certificado`);
-  const dias2 = inteiro(f.get("c2Dias"), 1, 60), dias3 = inteiro(f.get("c3Dias"), 1, 60), dias4 = inteiro(f.get("c4Dias"), 1, PRAZO_DIAS - 1);
-  if (!dias2 || !dias3 || !dias4 || dias3 <= dias2 || dias4 <= dias3) redirect(`${PAGINA}?erro=diasCert#certificado`);
+  // E-mails 2 a 8: dias um depois do outro; o 7º e o 8º antes do 30º dia (falam do prazo).
+  const emails = [2, 3, 4, 5, 6, 7, 8].map((n) => ({ ligado: f.get(`e${n}Ligado`) === "on", dias: inteiro(f.get(`e${n}Dias`), 1, n >= 7 ? PRAZO_DIAS - 1 : 60) }));
+  if (emails.some((e, i) => !e.dias || (i > 0 && e.dias <= emails[i - 1].dias!))) redirect(`${PAGINA}?erro=diasCert#certificado`);
   const cfg = await obterConfigLembretes();
   await salvarConfigLembretes({
     ...cfg,
     certificado: {
       ligado: f.get("cLigado") === "on", horas, entrega: f.get("cEntrega") === "on",
-      segundo: { ligado: f.get("c2Ligado") === "on", dias: dias2 },
-      terceiro: { ligado: f.get("c3Ligado") === "on", dias: dias3 },
-      quarto: { ligado: f.get("c4Ligado") === "on", dias: dias4 },
+      emails: emails.map((e) => ({ ligado: e.ligado, dias: e.dias! })),
       // Desligar e ligar de novo não muda o dia em que a regra começou.
       prazo: { ...cfg.certificado.prazo, ligado: f.get("prazoLigado") === "on" },
     },
@@ -35,20 +36,16 @@ export async function salvarEmailsCertificado(f: FormData) {
   redirect(`${PAGINA}?salvo=1`);
 }
 
-const CAMPANHA_TESTE: Record<TipoEmailCertificado, string> = {
-  comprar: "certificado-parabens", comprar2: "certificado-convite", comprar3: "certificado-ultimo-aviso", comprar4: "certificado-prazo-final", entrega: "certificado-emitido",
-};
-
-/** Manda os 5 e-mails do certificado (com dados de exemplo) para quem está no painel. */
+/** Manda os 9 e-mails do certificado (os 8 avisos e o PDF, com dados de exemplo) para quem está no painel. */
 export async function testeCertificado() {
   const a = await exigirAdmin("mensagens");
   try {
-    const prazo = (await obterConfigLembretes()).certificado.prazo.ligado;
-    for (const tipo of ["comprar", "comprar2", "comprar3", "comprar4", "entrega"] as TipoEmailCertificado[]) {
-      const e = exemploEmailCertificado(tipo, a.nome ?? "Maria Souza", a.email, prazo);
+    const [prazo, extras] = await Promise.all([obterConfigLembretes().then((c) => c.certificado.prazo.ligado), extrasDaLoja()]);
+    for (const tipo of [...SEQUENCIA_CERTIFICADO, "entrega"] as TipoEmailCertificado[]) {
+      const e = exemploEmailCertificado(tipo, a.nome ?? "Maria Souza", a.email, prazo, extras);
       await enviarEmail({ para: a.email, ...e, assunto: `[TESTE ${NOME_EMAIL_CERTIFICADO[tipo]}] ${e.assunto}`, tipo: "teste",
         // Links iguais aos do e-mail de verdade (com a marca de qual e-mail é).
-        campanha: CAMPANHA_TESTE[tipo] });
+        campanha: tipo === "entrega" ? "certificado-emitido" : `certificado-${numeroDoEmail(tipo)}` });
       await new Promise((ok) => setTimeout(ok, 600));
     }
   } catch (e) {

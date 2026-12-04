@@ -1,6 +1,6 @@
 import { eAdmin } from "@/lib/admin";
 import { emailDeExemplo, NOME_TIPO, obterConfigLembretes, QTD_NUNCA, type TipoLembrete } from "@/lib/lembretes";
-import { exemploEmailCertificado, NOME_EMAIL_CERTIFICADO, type TipoEmailCertificado } from "@/lib/lembrete-certificado";
+import { exemploEmailCertificado, extrasDaLoja, NOME_EMAIL_CERTIFICADO, type TipoEmailCertificado } from "@/lib/lembrete-certificado";
 
 /** Mostra no navegador como fica cada e-mail de lembrete (tipo e 1º, 2º ou 3º), com dados de exemplo. */
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   const tipoCert = q.get("certificado") as TipoEmailCertificado | null;
   if (tipoCert && tipoCert in NOME_EMAIL_CERTIFICADO) {
     const prazo = (await obterConfigLembretes()).certificado.prazo.ligado;
-    const e = exemploEmailCertificado(tipoCert, "Maria Souza", "maria@exemplo.com", prazo);
+    const e = exemploEmailCertificado(tipoCert, "Maria Souza", "maria@exemplo.com", prazo, await extrasDaLoja().catch(() => ({})));
     const faixa = `<div style="font-family:Arial;background:#011749;color:#fff;padding:10px 16px;font-size:14px">${NOME_EMAIL_CERTIFICADO[tipoCert]} · Assunto: <strong>${e.assunto.replace(/</g, "&lt;")}</strong></div>`;
     return new Response(e.html.replace(/(<body[^>]*>)/, `$1${faixa}`), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   }
