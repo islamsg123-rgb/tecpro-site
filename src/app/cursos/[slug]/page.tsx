@@ -105,7 +105,7 @@ export default async function PaginaCurso({ params }: Props) {
                     <span className="hidden text-sm text-slate-500 sm:inline">{m.aulas.length} aulas</span>
                     <IconeChevron className="seta h-5 w-5 text-slate-400 transition" />
                   </summary>
-                  <Recolhivel total={m.aulas.length} mostrar={8} className="border-t border-slate-100 pb-4">
+                  <Recolhivel total={m.aulas.length} mostrar={8} passo={Infinity} className="border-t border-slate-100 pb-4">
                   <ol className="px-6 py-2"><Itens>
                     {m.aulas.map((a) => (
                       <li key={a.id} className="flex items-center gap-3 py-3 text-sm text-slate-600">

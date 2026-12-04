@@ -5,7 +5,7 @@ import { dataHoraBR } from "@/lib/admin-relatorios";
 import { calcularProgresso, filtrar, FILTROS, QUASE, type CursoDoAluno, type Filtro, type ProgressoAluno, type SituacaoCurso } from "@/lib/ranking";
 import { Titulo, Vazio } from "@/components/admin/Blocos";
 import { Dica } from "@/components/admin/Dica";
-import { cortarLista, listaAberta, VerTodos } from "@/components/admin/ListaCurta";
+import { cortarLista, quantosMostrar, VerMais } from "@/components/admin/ListaCurta";
 
 export const metadata: Metadata = { title: "Progresso dos alunos" };
 export const dynamic = "force-dynamic";
@@ -126,9 +126,9 @@ export default async function Progresso({ searchParams }: Props) {
             {plural(lista.length, "aluno", "alunos")}{filtro === "todos" ? "" : ` em "${atual.rotulo}"`}, do mais adiantado para o menos adiantado.
           </p>
           <ol id="lista" className="scroll-mt-24 space-y-3">
-            {cortarLista(lista, listaAberta({ lista: verLista })).map((a, i) => <CartaoAluno key={a.email} a={a} posicao={i + 1} />)}
+            {cortarLista(lista, quantosMostrar({ lista: verLista })).map((a, i) => <CartaoAluno key={a.email} a={a} posicao={i + 1} />)}
           </ol>
-          <VerTodos total={lista.length} caminho="/admin/alunos/ranking" q={{ filtro: filtro === "todos" ? undefined : filtro, lista: verLista }} ancora="lista" />
+          <VerMais total={lista.length} caminho="/admin/alunos/ranking" q={{ filtro: filtro === "todos" ? undefined : filtro, lista: verLista }} ancora="lista" />
         </>
       )}
     </>

@@ -9,7 +9,7 @@ import { EtiquetaAluno, Numero, Titulo } from "@/components/admin/Blocos";
 import { BotaoExportar } from "@/components/admin/BotaoExportar";
 import { Dica } from "@/components/admin/Dica";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
-import { cortarLista, listaAberta, VerTodos } from "@/components/admin/ListaCurta";
+import { cortarLista, quantosMostrar, VerMais } from "@/components/admin/ListaCurta";
 
 export const metadata: Metadata = { title: "Alunos" };
 export const dynamic = "force-dynamic";
@@ -99,7 +99,7 @@ export default async function Alunos({ searchParams }: Props) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {cortarLista(alunos, listaAberta({ lista })).map((a) => (
+              {cortarLista(alunos, quantosMostrar({ lista })).map((a) => (
                 <tr key={a.email} className="hover:bg-marca-50/50">
                   <td className="px-5 py-3 font-medium">
                     <Link href={`/admin/alunos/ficha?email=${encodeURIComponent(a.email)}`} className="text-marca-900 underline decoration-laranja-500 underline-offset-4 hover:text-marca-700">
@@ -116,7 +116,7 @@ export default async function Alunos({ searchParams }: Props) {
             </tbody>
           </table>
         </div>
-        <VerTodos total={alunos.length} caminho="/admin/alunos" q={{ filtro: filtro || undefined, busca: busca || undefined, lista }} ancora="lista" />
+        <VerMais total={alunos.length} caminho="/admin/alunos" q={{ filtro: filtro || undefined, busca: busca || undefined, lista }} ancora="lista" />
         </div>
       )}
 

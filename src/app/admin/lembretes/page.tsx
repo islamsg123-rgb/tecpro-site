@@ -11,13 +11,16 @@ import {
 import { AvisoSql, Numero, Titulo, Vazio } from "@/components/admin/Blocos";
 import { Dica } from "@/components/admin/Dica";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
+import { cortarLista, quantosMostrar, VerMais } from "@/components/admin/ListaCurta";
+import { emailsDeLembrete } from "@/lib/dados/emails";
+import { ResultadoLembretes } from "./Resultado";
 import { rodarAgora, salvarLembretes, testeNunca, testeParado } from "./acoes";
 
 export const metadata: Metadata = { title: "Lembretes de estudo" };
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-type Props = { searchParams: Promise<{ salvo?: string; erro?: string; teste?: string; erroTeste?: string; rodou?: string; }> };
+type Props = { searchParams: Promise<{ salvo?: string; erro?: string; teste?: string; erroTeste?: string; rodou?: string; periodo?: string; de?: string; ate?: string; quem?: string; maisQuem?: string; parados?: string; nunca?: string }> };
 
 const dataHora = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
@@ -34,13 +37,14 @@ export default async function Lembretes({ searchParams }: Props) {
   const q = await searchParams;
   const cfg = await obterConfigLembretes();
   const vazio = { parados: [] as AlunoParado[], nunca: [] as PessoaSemAula[] };
-  const [listas, historico, sairam, atividade, rodada, faltaTipo] = await Promise.all([
+  const [listas, historico, sairam, atividade, rodada, faltaTipo, emailsLembrete] = await Promise.all([
     listasDoPainel(cfg).catch(() => vazio),
     listarLembretes(120),
     descadastrados().catch(() => new Set<string>()),
     ultimaAtividadePorAluno().catch(() => new Map<string, string>()),
     ultimaRodada().catch(() => null),
     faltaSqlTipos(),
+    emailsDeLembrete(new Date(Date.now() - 40 * 86400_000).toISOString()),
   ]);
   const { parados, nunca } = listas;
   const cronOk = Boolean(process.env.CRON_SECRET);
@@ -121,14 +125,15 @@ export default async function Lembretes({ searchParams }: Props) {
       <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Numero rotulo="Pararam de estudar" valor={String(new Set(parados.map((p) => p.email)).size)} cor="laranja" href="#parados" dica={`Alunos com curso começado e não concluído, há ${cfg.dias[0]} dias ou mais sem estudar.`} />
         <Numero rotulo="Nunca começaram" valor={String(new Set(nunca.map((p) => p.email)).size)} cor="laranja" href="#nunca" dica="Se matricularam pelo site, mas ainda não abriram nenhuma aula do curso." />
-        <Numero rotulo="Lembrados (30 dias)" valor={String(alunos30.size)} detalhe={`${ultimos30.length} e-mails`} href="#enviados" dica="Pessoas que receberam pelo menos um lembrete nos últimos 30 dias." />
+        <Numero rotulo="Lembrados (30 dias)" valor={String(alunos30.size)} detalhe={`${ultimos30.length} e-mails`} href="#resultado" dica="Pessoas que receberam pelo menos um lembrete nos últimos 30 dias." />
         <Numero rotulo="Não querem lembretes" valor={String(sairam.size)} cor="cinza" dica="Clicaram no link do fim do e-mail para não receber mais lembretes. O site respeita (LGPD)." />
       </div>
 
       <Config cfg={cfg} erro={q.erro} />
 
-      <Secao id="parados" titulo="Pararam de estudar" texto={<>Quem está há {cfg.dias[0]} dias ou mais sem estudar um curso que começou.</>} total={parados.length}>
-        {parados.map((p) => (
+      <Secao id="parados" titulo="Pararam de estudar" texto={<>Quem está há {cfg.dias[0]} dias ou mais sem estudar um curso que começou.</>} total={parados.length}
+        verMais={<VerMais total={parados.length} caminho="/admin/lembretes" q={{ parados: q.parados, nunca: q.nunca }} chave="parados" ancora="parados" />}>
+        {cortarLista(parados, quantosMostrar(q, "parados")).map((p) => (
           <Linha
             key={`${p.email}|${p.cursoId}`} email={p.email} nome={p.nome} curso={p.cursoNome}
             detalhe={<Progresso pct={p.pct} feitas={p.feitas} total={p.total} />}
@@ -139,8 +144,9 @@ export default async function Lembretes({ searchParams }: Props) {
         ))}
       </Secao>
 
-      <Secao id="nunca" titulo="Matriculados que nunca começaram" texto="Se matricularam pelo site (pago ou gratuito) e não abriram nenhuma aula daquele curso. Os dias contam desde a matrícula." total={nunca.length}>
-        {nunca.map((p) => (
+      <Secao id="nunca" titulo="Matriculados que nunca começaram" texto="Se matricularam pelo site (pago ou gratuito) e não abriram nenhuma aula daquele curso. Os dias contam desde a matrícula." total={nunca.length}
+        verMais={<VerMais total={nunca.length} caminho="/admin/lembretes" q={{ parados: q.parados, nunca: q.nunca }} chave="nunca" ancora="nunca" />}>
+        {cortarLista(nunca, quantosMostrar(q, "nunca")).map((p) => (
           <Linha
             key={`${p.email}|${p.cursoId}`} email={p.email} nome={p.nome} curso={p.cursoNome}
             detalhe={<span className="text-xs text-slate-500">matriculado em {dataCurta(p.desde)}</span>}
@@ -152,51 +158,10 @@ export default async function Lembretes({ searchParams }: Props) {
       </Secao>
 
 
-      <h2 id="enviados" className="mt-12 scroll-mt-24 text-xl font-bold text-marca-900">Lembretes enviados</h2>
-      <p className="mt-1 text-sm text-slate-500">Os últimos 200 e-mails de lembrete, mais recentes primeiro.</p>
-      {!historico.lista.length ? (
-        <div className="mt-4"><Vazio>Nenhum lembrete enviado ainda.</Vazio></div>
-      ) : (
-        <Recolhivel total={Math.min(historico.lista.length, 200)} className="mt-4">
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-          <table className="w-full min-w-[860px] text-left text-sm">
-            <thead className="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500">
-              <tr>
-                <th className="px-5 py-3 font-semibold">Quando</th>
-                <th className="px-5 py-3 font-semibold">Pessoa</th>
-                <th className="px-5 py-3 font-semibold">Curso</th>
-                <th className="px-5 py-3 font-semibold">Lembrete</th>
-                <th className="px-5 py-3 font-semibold">Resultado</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100"><Itens>
-              {historico.lista.slice(0, 200).map((h) => (
-                <tr key={h.id}>
-                  <td className="whitespace-nowrap px-5 py-3 text-slate-500">{dataHora(h.enviadoEm)}</td>
-                  <td className="px-5 py-3">
-                    <Link href={ficha(h.email)} className="text-marca-900 underline decoration-laranja-500 underline-offset-4">{h.nome ?? h.email}</Link>
-                  </td>
-                  <td className="px-5 py-3 text-slate-600">{h.cursoNome}{h.tipo === "parado" && h.progressoPct !== null && <span className="text-slate-400"> · {h.progressoPct}%</span>}</td>
-                  <td className="px-5 py-3 text-slate-600">
-                    <span className="block whitespace-nowrap">{h.etapa}º ({h.diasParado} dias)</span>
-                    <span className="block text-xs text-slate-400">{NOME_TIPO[h.tipo]}</span>
-                  </td>
-                  <td className="px-5 py-3">
-                    {h.status === "erro" ? (
-                      <Dica texto={h.detalhe ?? "Erro ao enviar."}><span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-700">não enviado</span></Dica>
-                    ) : voltou(h) ? (
-                      <Dica texto="A pessoa estudou alguma aula depois deste e-mail."><span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800">voltou a estudar ✓</span></Dica>
-                    ) : (
-                      <Dica texto="E-mail entregue ao Resend. A pessoa ainda não estudou depois dele."><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">enviado</span></Dica>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </Itens></tbody>
-          </table>
-        </div>
-        </Recolhivel>
-      )}
+      <ResultadoLembretes
+        historico={historico.lista} atividade={atividade} emails={emailsLembrete.lista} rastreioAtivo={emailsLembrete.rastreioAtivo} cfg={cfg}
+        q={{ periodo: q.periodo, de: q.de, ate: q.ate, quem: q.quem, maisQuem: q.maisQuem }}
+      />
     </>
   );
 }
@@ -227,7 +192,7 @@ function Progresso({ pct, feitas, total }: { pct: number; feitas: number; total:
   );
 }
 
-function Secao({ id, titulo, texto, total, children }: { id: string; titulo: string; texto: React.ReactNode; total: number; children: React.ReactNode }) {
+function Secao({ id, titulo, texto, total, verMais, children }: { id: string; titulo: string; texto: React.ReactNode; total: number; verMais: React.ReactNode; children: React.ReactNode }) {
   return (
     <>
       <h2 id={id} className="mt-12 scroll-mt-24 text-xl font-bold text-marca-900">{titulo} <span className="text-base font-normal text-slate-400">({total})</span></h2>
@@ -235,7 +200,7 @@ function Secao({ id, titulo, texto, total, children }: { id: string; titulo: str
       {!total ? (
         <div className="mt-4"><Vazio>Ninguém aqui agora. 🎉</Vazio></div>
       ) : (
-        <Recolhivel total={total} className="mt-4">
+        <div className="mt-4">
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           <table className="w-full min-w-[820px] text-left text-sm">
             <thead className="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500">
@@ -247,10 +212,11 @@ function Secao({ id, titulo, texto, total, children }: { id: string; titulo: str
                 <th className="px-5 py-3 font-semibold">WhatsApp</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100"><Itens>{children}</Itens></tbody>
+            <tbody className="divide-y divide-slate-100">{children}</tbody>
           </table>
         </div>
-        </Recolhivel>
+        {verMais}
+        </div>
       )}
     </>
   );
