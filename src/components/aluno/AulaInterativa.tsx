@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { alternarAula, iniciarAula, registrarVideo } from "@/app/minha-conta/acoes";
 import type { PerguntaPublica } from "@/lib/provas";
 import { IconeCadeado, IconeCheck, IconePlay } from "@/components/Icones";
@@ -25,9 +25,14 @@ interface Props {
 
 const MINIMO = 0.8;
 
-/** Mede quanto do vídeo do Panda foi assistido (segundos diferentes vistos, sem contar os pulos). */
-function useVideoPanda(ativo: boolean, aoAtingir: (assistido: number, duracao: number) => void) {
+/**
+ * Mede quanto do vídeo do Panda foi assistido (segundos diferentes vistos, sem contar os pulos).
+ * Os segundos vistos ficam guardados no aparelho (localStorage): o player do Panda volta de onde
+ * o aluno parou, então sem guardar o aluno que saiu no meio nunca chegava aos 80%.
+ */
+function useVideoPanda(chave: string, ativo: boolean, player: RefObject<HTMLIFrameElement | null>, aoAtingir: (assistido: number, duracao: number) => void) {
   const [pct, setPct] = useState<number | null>(null);
+  const [fim, setFim] = useState(false);
   const ref = useRef({ vistos: new Set<number>(), ultimo: null as number | null, max: 0, duracao: 0, enviado: false });
   const cb = useRef(aoAtingir);
   cb.current = aoAtingir;
@@ -35,6 +40,18 @@ function useVideoPanda(ativo: boolean, aoAtingir: (assistido: number, duracao: n
   useEffect(() => {
     if (!ativo) return;
     const s = ref.current;
+    const k = `tecpro:visto:${chave}`;
+    try {
+      const salvo = JSON.parse(localStorage.getItem(k) ?? "null") as { v?: number[]; d?: number } | null;
+      if (salvo?.v) for (const x of salvo.v) if (Number.isInteger(x) && x >= 0) s.vistos.add(x);
+      if (salvo?.d && salvo.d > 0) s.duracao = salvo.d;
+    } catch { /* sem localStorage: conta só nesta visita */ }
+    let ultimoSalvo = s.vistos.size;
+    const salvar = (forcar = false) => {
+      if (!forcar && s.vistos.size - ultimoSalvo < 5) return;
+      ultimoSalvo = s.vistos.size;
+      try { localStorage.setItem(k, JSON.stringify({ v: [...s.vistos], d: s.duracao })); } catch { /* cheio ou bloqueado */ }
+    };
     function ouvir(ev: MessageEvent) {
       let host = "";
       try { host = new URL(ev.origin).hostname; } catch { return; }
@@ -57,11 +74,16 @@ function useVideoPanda(ativo: boolean, aoAtingir: (assistido: number, duracao: n
         }
         s.ultimo = t;
         s.max = Math.max(s.max, t);
+        salvar();
       } else if (msg === "panda_seeking" || msg === "panda_seeked") {
         s.ultimo = Number.isFinite(t) ? t : null;
       } else if (msg === "panda_ended") {
         if (s.ultimo !== null && Number.isFinite(t)) for (let x = Math.floor(s.ultimo); x < Math.floor(t); x++) s.vistos.add(x);
         if (!s.duracao) s.duracao = Math.max(s.max, Number.isFinite(t) ? t : 0);
+        salvar(true);
+        setFim(true);
+      } else if (msg === "panda_pause") {
+        salvar(true);
       } else {
         return;
       }
@@ -75,10 +97,23 @@ function useVideoPanda(ativo: boolean, aoAtingir: (assistido: number, duracao: n
       }
     }
     window.addEventListener("message", ouvir);
-    return () => window.removeEventListener("message", ouvir);
-  }, [ativo]);
+    return () => { salvar(true); window.removeEventListener("message", ouvir); };
+  }, [ativo, chave]);
 
-  return { pct, reabrir: () => { ref.current.enviado = false; } };
+  /** Leva o vídeo até o primeiro trecho que o aluno ainda não viu. */
+  function irParaTrechoQueFalta() {
+    const s = ref.current;
+    let x = 0;
+    while (s.vistos.has(x)) x++;
+    try {
+      player.current?.contentWindow?.postMessage({ type: "currentTime", parameter: x }, "*");
+      player.current?.contentWindow?.postMessage({ type: "play" }, "*");
+    } catch { /* sem acesso ao player */ }
+    setFim(false);
+    return x;
+  }
+
+  return { pct, fim, irParaTrechoQueFalta, reabrir: () => { ref.current.enviado = false; } };
 }
 
 export function AulaInterativa(p: Props) {
@@ -104,7 +139,7 @@ export function AulaInterativa(p: Props) {
 
   useEffect(() => { iniciarAula(p.slug, p.aulaId).catch(() => {}); }, [p.slug, p.aulaId]);
 
-  const video = useVideoPanda(p.tipo === "panda" && !videoOk && !p.feita, (assistido, duracao) => {
+  const video = useVideoPanda(`${p.slug}:${p.aulaId}`, p.tipo === "panda" && !videoOk && !p.feita, player, (assistido, duracao) => {
     registrarVideo(p.slug, p.aulaId, assistido, duracao)
       .then((ok) => {
         if (ok) setVideoOk(true);
@@ -122,9 +157,13 @@ export function AulaInterativa(p: Props) {
   }, [p.tipo, videoOk, faltam, p.feita]);
 
   const pronto = p.feita || (videoOk && provaOk);
+  // O vídeo chegou ao fim (ou o aluno já passou do meio) e ainda falta: mostra o atalho para o trecho não visto.
+  const trechoQueFalta = p.tipo === "panda" && !p.feita && !videoOk && video.pct !== null && (video.fim || video.pct >= 20)
+    ? () => { video.irParaTrechoQueFalta(); player.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    : null;
   const pendencias: string[] = [];
   if (!p.feita && !videoOk) {
-    if (p.tipo === "panda") pendencias.push(video.pct === null ? "Assista a pelo menos 80% do vídeo" : `Assista a pelo menos 80% do vídeo (você viu ${video.pct}%)`);
+    if (p.tipo === "panda") pendencias.push(video.pct === null ? "Assista a pelo menos 80% do vídeo" : `Assista a pelo menos 80% do vídeo (você já viu ${video.pct}%)`);
     if (p.tipo === "outro") pendencias.push(`Acompanhe o conteúdo da aula (libera em ${Math.floor(faltam / 60)}:${String(faltam % 60).padStart(2, "0")})`);
   }
   if (!p.feita && !provaOk) pendencias.push("Acerte todas as questões da prova");
@@ -164,7 +203,11 @@ export function AulaInterativa(p: Props) {
         </div>
       )}
 
-      {children(p, pronto, pendencias, aviso)}
+      {/* Sem prova: o botão fica logo abaixo do vídeo. Com prova: fica depois da prova, onde o aluno termina. */}
+      {p.perguntas.length === 0 && children(p, pronto, pendencias, aviso, trechoQueFalta)}
+      {p.perguntas.length > 0 && !p.feita && (
+        <p className="mt-4 text-sm text-slate-600">Depois do vídeo, responda a prova abaixo. O botão para ir à próxima aula fica no fim da página.</p>
+      )}
 
       {p.perguntas.length > 0 && (
         <ProvaAula
@@ -174,13 +217,15 @@ export function AulaInterativa(p: Props) {
           perguntas={p.perguntas}
           jaAprovado={provaOk && !p.feita ? true : p.feita}
           onAprovado={() => setProvaOk(true)}
+          faltaVideo={!p.feita && !videoOk}
         />
       )}
+      {p.perguntas.length > 0 && children(p, pronto, pendencias, aviso, trechoQueFalta)}
     </>
   );
 }
 
-function children(p: Props, pronto: boolean, pendencias: string[], aviso: string | null) {
+function children(p: Props, pronto: boolean, pendencias: string[], aviso: string | null, trechoQueFalta: (() => void) | null) {
   return (
     <div className="mt-6 flex flex-wrap items-center gap-3">
       {p.feita ? (
@@ -212,6 +257,11 @@ function children(p: Props, pronto: boolean, pendencias: string[], aviso: string
             <li key={t} className="flex items-center gap-2"><IconeCadeado className="h-4 w-4 text-laranja-600" /> {t}</li>
           ))}
         </ul>
+      )}
+      {trechoQueFalta && (
+        <button type="button" onClick={trechoQueFalta} className="inline-flex items-center gap-2 rounded-full border-2 border-laranja-500 px-5 py-2.5 text-sm font-bold text-marca-900 hover:bg-laranja-500/10">
+          <IconePlay className="h-4 w-4" /> Assistir o trecho que falta
+        </button>
       )}
       {aviso && <p className="w-full text-sm text-amber-700">{aviso}</p>}
     </div>

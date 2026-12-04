@@ -277,7 +277,7 @@ export default async function Ficha({ searchParams }: Props) {
                 </div>
                 <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
                   <div><dt className="text-xs text-slate-500">Aulas concluídas</dt><dd className="font-semibold text-marca-900">{c.feitas} de {c.total}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Provas aprovadas (100%)</dt><dd className="font-semibold text-marca-900">{comProva ? `${aprovadas} de ${comProva}` : "sem provas"}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Provas aprovadas</dt><dd className="font-semibold text-marca-900">{comProva ? `${aprovadas} de ${comProva}` : "sem provas"}</dd></div>
                   <div><dt className="text-xs text-slate-500">Última atividade no curso</dt><dd className="font-semibold text-marca-900">{ultimaNoCurso ? dataHoraBR(ultimaNoCurso) : "—"}</dd></div>
                   <div>
                     <dt className="text-xs text-slate-500">Certificado</dt>
@@ -495,7 +495,7 @@ function Voltar() {
 }
 
 const faltaNaAula = (s: SituacaoAula) =>
-  [!s.videoOk && "assistir ao vídeo (80%)", !s.provaOk && "acertar 100% da prova"].filter(Boolean).join(" e ");
+  [!s.videoOk && "assistir ao vídeo (80%)", !s.provaOk && "passar na prova"].filter(Boolean).join(" e ");
 
 /** Aula em que o aluno está parado, com o botão para liberar (dono e funcionários com acesso a Alunos). */
 function AulaTravada({ email, c, s }: { email: string; c: CursoDoAluno; s: SituacaoAula | null }) {

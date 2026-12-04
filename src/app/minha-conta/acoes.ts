@@ -96,7 +96,7 @@ export async function corrigirProva(_anterior: EstadoProva, f: FormData): Promis
     const { aluno, c, i } = x;
     const r = corrigir(c.curso.nome, i, c.aulas[i].titulo, respostas);
     if (!r) return { erro: "Não encontramos a prova desta aula. Atualize a página e tente de novo.", respostas };
-    if (r.acertos === r.total) await marcarEtapa(aluno.email, c.curso.id, aulaId, "prova");
+    if (r.aprovado) await marcarEtapa(aluno.email, c.curso.id, aulaId, "prova");
     return r;
   } catch (e) {
     // Login vencido etc.: o Next precisa desse "erro" para redirecionar.

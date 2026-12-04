@@ -34,9 +34,22 @@ export function provaDaAula(cursoNome: string, posicao: number, titulo: string):
   }));
 }
 
+/**
+ * Nota mínima: provas curtas (de cada aula) exigem acertar todas; provas longas
+ * (mais de 10 perguntas, as provas finais) passam com 70%. Decisão do Islam em 2026-11-29.
+ */
+export const LIMITE_PROVA_LONGA = 10;
+export const PCT_MINIMO_PROVA_LONGA = 0.7;
+export function minimoParaAprovar(total: number): number {
+  return total > LIMITE_PROVA_LONGA ? Math.ceil(PCT_MINIMO_PROVA_LONGA * total) : total;
+}
+
 export interface ResultadoProva {
   acertos: number;
   total: number;
+  /** Quantos acertos precisa para passar. */
+  minimo: number;
+  aprovado: boolean;
   /** Índice da alternativa certa de cada pergunta (só depois de enviar). */
   corretas: number[];
   respostas: number[];
@@ -48,8 +61,17 @@ export type EstadoProva = ResultadoProva | { erro: string; respostas: number[] }
 export function corrigir(cursoNome: string, posicao: number, titulo: string, respostas: number[]): ResultadoProva | null {
   const ps = perguntasDaAula(cursoNome, posicao, titulo);
   if (!ps.length) return null;
-  // índices relativos às alternativas não vazias (as mesmas mostradas ao aluno)
-  const corretas = ps.map(([, alts, c]) => alts.slice(0, c).filter((a) => a && a.trim()).length);
+  // Algumas provas da Escola Avançada repetem o texto da alternativa certa em duas letras.
+  // Quem marcou a cópia com o mesmo texto também acertou.
+  const corretas = ps.map(([, alts, c], i) => {
+    const visiveis = alts.filter((a) => a && a.trim());
+    const certa = alts[c]?.trim().toLowerCase();
+    const r = respostas[i];
+    if (certa && r >= 0 && visiveis[r]?.trim().toLowerCase() === certa) return r;
+    // índice relativo às alternativas não vazias (as mesmas mostradas ao aluno)
+    return alts.slice(0, c).filter((a) => a && a.trim()).length;
+  });
   const acertos = corretas.filter((c, i) => respostas[i] === c).length;
-  return { acertos, total: ps.length, corretas, respostas };
+  const minimo = minimoParaAprovar(ps.length);
+  return { acertos, total: ps.length, minimo, aprovado: acertos >= minimo, corretas, respostas };
 }
