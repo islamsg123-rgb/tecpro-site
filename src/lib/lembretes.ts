@@ -63,12 +63,15 @@ export interface ConfigCertificado {
   horas: number;
   /** Manda o certificado em PDF por e-mail assim que é emitido */
   entrega: boolean;
-  /** 2º e-mail (convite para emitir), X dias depois de concluir, se ainda não emitiu */
-  segundo: EtapaCertificado;
-  /** 3º e-mail (aviso firme), X dias depois de concluir, se ainda não emitiu */
-  terceiro: EtapaCertificado;
-  /** 4º e-mail (último aviso do prazo), X dias depois de concluir. Só sai com o prazo de acesso ligado. */
-  quarto: EtapaCertificado;
+  /**
+   * E-mails 2 a 8 da sequência (posição 0 = 2º e-mail), X dias depois de concluir, se ainda não emitiu.
+   * O 7º e o 8º (faltam 5 dias / último aviso) só saem com o prazo de acesso ligado.
+   */
+  emails: EtapaCertificado[];
+  /** Sequência antiga de 4 e-mails (2026-11): só lida para levar o "desligado" para a nova. */
+  segundo?: EtapaCertificado;
+  terceiro?: EtapaCertificado;
+  quarto?: EtapaCertificado;
   /** Prazo de acesso de 30 dias para quem concluiu e não pagou o certificado (ver prazo-certificado.ts) */
   prazo: ConfigPrazoAcesso;
 }
@@ -109,12 +112,27 @@ export const MENSAGEM_WHATSAPP_NUNCA =
   "É só entrar aqui com o seu e-mail: {link}\n\n" +
   "Se tiver qualquer dificuldade, me chama aqui que eu te ajudo.";
 
+/** Dias dos e-mails 2 a 8 do certificado (pedido do dono, 2026-12-03): 1, 3, 7, 14, 20, 25 e 28 dias depois de concluir. */
+export const DIAS_EMAILS_CERTIFICADO = [1, 3, 7, 14, 20, 25, 28];
+
 export const CONFIG_LEMBRETES_PADRAO: ConfigLembretes = {
   ligado: false, dias: [3, 7, 14], limiteDias: 45, maximoPorDia: 90, mensagemWhatsapp: MENSAGEM_WHATSAPP_PADRAO,
   nuncaComecou: { ligado: false, dias: [1, 3, 7], mensagemWhatsapp: MENSAGEM_WHATSAPP_NUNCA },
-  certificado: { ligado: true, horas: 1, entrega: true, segundo: { ligado: true, dias: 1 }, terceiro: { ligado: true, dias: 7 },
-    quarto: { ligado: true, dias: 25 }, prazo: { ligado: true, inicio: null } },
+  certificado: { ligado: true, horas: 1, entrega: true, emails: DIAS_EMAILS_CERTIFICADO.map((dias) => ({ ligado: true, dias })),
+    prazo: { ligado: true, inicio: null } },
 };
+
+/**
+ * E-mails 2 a 8 salvos, completando com o padrão. Configuração antiga (4 e-mails): o 2º, o 3º e o 4º de antes
+ * viraram o 2º, o 4º e o 7º de agora, e quem estava desligado continua desligado.
+ */
+function completarEmails(c: Partial<ConfigCertificado> | undefined): EtapaCertificado[] {
+  const padrao = DIAS_EMAILS_CERTIFICADO.map((dias) => ({ ligado: true, dias }));
+  if (c?.emails?.length) return padrao.map((p, i) => ({ ...p, ...c.emails![i] }));
+  const antigo: [EtapaCertificado | undefined, number][] = [[c?.segundo, 0], [c?.terceiro, 2], [c?.quarto, 5]];
+  for (const [e, i] of antigo) if (e && e.ligado === false) padrao[i].ligado = false;
+  return padrao;
+}
 
 /** Junta o que está salvo com o padrão (configurações antigas não têm os grupos novos). */
 function completar(c: Partial<ConfigLembretes> | undefined): ConfigLembretes {
@@ -124,9 +142,7 @@ function completar(c: Partial<ConfigLembretes> | undefined): ConfigLembretes {
     nuncaComecou: { ...p.nuncaComecou, ...c?.nuncaComecou },
     certificado: {
       ...p.certificado, ...c?.certificado,
-      segundo: { ...p.certificado.segundo, ...c?.certificado?.segundo },
-      terceiro: { ...p.certificado.terceiro, ...c?.certificado?.terceiro },
-      quarto: { ...p.certificado.quarto, ...c?.certificado?.quarto },
+      emails: completarEmails(c?.certificado),
       prazo: { ...p.certificado.prazo, ...c?.certificado?.prazo },
     },
   };
