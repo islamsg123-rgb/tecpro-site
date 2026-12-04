@@ -232,7 +232,7 @@ ${v.paragrafos.map((p) => `<p style="font-size:15px;line-height:1.6;margin:0 0 1
 }
 
 /** Moldura comum dos e-mails de lembrete (topo azul, botão laranja, link para sair da lista no rodapé). */
-function moldura(d: { ola: string; paragrafos: string[]; meio?: string; botao: string; link: string; dica: string; linkSair: string; motivo: string }) {
+function moldura(d: { ola: string; paragrafos: string[]; meio?: string; depois?: string[]; botao: string; link: string; dica: string; linkSair: string; motivo: string }) {
   return `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f4f7fe;font-family:Arial,Helvetica,sans-serif;color:#011749">
 <table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 16px"><tr><td align="center">
 <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden">
@@ -241,8 +241,9 @@ function moldura(d: { ola: string; paragrafos: string[]; meio?: string; botao: s
 <p style="font-size:18px;font-weight:bold;margin:0 0 12px">${escapar(d.ola)}</p>
 ${d.paragrafos.map((p) => `<p style="font-size:15px;line-height:1.6;margin:0 0 12px">${p}</p>`).join("\n")}
 ${d.meio ?? ""}
+${(d.depois ?? []).map((p) => `<p style="font-size:15px;line-height:1.6;margin:0 0 12px">${p}</p>`).join("\n")}
 <p style="margin:24px 0"><a href="${escapar(d.link)}" style="display:inline-block;background:#FFA500;color:#011749;text-decoration:none;font-weight:bold;padding:14px 28px;border-radius:999px;font-size:16px">${escapar(d.botao)}</a></p>
-<p style="font-size:14px;line-height:1.6;margin:0 0 20px;color:#475569">${d.dica}</p>
+${d.dica ? `<p style="font-size:14px;line-height:1.6;margin:0 0 20px;color:#475569">${d.dica}</p>` : ""}
 <p style="font-size:13px;color:#64748b;margin:0">Bons estudos!<br>Equipe Tecpro Multi Ensino</p>
 </td></tr></table>
 <p style="max-width:520px;font-size:12px;line-height:1.5;color:#94a3b8;margin:16px auto 0;text-align:center">${escapar(d.motivo)}<br><a href="${escapar(d.linkSair)}" style="color:#94a3b8">Não quero mais receber lembretes de estudo</a></p>
@@ -256,42 +257,143 @@ function textoSimples(ola: string, paragrafos: string[], botao: string, link: st
     `Não quer mais receber lembretes de estudo? ${linkSair}`].join("\n");
 }
 
-/** Matriculado que ainda não abriu nenhuma aula do curso (1º, 2º ou 3º lembrete). */
-export function emailNuncaComecou(d: { nome: string; curso: string; dias: number; etapa: number; link: string; linkSair: string }) {
+/** Lista (com marcadores ou números) no corpo dos e-mails de lembrete. */
+function listaEmail(itens: string[], numerada = false) {
+  const tag = numerada ? "ol" : "ul";
+  return `<${tag} style="font-size:15px;line-height:1.6;margin:0 0 14px;padding-left:22px">${itens.map((i) => `<li style="margin:0 0 4px">${i}</li>`).join("")}</${tag}>`;
+}
+
+/**
+ * Matriculado que ainda não abriu nenhuma aula do curso: sequência de 8 e-mails, cada um com um motivo novo.
+ * Nenhum fala em prazo: o acesso a curso não concluído não vence.
+ */
+export function emailNuncaComecou(d: {
+  nome: string; curso: string; etapa: number; link: string; linkCatalogo: string; linkSair: string;
+  /** Títulos das aulas, em ordem (podem faltar: aí o texto fica sem os nomes) */
+  aulas: string[]; horas: number; gratuito: boolean;
+}) {
   const primeiro = d.nome.trim().split(/\s+/)[0] || "";
   const ola = primeiro ? `Olá, ${primeiro}!` : "Olá!";
+  const voce = (t: string) => (primeiro ? `${primeiro}, ${t.charAt(0).toLowerCase()}${t.slice(1)}` : t);
   const c = `<strong>${escapar(d.curso)}</strong>`;
-  const variacoes = [
+  const titulos = d.aulas.filter(Boolean);
+  const total = d.aulas.length;
+  const aula1 = titulos[0] ?? "";
+  const aspas = (t: string) => `"${escapar(t)}"`;
+  const nAulas = (n: number) => `${n} ${n === 1 ? "aula" : "aulas"}`;
+  const nDias = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
+  const horas = d.horas > 0 ? `${d.horas} horas` : "";
+
+  type Variacao = { assunto: string; paragrafos: string[]; lista?: string[]; numerada?: boolean; depois?: string[]; botao: string };
+  const variacoes: Variacao[] = [
     {
-      assunto: `${primeiro ? `${primeiro}, s` : "S"}eu curso de ${d.curso} já está liberado`,
+      assunto: `Seu curso de ${d.curso} já está liberado`,
+      paragrafos: [`Seu curso ${c} já está liberado e esperando por você.`, `Entrar é simples:`],
+      lista: ["Toque no botão abaixo.", "Digite este mesmo e-mail.", "Se não lembrar a senha, o site manda um link de acesso na hora."],
+      numerada: true,
+      depois: [`Seu progresso fica salvo, e você continua de onde parou.`],
+      botao: "Assistir à 1ª aula",
+    },
+    aula1
+      ? {
+          assunto: voce(`A 1ª aula se chama "${aula1}"`),
+          paragrafos: [
+            `A primeira aula de ${c} é ${aspas(aula1)}. É por ela que tudo começa.`,
+            titulos.length >= 3
+              ? `Depois dela vêm ${aspas(titulos[1])} e ${aspas(titulos[2])}. Uma aula por vez, no seu ritmo.`
+              : `Uma aula por vez, no seu ritmo.`,
+          ],
+          botao: "Ver a 1ª aula",
+        }
+      : {
+          assunto: voce(`A 1ª aula de ${d.curso} está te esperando`),
+          paragrafos: [`A primeira aula de ${c} está pronta para você. É por ela que tudo começa.`, `Uma aula por vez, no seu ritmo.`],
+          botao: "Ver a 1ª aula",
+        },
+    {
+      assunto: "Dá para estudar pelo celular, sim",
       paragrafos: [
-        `Seu curso ${c} já está liberado e esperando por você! A primeira aula é o passo mais importante.`,
-        `As aulas são em vídeo, curtas e você assiste quando e onde quiser, até pelo celular. Seu progresso fica salvo e você continua de onde parou.`,
+        `Muita gente acha que precisa de computador para fazer o curso. Não precisa.`,
+        `As aulas de ${c} são em vídeo e funcionam no celular. Dá para assistir no ônibus, na fila ou antes de dormir. Se parar no meio, o site lembra onde você estava.`,
       ],
+      botao: "Abrir no celular",
+    },
+    total > 1
+      ? {
+          assunto: `Seu plano para terminar ${d.curso}`,
+          paragrafos: [`Montamos um plano simples para você:`],
+          lista: [
+            `<strong>1 aula por dia</strong>: você termina as ${nAulas(total)} em ${nDias(total)}.`,
+            `<strong>2 aulas por dia</strong>: termina em ${nDias(Math.ceil(total / 2))}.`,
+          ],
+          depois: [`Escolha um horário fixo, como depois do almoço, e comece hoje pela 1ª aula.`],
+          botao: "Começar meu plano hoje",
+        }
+      : {
+          assunto: `Seu plano para terminar ${d.curso}`,
+          paragrafos: [`Escolha um horário fixo, como depois do almoço, e comece hoje pela 1ª aula de ${c}.`],
+          botao: "Começar meu plano hoje",
+        },
+    {
+      assunto: "Teve algum problema para entrar?",
+      paragrafos: [`Vimos que você ainda não abriu nenhuma aula de ${c}. Às vezes é só um problema para entrar.`],
+      lista: [
+        `<strong>Esqueceu a senha?</strong> Na tela de entrar, peça o link de acesso. Ele chega neste e-mail na hora.`,
+        `<strong>O vídeo não abre?</strong> Tente outro navegador, como o Chrome, ou o celular.`,
+        `<strong>Outra dúvida?</strong> Use o botão "Precisa de ajuda?" no site e a gente responde.`,
+      ],
+      botao: "Tentar entrar de novo",
     },
     {
-      assunto: `A primeira aula de ${d.curso} está te esperando`,
-      paragrafos: [
-        `Faz ${d.dias} dias que você se matriculou em ${c}, mas ainda não assistiu à primeira aula.`,
-        `Que tal começar hoje? Separe só 15 minutinhos: em poucos dias você já vai perceber a diferença no que sabe.`,
+      assunto: `O que você vai saber no fim de ${d.curso}`,
+      paragrafos: [titulos.length ? `Olha o que tem no seu curso ${c}:` : `Seu curso ${c} tem ${nAulas(total || 1)} esperando por você.`],
+      lista: titulos.length
+        ? [...titulos.slice(0, 3).map(escapar), ...(total > 3 ? [`… e mais ${nAulas(total - 3)}`] : [])]
+        : undefined,
+      depois: [
+        [
+          horas ? `São ${horas} de conteúdo.` : "",
+          d.gratuito
+            ? `Ao concluir${total ? ` as ${nAulas(total)}` : ""}, você tem a opção de emitir o certificado${horas ? ` de ${horas}` : ""} na área do aluno.`
+            : `Ao concluir, o certificado${horas ? ` de ${horas}` : ""} já está incluído.`,
+        ].filter(Boolean).join(" "),
       ],
+      botao: "Começar agora",
     },
     {
-      assunto: `${primeiro ? `${primeiro}, a` : "A"}inda dá tempo de começar ${d.curso}`,
+      assunto: "Esse curso ainda é o certo para você?",
       paragrafos: [
-        `Você deu o primeiro passo quando se matriculou em ${c}. Agora falta só começar!`,
-        `Quem estuda um pouco todo dia termina o curso sem perceber, e sai com mais conhecimento e mais chances no mercado de trabalho. Seu acesso continua liberado.`,
+        `Você se matriculou em ${c} e ainda não começou. Tudo bem, acontece.`,
+        `Se este curso ainda é o que você quer, ele continua liberado. Se mudou de ideia, temos outros cursos grátis em várias áreas. Você pode escolher outro e começar hoje mesmo.`,
       ],
+      botao: `Voltar para ${d.curso}`,
+    },
+    {
+      assunto: `Vamos parar de te lembrar de ${d.curso}`,
+      paragrafos: [
+        `Este é o último lembrete sobre o curso ${c}. Não queremos lotar sua caixa de e-mails.`,
+        `Seu acesso continua liberado. Quando quiser começar, é só entrar com este e-mail.`,
+      ],
+      botao: "Começar quando eu quiser",
     },
   ];
-  const v = variacoes[Math.min(Math.max(d.etapa, 1), 3) - 1];
-  const botao = "Começar meu curso";
+  const etapa = Math.min(Math.max(d.etapa, 1), variacoes.length);
+  const v = variacoes[etapa - 1];
+  const catalogo = etapa === 7;
+  // E-mails 1 e 5 já explicam como entrar no próprio texto: sem a dica repetida embaixo do botão.
+  const dica = catalogo
+    ? `<a href="${escapar(d.linkCatalogo)}" style="color:#011749;font-weight:bold">Ver outros cursos grátis</a>`
+    : etapa === 1 || etapa === 5 ? "" : "Para entrar, use este mesmo e-mail. Se não lembrar a senha, o site manda um link de acesso na hora.";
+  const linhasLista = (v.lista ?? []).map((t, i) => `${v.numerada ? `${i + 1}.` : "-"} ${semTagsTexto(t)}`);
+  const paragrafosTexto = [...v.paragrafos, ...(linhasLista.length ? [linhasLista.join("\n")] : []), ...(v.depois ?? [])];
+  let texto = textoSimples(ola, paragrafosTexto, v.botao, d.link, d.linkSair);
+  if (catalogo) texto = texto.replace(`${v.botao}: ${d.link}`, `${v.botao}: ${d.link}\n\nVer outros cursos grátis: ${d.linkCatalogo}`);
   return {
     assunto: v.assunto,
-    texto: textoSimples(ola, v.paragrafos, botao, d.link, d.linkSair),
+    texto,
     html: moldura({
-      ola, paragrafos: v.paragrafos, botao, link: d.link, linkSair: d.linkSair,
-      dica: "Para entrar, use este mesmo e-mail. Se não lembrar a senha, o site manda um link de acesso na hora.",
+      ola, paragrafos: v.paragrafos, meio: v.lista ? listaEmail(v.lista, v.numerada) : undefined, depois: v.depois,
+      botao: v.botao, link: d.link, linkSair: d.linkSair, dica,
       motivo: "Você recebeu este e-mail porque está matriculado em um curso da Tecpro Multi Ensino.",
     }),
   };

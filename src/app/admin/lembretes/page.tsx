@@ -5,7 +5,7 @@ import { ultimaAtividadePorAluno } from "@/lib/dados";
 import { emailConfigurado } from "@/lib/email";
 import { inicioUltimosDias } from "@/lib/dias";
 import {
-  descadastrados, etapaPara, faltaSqlTipos, linkContinuar, listarLembretes, listasDoPainel, NOME_TIPO, obterConfigLembretes, ultimaRodada,
+  descadastrados, etapaPara, faltaSqlTipos, linkComecar, linkContinuar, listarLembretes, listasDoPainel, NOME_TIPO, obterConfigLembretes, ultimaRodada,
   type AlunoParado, type ConfigLembretes, type PessoaSemAula, type RegistroLembrete, type TipoLembrete,
 } from "@/lib/lembretes";
 import { AvisoSql, Numero, Titulo, Vazio } from "@/components/admin/Blocos";
@@ -146,7 +146,7 @@ export default async function Lembretes({ searchParams }: Props) {
             detalhe={<span className="text-xs text-slate-500">matriculado em {dataCurta(p.desde)}</span>}
             dias={p.dias} rotuloDias="desde a matrícula"
             situacao={<SituacaoEmail tipo="nunca" dias={p.dias} cfg={cfg} enviado={enviadoDesta("nunca", p.email, p.cursoId, p.desde)} saiu={sairam.has(p.email)} />}
-            whatsapp={p.telefone ? linkWhatsapp(p.telefone, cfg.nuncaComecou.mensagemWhatsapp, { nome: p.nome, curso: p.cursoNome, progresso: "0%", dias: p.dias, link: linkContinuar(p.cursoSlug) }) : null}
+            whatsapp={p.telefone ? linkWhatsapp(p.telefone, cfg.nuncaComecou.mensagemWhatsapp, { nome: p.nome, curso: p.cursoNome, progresso: "0%", dias: p.dias, link: linkComecar(p.cursoSlug) }) : null}
           />
         ))}
       </Secao>
@@ -317,7 +317,7 @@ function linkWhatsapp(telefone: string, modelo: string, d: { nome: string | null
   return `https://wa.me/${comPais}?text=${encodeURIComponent(texto)}`;
 }
 
-/** Um bloco da configuração: ligar, 3 dias, prévias, teste e mensagem do WhatsApp. */
+/** Um bloco da configuração: ligar, os dias de cada e-mail, prévias, teste e mensagem do WhatsApp. */
 function Grupo({ tipo, titulo, explica, ligado, nomeLigado, prefixo, dias, rotuloDias, nomeMensagem, mensagem, variaveis }: {
   tipo: TipoLembrete; titulo: string; explica: string; ligado: boolean; nomeLigado: string; prefixo: string; dias: number[];
   rotuloDias: string; nomeMensagem: string; mensagem: string; variaveis: string;
@@ -332,19 +332,23 @@ function Grupo({ tipo, titulo, explica, ligado, nomeLigado, prefixo, dias, rotul
         </span>
       </label>
       <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-        <span>1º com</span><input name={`${prefixo}1`} type="number" min={1} max={120} defaultValue={dias[0]} className={campoNum} />
-        <span>dias, 2º com</span><input name={`${prefixo}2`} type="number" min={1} max={120} defaultValue={dias[1]} className={campoNum} />
-        <span>e 3º com</span><input name={`${prefixo}3`} type="number" min={1} max={120} defaultValue={dias[2]} className={campoNum} />
+        {dias.map((d, i) => (
+          <span key={i} className="flex items-center gap-1.5">
+            <span>{i + 1}º com</span>
+            <input name={`${prefixo}${i + 1}`} type="number" min={1} max={120} defaultValue={d} className={campoNum} />
+            {i < dias.length - 1 && <span>,</span>}
+          </span>
+        ))}
         <span>dias {rotuloDias}.</span>
       </div>
       <div className="flex flex-wrap gap-2">
-        {[1, 2, 3].map((n) => (
+        {dias.map((_, i) => i + 1).map((n) => (
           <a key={n} href={`/admin/lembretes/previa?tipo=${tipo}&etapa=${n}`} target="_blank" rel="noopener" className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-marca-900 hover:border-marca-900">
             Ver {n}º e-mail
           </a>
         ))}
         <button formAction={tipo === "nunca" ? testeNunca : testeParado} formNoValidate className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-marca-900 hover:border-marca-900">
-          Mandar os 3 para o meu e-mail
+          Mandar os {dias.length} para o meu e-mail
         </button>
       </div>
       <details className="text-sm">
@@ -368,7 +372,7 @@ function Config({ cfg, erro }: { cfg: ConfigLembretes; erro?: string }) {
         nomeMensagem="mensagemWhatsapp" mensagem={cfg.mensagemWhatsapp} variaveis="{nome}, {curso}, {progresso}, {dias} e {link}"
       />
       <Grupo
-        tipo="nunca" titulo="Quem se matriculou e nunca começou" explica="Fez a matrícula (paga ou gratuita), mas não abriu nenhuma aula. O botão do e-mail leva direto para o curso."
+        tipo="nunca" titulo="Quem se matriculou e nunca começou" explica="Fez a matrícula (paga ou gratuita), mas não abriu nenhuma aula. São 8 e-mails, cada um com um motivo novo; param assim que a pessoa abre a 1ª aula. O botão leva direto para a 1ª aula. Quem não abriu nenhum dos 4 primeiros pula para o último."
         ligado={cfg.nuncaComecou.ligado} nomeLigado="nLigado" prefixo="n" dias={cfg.nuncaComecou.dias} rotuloDias="depois da matrícula"
         nomeMensagem="nMensagem" mensagem={cfg.nuncaComecou.mensagemWhatsapp} variaveis="{nome}, {curso}, {dias} e {link}"
       />
@@ -382,7 +386,7 @@ function Config({ cfg, erro }: { cfg: ConfigLembretes; erro?: string }) {
         <label className="block text-sm text-slate-600">
           <span className="font-semibold text-marca-900">Máximo de e-mails por dia</span>
           <span className="mt-2 flex items-center gap-2"><input name="maximo" type="number" min={1} max={1000} defaultValue={cfg.maximoPorDia} className={campoNum} /> e-mails</span>
-          <span className="mt-1 block text-xs text-slate-500">O plano grátis do Resend manda até 100 e-mails por dia, somando todos os e-mails do site. No plano Pro, pode aumentar.</span>
+          <span className="mt-1 block text-xs text-slate-500">Vale para os dois grupos juntos. O plano Pro do Resend manda até 50 mil e-mails por mês, somando todos os e-mails do site.</span>
           {erro === "maximo" && <span className="mt-1 block text-red-700">Informe um número entre 1 e 1000.</span>}
         </label>
       </div>

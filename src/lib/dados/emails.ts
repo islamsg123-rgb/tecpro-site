@@ -232,3 +232,40 @@ export function semearEmailsDemo(email: string): void {
   ];
   lista.forEach((m, i) => demo().push({ ...m, id: 1000 + i }));
 }
+
+/**
+ * Para a sequência de quem nunca começou: quantos desses e-mails cada pessoa recebeu (por curso) e quantos abriu ou clicou.
+ * `rastreioAtivo` = o site recebeu alguma abertura nos últimos 14 dias (o rastreio de abertura do Resend está ligado).
+ * Sem rastreio, ninguém aparece como "abriu", então a regra de pular e-mails não pode ser usada.
+ */
+export async function aberturasNuncaComecou(dias: number): Promise<{ rastreioAtivo: boolean; porPessoa: Map<string, { enviados: number; abertos: number }> }> {
+  const porPessoa = new Map<string, { enviados: number; abertos: number }>();
+  const somar = (email: string, curso: string | null, abriu: boolean) => {
+    const k = `${norm(email)}|${curso ?? ""}`;
+    const v = porPessoa.get(k) ?? { enviados: 0, abertos: 0 };
+    v.enviados++;
+    if (abriu) v.abertos++;
+    porPessoa.set(k, v);
+  };
+  try {
+    if (bancoEmDemonstracao) {
+      for (const m of demo()) if (m.tipo === "nunca_comecou") somar(m.email, m.cursoNome, Boolean(m.abertoEm || m.clicadoEm));
+      return { rastreioAtivo: demo().some((m) => m.abertoEm), porPessoa };
+    }
+    const desde = new Date(Date.now() - dias * 86400_000).toISOString();
+    const quinzena = new Date(Date.now() - 14 * 86400_000).toISOString();
+    const { data: alguma } = await db().from("emails_enviados").select("id").gte("aberto_em", quinzena).limit(1);
+    for (let de = 0; de < 200_000; de += 1000) {
+      const { data, error } = await db().from("emails_enviados").select("email, curso_nome, aberto_em, clicado_em")
+        .eq("tipo", "nunca_comecou").gte("criado_em", desde).order("id").range(de, de + 999);
+      if (error) throw new Error(error.message);
+      for (const r of data ?? []) somar(String(r.email), (r.curso_nome as string) ?? null, Boolean(r.aberto_em || r.clicado_em));
+      if (!data || data.length < 1000) break;
+    }
+    return { rastreioAtivo: Boolean(alguma?.length), porPessoa };
+  } catch (err) {
+    // Sem o histórico, ninguém pula e-mail (melhor mandar do que deixar de mandar por erro).
+    console.error("[historico-emails] aberturas:", (err as Error).message);
+    return { rastreioAtivo: false, porPessoa };
+  }
+}
