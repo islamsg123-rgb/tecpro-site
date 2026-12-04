@@ -12,7 +12,7 @@ import { listarFormados } from "@/lib/painel-resumo";
 import { dataCurta, Numero, Titulo, Vazio } from "@/components/admin/Blocos";
 import { BotaoExportar } from "@/components/admin/BotaoExportar";
 import { Dica } from "@/components/admin/Dica";
-import { cortarLista, listaAberta, VerTodos } from "@/components/admin/ListaCurta";
+import { cortarLista, quantosMostrar, VerMais } from "@/components/admin/ListaCurta";
 
 export const metadata: Metadata = { title: "Formados" };
 export const dynamic = "force-dynamic";
@@ -66,7 +66,7 @@ export default async function Formados({ searchParams }: { searchParams: Promise
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {cortarLista(formados, listaAberta({ lista })).map((f) => (
+              {cortarLista(formados, quantosMostrar({ lista })).map((f) => (
                 <tr key={`${f.email}|${f.cursoId}`} className="hover:bg-marca-50/50">
                   <td className="px-5 py-3">
                     <Link href={`/admin/alunos/ficha?email=${encodeURIComponent(f.email)}`} className="font-medium text-marca-900 underline decoration-laranja-500 underline-offset-4">{f.certificado?.nomeAluno ?? nome(f.email)}</Link>
@@ -99,7 +99,7 @@ export default async function Formados({ searchParams }: { searchParams: Promise
             </tbody>
           </table>
         </div>
-        <VerTodos total={formados.length} caminho="/admin/alunos/formados" q={{ lista }} ancora="lista" />
+        <VerMais total={formados.length} caminho="/admin/alunos/formados" q={{ lista }} ancora="lista" />
         </div>
       )}
     </>

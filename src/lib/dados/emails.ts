@@ -274,3 +274,43 @@ export async function aberturasNuncaComecou(dias: number): Promise<{ rastreioAti
     return { rastreioAtivo: false, porPessoa };
   }
 }
+
+export interface EmailDeLembrete {
+  email: string;
+  tipo: "lembrete" | "nunca_comecou";
+  cursoNome: string | null;
+  criadoEm: string;
+  abriu: boolean;
+}
+
+/**
+ * E-mails de lembrete de estudo (parou no meio e nunca começou) desde uma data, com "abriu ou clicou".
+ * Usado no resultado dos lembretes (painel). `rastreioAtivo` = chegou alguma abertura nesse período.
+ */
+export async function emailsDeLembrete(desde: string): Promise<{ lista: EmailDeLembrete[]; rastreioAtivo: boolean }> {
+  try {
+    if (bancoEmDemonstracao) {
+      const lista = demo()
+        .filter((m) => (m.tipo === "lembrete" || m.tipo === "nunca_comecou") && m.criadoEm >= desde)
+        .map((m) => ({ email: m.email, tipo: m.tipo as EmailDeLembrete["tipo"], cursoNome: m.cursoNome, criadoEm: m.criadoEm, abriu: Boolean(m.abertoEm || m.clicadoEm) }));
+      return { lista, rastreioAtivo: lista.some((m) => m.abriu) };
+    }
+    const lista: EmailDeLembrete[] = [];
+    for (let de = 0; de < 200_000; de += 1000) {
+      const { data, error } = await db().from("emails_enviados").select("email, tipo, curso_nome, criado_em, aberto_em, clicado_em")
+        .in("tipo", ["lembrete", "nunca_comecou"]).gte("criado_em", desde).order("id").range(de, de + 999);
+      if (error) throw new Error(error.message);
+      for (const r of data ?? []) {
+        lista.push({
+          email: norm(String(r.email)), tipo: r.tipo as EmailDeLembrete["tipo"], cursoNome: (r.curso_nome as string) ?? null,
+          criadoEm: String(r.criado_em), abriu: Boolean(r.aberto_em || r.clicado_em),
+        });
+      }
+      if (!data || data.length < 1000) break;
+    }
+    return { lista, rastreioAtivo: lista.some((m) => m.abriu) };
+  } catch (err) {
+    console.error("[historico-emails] lembretes:", (err as Error).message);
+    return { lista: [], rastreioAtivo: false };
+  }
+}
