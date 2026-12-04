@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { localidadesDosAlunos } from "@/lib/dados/painel";
 import { getCursos } from "./cursos";
 import { listarCertificados, listarCertificadosPagos, listarAlunos, ultimaAtividadePorAluno } from "./dados";
@@ -25,11 +26,11 @@ export function dataHoraBR(iso: string | null | undefined): string {
   return `${data} às ${hora}`;
 }
 
-/** Alunos com a data da última atividade nas aulas. */
-export async function alunosComAtividade() {
+/** Alunos com a data da última atividade nas aulas. Feito uma vez só por página, mesmo se vários quadros pedirem. */
+export const alunosComAtividade = cache(async () => {
   const [alunos, atividade] = await Promise.all([listarAlunos(50_000), ultimaAtividadePorAluno()]);
   return alunos.map((a) => ({ ...a, ultimaAtividade: atividade.get(a.email) ?? null }));
-}
+});
 
 /** Tabela para exportar (primeira linha = títulos). */
 export async function tabelaParaExportar(tipo: string): Promise<string[][] | null> {

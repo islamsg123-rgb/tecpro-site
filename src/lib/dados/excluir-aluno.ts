@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { bancoEmDemonstracao, db } from "./index";
+import { bancoEmDemonstracao, db, esquecerContasDoPainel } from "./index";
 import { listarPedidosMp, salvarPedidoMp } from "./pedidos-mp";
 
 /**
@@ -87,5 +87,6 @@ export async function excluirAluno(emailAluno: string): Promise<ResultadoExclusa
     if (error) throw new Error(`login: ${error.message}`);
   }
 
+  esquecerContasDoPainel();
   return { login: Boolean(id), progresso, carrinhos, certificados, pedidos: pedidos.length, pesquisas };
 }

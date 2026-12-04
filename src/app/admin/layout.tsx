@@ -8,6 +8,7 @@ import { AbasSecao, MenuLateral, type Contadores } from "@/components/admin/Menu
 import { contarNovas } from "@/lib/dados/mensagens";
 import { BarraPainel } from "@/components/admin/BarraPainel";
 import { OnlinePlaquinha } from "@/components/admin/OnlinePlaquinha";
+import { AvisoSalvando } from "@/components/admin/AvisoSalvando";
 import { sair } from "../entrar/acoes";
 
 export const metadata: Metadata = { title: { default: "Painel", template: "%s | Painel Tecpro" }, robots: { index: false } };
@@ -32,6 +33,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
     <>
     <BarraPainel secoes={secoes} contadores={contadores} />
     <OnlinePlaquinha />
+    <AvisoSalvando />
     <div className="min-h-[calc(100vh-56px)] bg-[#f3f6fb] md:flex">
       <MenuLateral
         secoes={secoes}

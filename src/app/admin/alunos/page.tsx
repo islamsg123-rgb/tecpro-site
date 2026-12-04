@@ -9,6 +9,7 @@ import { EtiquetaAluno, Numero, Titulo } from "@/components/admin/Blocos";
 import { BotaoExportar } from "@/components/admin/BotaoExportar";
 import { Dica } from "@/components/admin/Dica";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
+import { cortarLista, listaAberta, VerTodos } from "@/components/admin/ListaCurta";
 
 export const metadata: Metadata = { title: "Alunos" };
 export const dynamic = "force-dynamic";
@@ -29,11 +30,11 @@ const filtros = [
   { id: "7", rotulo: "Parados há 7+ dias" },
 ];
 
-type Props = { searchParams: Promise<{ filtro?: string; busca?: string; excluido?: string; ea?: string; certs?: string; pedidos?: string }> };
+type Props = { searchParams: Promise<{ filtro?: string; busca?: string; excluido?: string; ea?: string; certs?: string; pedidos?: string; lista?: string }> };
 
 export default async function Alunos({ searchParams }: Props) {
   await exigirAdmin("alunos");
-  const [todos, eventos, cursos, { filtro = "", busca = "", excluido, ea, certs, pedidos }] = await Promise.all([pessoasDoPainel(), eventosMatricula(), getCursos(), searchParams]);
+  const [todos, eventos, cursos, { filtro = "", busca = "", excluido, ea, certs, pedidos, lista }] = await Promise.all([pessoasDoPainel(), eventosMatricula(), getCursos(), searchParams]);
   const termo = busca.trim().toLowerCase();
   const nomeCurso = (id: string | null) => (id ? cursos.find((c) => c.id === id)?.nome ?? "" : "");
   const conta = (s: string) => todos.filter((p) => p.situacao === s).length;
@@ -86,7 +87,7 @@ export default async function Alunos({ searchParams }: Props) {
           {todos.length ? "Ninguém neste filtro." : "Nenhum aluno ainda."}
         </p>
       ) : (
-        <Recolhivel total={alunos.length} className="mt-6"><div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <div id="lista" className="mt-6 scroll-mt-24"><div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500">
               <tr>
@@ -97,8 +98,8 @@ export default async function Alunos({ searchParams }: Props) {
                 <th className="px-5 py-3 font-semibold">Última atividade</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100"><Itens>
-              {alunos.map((a) => (
+            <tbody className="divide-y divide-slate-100">
+              {cortarLista(alunos, listaAberta({ lista })).map((a) => (
                 <tr key={a.email} className="hover:bg-marca-50/50">
                   <td className="px-5 py-3 font-medium">
                     <Link href={`/admin/alunos/ficha?email=${encodeURIComponent(a.email)}`} className="text-marca-900 underline decoration-laranja-500 underline-offset-4 hover:text-marca-700">
@@ -112,9 +113,11 @@ export default async function Alunos({ searchParams }: Props) {
                   <td className="whitespace-nowrap px-5 py-3">{a.matriculado ? <Atividade iso={a.ultimaAtividade} /> : <span className="text-xs text-slate-400">—</span>}</td>
                 </tr>
               ))}
-            </Itens></tbody>
+            </tbody>
           </table>
-        </div></Recolhivel>
+        </div>
+        <VerTodos total={alunos.length} caminho="/admin/alunos" q={{ filtro: filtro || undefined, busca: busca || undefined, lista }} ancora="lista" />
+        </div>
       )}
 
       <h2 id="eventos" className="mt-12 text-xl font-bold text-marca-900">Últimas tentativas de matrícula</h2>
