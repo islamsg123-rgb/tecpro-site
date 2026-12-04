@@ -12,18 +12,20 @@ import { listarFormados } from "@/lib/painel-resumo";
 import { dataCurta, Numero, Titulo, Vazio } from "@/components/admin/Blocos";
 import { BotaoExportar } from "@/components/admin/BotaoExportar";
 import { Dica } from "@/components/admin/Dica";
-import { Itens, Recolhivel } from "@/components/ListaRecolhida";
+import { cortarLista, listaAberta, VerTodos } from "@/components/admin/ListaCurta";
 
 export const metadata: Metadata = { title: "Formados" };
 export const dynamic = "force-dynamic";
 
-export default async function Formados() {
+export default async function Formados({ searchParams }: { searchParams: Promise<{ lista?: string }> }) {
   const acesso = await exigirAdmin("alunos");
   const [formados, alunos, telefones, loja, chamadas] = await Promise.all([
     listarFormados(), listarAlunos(50_000), telefonesDosAlunos().catch(() => new Map<string, string>()), obterConfigLoja(),
     listarChamadasCertificado(),
   ]);
-  const nome = (email: string) => alunos.find((a) => a.email === email)?.nome ?? email;
+  const { lista } = await searchParams;
+  const nomes = new Map(alunos.map((a) => [a.email, a.nome]));
+  const nome = (email: string) => nomes.get(email) ?? email;
   const precos = { individual: loja.precoCertIndividual, essencial: loja.precoCertEssencial, profissional: loja.precoCertProfissional };
   const mensagemPara = (f: (typeof formados)[number]) =>
     mensagemCertificado({ nome: nome(f.email), curso: f.cursoNome, link: linkEmitirCertificado(f.cursoSlug), precos });
@@ -52,7 +54,7 @@ export default async function Formados() {
       {!formados.length ? (
         <Vazio>Ninguém concluiu um curso ainda.</Vazio>
       ) : (
-        <Recolhivel total={formados.length}><div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <div id="lista" className="scroll-mt-24"><div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           <table className="w-full min-w-[880px] text-left text-sm">
             <thead className="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500">
               <tr>
@@ -63,8 +65,8 @@ export default async function Formados() {
                 <th className="px-5 py-3 font-semibold">Chamar</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100"><Itens>
-              {formados.map((f) => (
+            <tbody className="divide-y divide-slate-100">
+              {cortarLista(formados, listaAberta({ lista })).map((f) => (
                 <tr key={`${f.email}|${f.cursoId}`} className="hover:bg-marca-50/50">
                   <td className="px-5 py-3">
                     <Link href={`/admin/alunos/ficha?email=${encodeURIComponent(f.email)}`} className="font-medium text-marca-900 underline decoration-laranja-500 underline-offset-4">{f.certificado?.nomeAluno ?? nome(f.email)}</Link>
@@ -94,9 +96,11 @@ export default async function Formados() {
                   </td>
                 </tr>
               ))}
-            </Itens></tbody>
+            </tbody>
           </table>
-        </div></Recolhivel>
+        </div>
+        <VerTodos total={formados.length} caminho="/admin/alunos/formados" q={{ lista }} ancora="lista" />
+        </div>
       )}
     </>
   );

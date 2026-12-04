@@ -11,7 +11,7 @@ import {
   salvarDepoimento, salvarFuncionario, type Secao, dadosExtrasAluno, definirCursoRemovido, salvarDadosAluno, obterFuncionario,
 } from "@/lib/dados/painel";
 import { excluirAluno } from "@/lib/dados/excluir-aluno";
-import { certificadoDoAluno, definirAulaConcluida, obterAluno } from "@/lib/dados";
+import { certificadoDoAluno, definirAulaConcluida, esquecerContasDoPainel, obterAluno } from "@/lib/dados";
 import { cursosDoAluno } from "@/lib/area-aluno";
 import { situacaoCertificado } from "@/lib/certificados";
 import { lembrarDeComprar } from "@/lib/lembrete-certificado";
@@ -435,6 +435,7 @@ export async function liberarAulaAluno(f: FormData) {
     const atualizado = (await cursosDoAluno(email).catch(() => [])).find((x) => x.curso.id === cursoId);
     if (atualizado && (await situacaoCertificado(email, atualizado)).estado === "aguardando_pagamento") await lembrarDeComprar(email, cursoId);
   }
+  esquecerContasDoPainel();
   revalidatePath("/", "layout");
   redirect(ficha(email, `salvo=${ultima ? "concluido" : "liberada"}&curso=${cursoId}#curso-${cursoId}`));
 }
@@ -452,6 +453,7 @@ export async function desfazerAulaLiberada(f: FormData) {
   } catch {
     redirect(ficha(email, `erro=banco&curso=${cursoId}#curso-${cursoId}`));
   }
+  esquecerContasDoPainel();
   revalidatePath("/", "layout");
   redirect(ficha(email, `salvo=desfeita&curso=${cursoId}#curso-${cursoId}`));
 }

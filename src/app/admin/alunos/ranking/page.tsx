@@ -5,12 +5,12 @@ import { dataHoraBR } from "@/lib/admin-relatorios";
 import { calcularProgresso, filtrar, FILTROS, QUASE, type CursoDoAluno, type Filtro, type ProgressoAluno, type SituacaoCurso } from "@/lib/ranking";
 import { Titulo, Vazio } from "@/components/admin/Blocos";
 import { Dica } from "@/components/admin/Dica";
-import { Itens, Recolhivel } from "@/components/ListaRecolhida";
+import { cortarLista, listaAberta, VerTodos } from "@/components/admin/ListaCurta";
 
 export const metadata: Metadata = { title: "Progresso dos alunos" };
 export const dynamic = "force-dynamic";
 
-type Props = { searchParams: Promise<{ filtro?: string }> };
+type Props = { searchParams: Promise<{ filtro?: string; lista?: string }> };
 
 const fichaDe = (email: string) => `/admin/alunos/ficha?email=${encodeURIComponent(email)}`;
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -86,7 +86,7 @@ function CartaoAluno({ a, posicao }: { a: ProgressoAluno; posicao: number }) {
 
 export default async function Progresso({ searchParams }: Props) {
   await exigirAdmin("alunos");
-  const { filtro: f } = await searchParams;
+  const { filtro: f, lista: verLista } = await searchParams;
   const filtro: Filtro = FILTROS.some((x) => x.id === f) ? (f as Filtro) : "todos";
   const todos = await calcularProgresso();
   const lista = filtrar(todos, filtro);
@@ -125,9 +125,10 @@ export default async function Progresso({ searchParams }: Props) {
           <p className="mb-3 text-sm text-slate-500">
             {plural(lista.length, "aluno", "alunos")}{filtro === "todos" ? "" : ` em "${atual.rotulo}"`}, do mais adiantado para o menos adiantado.
           </p>
-          <Recolhivel total={lista.length}><ol className="space-y-3"><Itens>
-            {lista.map((a, i) => <CartaoAluno key={a.email} a={a} posicao={i + 1} />)}
-          </Itens></ol></Recolhivel>
+          <ol id="lista" className="scroll-mt-24 space-y-3">
+            {cortarLista(lista, listaAberta({ lista: verLista })).map((a, i) => <CartaoAluno key={a.email} a={a} posicao={i + 1} />)}
+          </ol>
+          <VerTodos total={lista.length} caminho="/admin/alunos/ranking" q={{ filtro: filtro === "todos" ? undefined : filtro, lista: verLista }} ancora="lista" />
         </>
       )}
     </>
