@@ -33,7 +33,8 @@ const ID_CURSO_EXEMPLO = "16";
  * Lembretes de estudo: quando o aluno começou um curso, não terminou e ficou alguns dias
  * sem estudar, o site manda um e-mail chamando de volta.
  *
- *  - Só 3 lembretes por "parada" (padrão: 3, 7 e 14 dias). Depois disso, para.
+ *  - 6 lembretes por "parada" (padrão: 1, 3, 5, 7, 9 e 25 dias sem estudar). Depois disso, para.
+ *    O 1º não se repete para o mesmo curso em 7 dias (quem estuda dia sim, dia não não recebe um a cada volta).
  *  - Se o aluno voltar a estudar, a contagem recomeça do zero.
  *  - Curso concluído, curso removido pelo painel, aluno excluído ou descadastrado: não recebe.
  *  - No máximo 1 e-mail por pessoa a cada 2 dias, mesmo com vários cursos parados.
@@ -50,8 +51,8 @@ const DIA = 86_400_000;
 
 export interface ConfigLembretes {
   ligado: boolean;
-  /** Dias sem estudar para mandar o 1º, 2º e 3º lembrete */
-  dias: [number, number, number];
+  /** Dias sem estudar para mandar cada lembrete (6, em ordem crescente) */
+  dias: number[];
   /** Quem parou há mais tempo que isso não recebe (evita mandar para quem sumiu há meses no dia em que ligar) */
   limiteDias: number;
   /** Máximo de e-mails por dia (o plano grátis do Resend manda até 100 por dia) */
@@ -63,8 +64,8 @@ export interface ConfigLembretes {
   /** E-mails do certificado (não dependem da rodada das 10h) */
   certificado: ConfigCertificado;
   /**
-   * Versão da configuração salva. 2 = sequência de 8 e-mails para quem nunca começou e teto de 300 por dia
-   * (configurações salvas antes disso ganham os valores novos sozinhas).
+   * Versão da configuração salva. 2 = sequência de 8 e-mails para quem nunca começou e teto de 300 por dia;
+   * 3 = sequência de 6 e-mails para quem parou no meio do curso (configurações salvas antes ganham os valores novos sozinhas).
    */
   versao?: number;
 }
@@ -126,6 +127,12 @@ export const MENSAGEM_WHATSAPP_NUNCA =
   "É só entrar aqui com o seu e-mail: {link}\n\n" +
   "Se tiver qualquer dificuldade, me chama aqui que eu te ajudo.";
 
+/** Quantos e-mails tem a sequência de quem parou no meio do curso (pedido do dono, 2026-12-04) */
+export const QTD_PARADO = 6;
+export const DIAS_PARADO_PADRAO = [1, 3, 5, 7, 9, 25] as const;
+/** O 1º lembrete não se repete para o mesmo curso dentro destes dias. */
+const DIAS_SEM_REPETIR_PRIMEIRO = 7;
+
 /** Quantos e-mails tem a sequência de quem nunca começou */
 export const QTD_NUNCA = 8;
 export const DIAS_NUNCA_PADRAO = [1, 3, 5, 7, 10, 14, 21, 30] as const;
@@ -139,11 +146,11 @@ export const NUNCA_SEM_ABRIR_APOS = 4;
 export const DIAS_EMAILS_CERTIFICADO = [1, 3, 7, 14, 20, 25, 28];
 
 export const CONFIG_LEMBRETES_PADRAO: ConfigLembretes = {
-  ligado: false, dias: [3, 7, 14], limiteDias: 45, maximoPorDia: 300, mensagemWhatsapp: MENSAGEM_WHATSAPP_PADRAO,
+  ligado: false, dias: [...DIAS_PARADO_PADRAO], limiteDias: 45, maximoPorDia: 300, mensagemWhatsapp: MENSAGEM_WHATSAPP_PADRAO,
   nuncaComecou: { ligado: false, dias: [...DIAS_NUNCA_PADRAO], mensagemWhatsapp: MENSAGEM_WHATSAPP_NUNCA },
   certificado: { ligado: true, horas: 1, entrega: true, emails: DIAS_EMAILS_CERTIFICADO.map((dias) => ({ ligado: true, dias })),
     prazo: { ligado: true, inicio: null } },
-  versao: 2,
+  versao: 3,
 };
 
 /**
@@ -165,8 +172,11 @@ function completar(c: Partial<ConfigLembretes> | undefined): ConfigLembretes {
   const antiga = c && (c.versao ?? 1) < 2;
   const nunca = { ...p.nuncaComecou, ...c?.nuncaComecou };
   if (antiga || !Array.isArray(nunca.dias) || nunca.dias.length !== QTD_NUNCA) nunca.dias = [...DIAS_NUNCA_PADRAO];
+  // Antes da versão 3, quem parou de estudar tinha só 3 e-mails (3, 7 e 14 dias).
+  const diasParado = c && (c.versao ?? 1) >= 3 && Array.isArray(c.dias) && c.dias.length === QTD_PARADO ? c.dias : [...DIAS_PARADO_PADRAO];
   return {
     ...p, ...c,
+    dias: diasParado,
     ...(antiga ? { maximoPorDia: Math.max(c?.maximoPorDia ?? 0, p.maximoPorDia), limiteDias: Math.max(c?.limiteDias ?? 0, p.limiteDias) } : {}),
     versao: p.versao,
     nuncaComecou: nunca,
@@ -330,6 +340,8 @@ export interface AlunoParado {
   pct: number;
   ultimaAtividade: string;
   diasParado: number;
+  /** Título da próxima aula (a primeira que falta) */
+  proximaAula: string | null;
 }
 
 /**
@@ -387,12 +399,12 @@ export async function cursosParados(minimoDias = 1, progresso?: Progresso): Prom
   });
 
   // Total de aulas de cada curso (poucos cursos por vez).
-  const totais = new Map<string, string[]>();
+  const totais = new Map<string, { id: string; titulo: string }[]>();
   const ids = Array.from(new Set(candidatos.map((c) => c.cursoId)));
   for (let i = 0; i < ids.length; i += 8) {
     await Promise.all(ids.slice(i, i + 8).map(async (id) => {
       const mods = await getModulos(id).catch(() => []);
-      totais.set(id, mods.flatMap((m) => m.aulas.map((a) => a.id)));
+      totais.set(id, mods.flatMap((m) => m.aulas.map((a) => ({ id: a.id, titulo: a.titulo }))));
     }));
   }
 
@@ -400,7 +412,7 @@ export async function cursosParados(minimoDias = 1, progresso?: Progresso): Prom
   for (const c of candidatos) {
     const aulas = totais.get(c.cursoId) ?? [];
     if (!aulas.length) continue;
-    const feitas = aulas.filter((a) => c.p.aulas.has(a)).length;
+    const feitas = aulas.filter((a) => c.p.aulas.has(a.id)).length;
     if (feitas >= aulas.length) continue; // curso concluído
     const a = aluno.get(c.email)!;
     out.push({
@@ -408,6 +420,7 @@ export async function cursosParados(minimoDias = 1, progresso?: Progresso): Prom
       cursoId: c.cursoId, cursoNome: c.curso.nome, cursoSlug: c.curso.slug,
       feitas, total: aulas.length, pct: Math.round((feitas / aulas.length) * 100),
       ultimaAtividade: c.p.ultima, diasParado: c.dias,
+      proximaAula: aulas.find((a) => !c.p.aulas.has(a.id))?.titulo?.trim() || null,
     });
   }
   return out.sort((x, y) => x.diasParado - y.diasParado);
@@ -590,7 +603,7 @@ async function rodada(base: string): Promise<ResultadoRodada> {
       tipo: "parado", email: p.email, nome: p.nome, cursoId: p.cursoId, cursoNome: p.cursoNome, referencia: p.ultimaAtividade, dias: p.diasParado, pct: p.pct,
       montar: (etapa) => emailLembrete({
         nome: p.nome ?? "", curso: p.cursoNome, pct: p.pct, feitas: p.feitas, total: p.total, dias: p.diasParado, etapa,
-        linkContinuar: linkContinuar(p.cursoSlug, base), linkSair: sair(p.email),
+        proximaAula: p.proximaAula, linkContinuar: linkComecar(p.cursoSlug, base), linkSair: sair(p.email),
       }),
     })),
   ];
@@ -616,6 +629,12 @@ async function rodada(base: string): Promise<ResultadoRodada> {
   const jaFoi = new Set(enviados.map((h) => chaveEnvio(h.tipo, h.email, h.cursoId, h.etapa, h.ultimaAtividade)));
   const ultimoPorAluno = new Map<string, number>();
   for (const h of enviados) ultimoPorAluno.set(h.email, Math.max(ultimoPorAluno.get(h.email) ?? 0, new Date(h.enviadoEm).getTime()));
+  const ultimoParadoDoCurso = new Map<string, number>();
+  for (const h of enviados) {
+    if (h.tipo !== "parado") continue;
+    const k = `${h.email}|${h.cursoId}`;
+    ultimoParadoDoCurso.set(k, Math.max(ultimoParadoDoCurso.get(k) ?? 0, new Date(h.enviadoEm).getTime()));
+  }
 
   // Um e-mail por pessoa por rodada, e no máximo um a cada 2 dias.
   const vistos = new Set<string>();
@@ -634,6 +653,8 @@ async function rodada(base: string): Promise<ResultadoRodada> {
     const etapa = etapaPara(p.dias, cfg, p.tipo);
     if (!etapa) continue;
     if (jaFoi.has(chaveEnvio(p.tipo, p.email, p.cursoId, etapa, p.referencia))) continue;
+    // Quem volta a estudar e para de novo recomeça a sequência, mas o 1º e-mail não se repete em menos de 7 dias.
+    if (p.tipo === "parado" && etapa === 1 && Date.now() - (ultimoParadoDoCurso.get(`${p.email}|${p.cursoId}`) ?? 0) < DIAS_SEM_REPETIR_PRIMEIRO * DIA) continue;
     if (p.tipo === "nunca" && etapa > NUNCA_SEM_ABRIR_APOS && etapa < QTD_NUNCA && aberturas?.rastreioAtivo) {
       const a = aberturas.porPessoa.get(`${p.email}|${p.cursoNome}`);
       if (a && a.enviados >= NUNCA_SEM_ABRIR_APOS && !a.abertos) continue;
@@ -676,9 +697,12 @@ export function emailDeExemplo(tipo: TipoLembrete, etapa: number, cfg: ConfigLem
       horas: 40, gratuito: true,
     });
   }
+  // Exemplo com um curso de verdade do site (título real da próxima aula).
+  const aulas = titulosLocais(ID_CURSO_EXEMPLO).map((t) => t.trim());
+  const total = aulas.length || 20, feitas = Math.min(Math.round(total * 0.35) + etapa - 1, total - 1);
   return emailLembrete({
-    nome, curso: "Excel Avançado", pct: 40 + etapa * 5, feitas: 8 + etapa, total: 20, dias: cfg.dias[etapa - 1], etapa,
-    linkContinuar: linkContinuar("excel-avancado"), linkSair,
+    nome, curso: "Administração", pct: Math.round((feitas / total) * 100), feitas, total, dias: cfg.dias[etapa - 1] ?? etapa, etapa,
+    proximaAula: aulas[feitas] || "Eficiência e eficácia", linkContinuar: linkComecar("administracao"), linkSair,
   });
 }
 
