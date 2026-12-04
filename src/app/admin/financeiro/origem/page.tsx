@@ -3,6 +3,7 @@ import { exigirAdmin } from "@/lib/admin";
 import { formatarPreco } from "@/lib/formatar";
 import { getCursos } from "@/lib/cursos";
 import { listarVendasRegistradas } from "@/lib/dados/avisos-venda";
+import { listarCertificadosPagos } from "@/lib/dados";
 import { CANAIS, nomeCampanha, nomeOrigem } from "@/lib/origem";
 import { SITE_OFICIAL } from "@/lib/site";
 import { Caixa, Numero, Titulo, Vazio } from "@/components/admin/Blocos";
@@ -35,18 +36,19 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
   const pedido = (await searchParams).periodo;
   const periodo: Periodo = pedido && pedido in PERIODOS ? (pedido as Periodo) : "trinta";
   const inicio = inicioDoPeriodo(periodo);
-  const [vendas, cursos, cadastros, links, equipe] = await Promise.all([
+  const [vendas, cursos, cadastros, links, equipe, certPagos] = await Promise.all([
     listarVendasRegistradas(inicio).catch(() => []),
     getCursos(),
     listarCadastrosGratis(inicio).catch(() => []),
     listarLinksDivulgacao().catch(() => [] as LinkDivulgacao[]),
     emailsDaEquipe(),
+    listarCertificadosPagos().catch(() => []),
   ]);
   const visitas = await resumoOrigens(diaBR(inicio), [...equipe]).catch(() => null);
 
   // Números de cada link (lugar + anúncio + nome da campanha): visitas, cadastros grátis e compras.
   const chavesSalvas = new Set(links.map((l) => chaveDoLink(l)));
-  type Conta = { visitas: number; pessoas: Set<string>; matriculas: number; compras: number; certificados: number; cursosPagos: number; total: number; nome: string };
+  type Conta = { visitas: number; pessoas: Set<string>; matriculas: number; compras: number; certificados: number; cursosPagos: number; total: number; certMatricula: number; nome: string };
   const contas = new Map<string, Conta>();
   const nomeDaChave = (canal: string, anuncio: boolean, campanha?: string) =>
     canal === "direto" ? "Direto ou não identificado" : `${nomeOrigem({ canal: canal as never, anuncio })}${campanha ? ` · ${nomeCampanha(campanha)}` : ""}`;
@@ -60,7 +62,7 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
     }
     let c = contas.get(k);
     if (!c) {
-      c = { visitas: 0, pessoas: new Set(), matriculas: 0, compras: 0, certificados: 0, cursosPagos: 0, total: 0, nome: o && k !== "nenhuma" ? nomeDaChave(o.canal, o.anuncio, o.campanha ?? undefined) : "Direto ou não identificado" };
+      c = { visitas: 0, pessoas: new Set(), matriculas: 0, compras: 0, certificados: 0, cursosPagos: 0, total: 0, certMatricula: 0, nome: o && k !== "nenhuma" ? nomeDaChave(o.canal, o.anuncio, o.campanha ?? undefined) : "Direto ou não identificado" };
       contas.set(k, c);
     }
     return c;
@@ -70,6 +72,14 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
     const x = conta(c.origem);
     x.matriculas++;
     x.pessoas.add(c.email);
+  }
+  // Certificado pago ligado à matrícula grátis do mesmo aluno e curso: conta para o lugar de onde a pessoa veio
+  // quando se MATRICULOU, mesmo que tenha pago depois por outro navegador (ex.: matriculou no Instagram, pagou no Chrome).
+  const origemDaMatricula = new Map(cadastros.map((c) => [`${c.email.trim().toLowerCase()}|${c.cursoId}`, c.origem]));
+  for (const p of certPagos) {
+    if (p.pagoEm < inicio) continue;
+    const k = `${p.email.trim().toLowerCase()}|${p.cursoId}`;
+    if (origemDaMatricula.has(k)) conta(origemDaMatricula.get(k)).certMatricula++;
   }
   for (const v of vendas) {
     const x = conta(v.origem);
@@ -223,7 +233,7 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
   );
 }
 
-type ContaLink = { visitas: number; pessoas: Set<string>; matriculas: number; compras: number; certificados: number; cursosPagos: number; total: number };
+type ContaLink = { visitas: number; pessoas: Set<string>; matriculas: number; compras: number; certificados: number; cursosPagos: number; total: number; certMatricula: number };
 
 /** Um link com os três números: entraram, se cadastraram, compraram. */
 function CartaoLink({ titulo, subtitulo, c, acoes, discreto }: { titulo: string; subtitulo?: string; c?: ContaLink; acoes?: React.ReactNode; discreto?: boolean }) {
@@ -260,6 +270,12 @@ function CartaoLink({ titulo, subtitulo, c, acoes, discreto }: { titulo: string;
           {compras > 0 && <p className="text-[11px] font-semibold text-emerald-800">{formatarPreco(c?.total ?? 0)}</p>}
         </div>
       </div>
+      {c && c.matriculas > 0 && (
+        <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs text-emerald-900">
+          <strong>{c.certMatricula}</strong> {c.certMatricula === 1 ? "certificado pago" : "certificados pagos"} por quem se matriculou por aqui
+          {cadastros > 0 && <> ({((c.certMatricula / cadastros) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} a cada 100 pessoas)</>}, não importa por onde pagou.
+        </p>
+      )}
       {(partes.length > 0 || visitas >= 10) && (
         <p className="mt-2 text-xs text-slate-500">
           {partes.length > 0 && <>Comprou: {partes.join(" e ")}. </>}
