@@ -108,14 +108,22 @@ export async function registrarCadastroGratis(email: string, cursoId: string, or
 /** Cadastros grátis a partir de `desde` (data/hora ISO). */
 export async function listarCadastrosGratis(desde: string): Promise<CadastroGratis[]> {
   if (bancoEmDemonstracao) return cadastrosDemo().filter((c) => c.em >= desde);
-  const { data, error } = await db()
-    .from("configuracoes_loja")
-    .select("valor")
-    .like("chave", `${PREFIXO_CADASTRO}%`)
-    .gte("atualizado_em", desde)
-    .limit(20000);
-  if (error) throw error;
-  return (data ?? []).map((r) => r.valor as CadastroGratis);
+  // O banco devolve no máximo 1000 linhas por consulta (mesmo pedindo mais), então busca em páginas.
+  const POR_PAGINA = 1000;
+  const todos: CadastroGratis[] = [];
+  for (let de = 0; de < 50000; de += POR_PAGINA) {
+    const { data, error } = await db()
+      .from("configuracoes_loja")
+      .select("valor")
+      .like("chave", `${PREFIXO_CADASTRO}%`)
+      .gte("atualizado_em", desde)
+      .order("chave")
+      .range(de, de + POR_PAGINA - 1);
+    if (error) throw error;
+    for (const r of data ?? []) todos.push(r.valor as CadastroGratis);
+    if (!data || data.length < POR_PAGINA) break;
+  }
+  return todos;
 }
 
 /* ---------- Exemplos só para as prévias (modo demonstração) ---------- */
