@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { COOKIE_EMAIL_ENTRAR } from "@/lib/online-cookie";
 import { alunoLogado, loginEmDemonstracao } from "@/lib/auth";
 import { urlSupabase } from "@/lib/supabase-url";
 import { FormularioEntrar } from "@/components/aluno/FormularioEntrar";
@@ -19,6 +21,8 @@ type Props = { searchParams: Promise<{ erro?: string; continuar?: string }> };
 export default async function Entrar({ searchParams }: Props) {
   if (await alunoLogado()) redirect("/minha-conta");
   const { erro, continuar } = await searchParams;
+  // Acabou de fazer a matrícula grátis: o e-mail já vem preenchido.
+  const emailMatricula = decodeURIComponent((await cookies()).get(COOKIE_EMAIL_ENTRAR)?.value ?? "").slice(0, 200);
   return (
     <section className="bg-marca-50 lg:grid lg:min-h-[calc(100vh-72px)] lg:grid-cols-[1.05fr_1fr]">
       {/* Lado da marca (computador) / faixa do topo (celular) */}
@@ -71,12 +75,15 @@ export default async function Entrar({ searchParams }: Props) {
             <div className="p-7 sm:p-10">
               {continuar && (
                 <p className="mb-6 rounded-2xl bg-laranja-500/15 p-4 text-sm font-semibold text-marca-900">
-                  Entre com o seu e-mail para continuar o curso de onde parou. Seu progresso está salvo.
+                  {continuar === "comecar"
+                    ? "Entre com o seu e-mail para começar. Depois de entrar, você vai direto para a 1ª aula."
+                    : "Entre com o seu e-mail para continuar o curso de onde parou. Seu progresso está salvo."}
                 </p>
               )}
               <FormularioEntrar
                 demonstracao={loginEmDemonstracao}
                 erroLink={erro === "link"}
+                emailInicial={emailMatricula}
                 supabase={loginEmDemonstracao ? undefined : { url: urlSupabase()!, chave: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY! }}
               />
             </div>

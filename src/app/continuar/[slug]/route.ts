@@ -13,10 +13,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const { slug } = await params;
   const url = new URL(req.url);
   // ?para=certificado: leva direto para a página de emitir/pagar o certificado (mensagem do WhatsApp para formados).
-  const fim = url.searchParams.get("para") === "certificado" ? "/certificado" : "";
+  // ?para=aula: leva direto para a aula que falta (e-mails de quem ainda não começou, matrícula grátis).
+  const para = url.searchParams.get("para");
+  const fim = para === "certificado" ? "/certificado" : para === "aula" ? "/comecar" : "";
   const destino = `/minha-conta/cursos/${encodeURIComponent(slug.replace(/[^a-z0-9-]/gi, ""))}${fim}`;
   const logado = await alunoLogado();
-  const resp = NextResponse.redirect(new URL(logado ? destino : "/entrar?continuar=1", url.origin));
+  const resp = NextResponse.redirect(new URL(logado ? destino : `/entrar?continuar=${para === "aula" ? "comecar" : "1"}`, url.origin));
   // O link do e-mail traz utm_campaign (qual e-mail foi). Este endereço só redireciona, então a origem
   // é guardada aqui mesmo, no mesmo cookie que as páginas usam ("De onde vêm as vendas").
   const origem = descobrirOrigem(url, "", url.hostname);

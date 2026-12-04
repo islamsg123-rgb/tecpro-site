@@ -14,6 +14,8 @@ type Etapa = "email" | "senha" | "codigo";
 interface Props {
   demonstracao: boolean;
   erroLink: boolean;
+  /** E-mail já preenchido (quem acabou de fazer a matrícula grátis) */
+  emailInicial?: string;
   /** Endereço e chave PÚBLICA do Supabase (as mesmas que já vão para o navegador). */
   supabase?: { url: string; chave: string };
 }
@@ -28,9 +30,9 @@ const linkPequeno = "text-sm font-semibold text-marca-700 hover:underline";
  *  2) se a conta já tem senha, pede a senha; se não tem (ou é aluno novo), manda um código
  *     para o e-mail e, depois do código, a pessoa cria a senha.
  */
-export function FormularioEntrar({ demonstracao, erroLink, supabase }: Props) {
+export function FormularioEntrar({ demonstracao, erroLink, emailInicial, supabase }: Props) {
   const [etapa, setEtapa] = useState<Etapa>("email");
-  const [email, setEmail] = useState(demonstracao ? "aluno@demo.tecpro" : "");
+  const [email, setEmail] = useState(demonstracao ? "aluno@demo.tecpro" : (emailInicial ?? ""));
   const [erroEsqueci, setErroEsqueci] = useState<string | null>(null);
   const [enviandoEsqueci, setEnviandoEsqueci] = useState(false);
 

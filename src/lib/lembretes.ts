@@ -21,6 +21,13 @@ import { telefonesDemonstracao } from "./dados/painel";
 import { emailConfigurado, emailLembrete, emailNuncaComecou, enviarEmail } from "./email";
 import { SITE_OFICIAL } from "./site";
 import { diasDesde } from "./dias";
+import { titulosLocais } from "./conteudo-escola";
+import { aberturasNuncaComecou } from "./dados/emails";
+
+/** Tempo máximo mandando lembretes numa rodada (a função da Vercel tem 5 minutos no total). */
+const TEMPO_MAXIMO_ENVIO = 200_000;
+/** Curso usado nas prévias do painel (Administração, id 16 na Escola Avançada). */
+const ID_CURSO_EXEMPLO = "16";
 
 /**
  * Lembretes de estudo: quando o aluno começou um curso, não terminou e ficou alguns dias
@@ -30,7 +37,8 @@ import { diasDesde } from "./dias";
  *  - Se o aluno voltar a estudar, a contagem recomeça do zero.
  *  - Curso concluído, curso removido pelo painel, aluno excluído ou descadastrado: não recebe.
  *  - No máximo 1 e-mail por pessoa a cada 2 dias, mesmo com vários cursos parados.
- *  - Também (liga separado no painel): matriculados que nunca abriram uma aula (padrão: 1, 3 e 7 dias).
+ *  - Também (liga separado no painel): matriculados que nunca abriram uma aula (padrão: 8 e-mails,
+ *    nos dias 1, 3, 5, 7, 10, 14, 21 e 30 depois da matrícula; para assim que a pessoa abre a 1ª aula).
  * Roda todo dia sozinho (Cron da Vercel, vercel.json) e também pelo botão do painel.
  * Tabelas: supabase/migrations/0010_lembretes_estudo.sql.
  */
@@ -54,6 +62,11 @@ export interface ConfigLembretes {
   nuncaComecou: GrupoExtra;
   /** E-mails do certificado (não dependem da rodada das 10h) */
   certificado: ConfigCertificado;
+  /**
+   * Versão da configuração salva. 2 = sequência de 8 e-mails para quem nunca começou e teto de 300 por dia
+   * (configurações salvas antes disso ganham os valores novos sozinhas).
+   */
+  versao?: number;
 }
 
 export interface ConfigCertificado {
@@ -92,7 +105,8 @@ export interface EtapaCertificado {
 
 export interface GrupoExtra {
   ligado: boolean;
-  dias: [number, number, number];
+  /** Dias depois da matrícula de cada e-mail (8 e-mails, em ordem crescente) */
+  dias: number[];
   mensagemWhatsapp: string;
 }
 
@@ -112,14 +126,24 @@ export const MENSAGEM_WHATSAPP_NUNCA =
   "É só entrar aqui com o seu e-mail: {link}\n\n" +
   "Se tiver qualquer dificuldade, me chama aqui que eu te ajudo.";
 
+/** Quantos e-mails tem a sequência de quem nunca começou */
+export const QTD_NUNCA = 8;
+export const DIAS_NUNCA_PADRAO = [1, 3, 5, 7, 10, 14, 21, 30] as const;
+/**
+ * Quem não abriu nenhum dos primeiros e-mails não recebe os do meio (só o último, de despedida).
+ * Mandar muito e-mail para quem não abre faz o Gmail jogar os e-mails da escola no spam.
+ */
+export const NUNCA_SEM_ABRIR_APOS = 4;
+
 /** Dias dos e-mails 2 a 8 do certificado (pedido do dono, 2026-12-03): 1, 3, 7, 14, 20, 25 e 28 dias depois de concluir. */
 export const DIAS_EMAILS_CERTIFICADO = [1, 3, 7, 14, 20, 25, 28];
 
 export const CONFIG_LEMBRETES_PADRAO: ConfigLembretes = {
-  ligado: false, dias: [3, 7, 14], limiteDias: 45, maximoPorDia: 90, mensagemWhatsapp: MENSAGEM_WHATSAPP_PADRAO,
-  nuncaComecou: { ligado: false, dias: [1, 3, 7], mensagemWhatsapp: MENSAGEM_WHATSAPP_NUNCA },
+  ligado: false, dias: [3, 7, 14], limiteDias: 45, maximoPorDia: 300, mensagemWhatsapp: MENSAGEM_WHATSAPP_PADRAO,
+  nuncaComecou: { ligado: false, dias: [...DIAS_NUNCA_PADRAO], mensagemWhatsapp: MENSAGEM_WHATSAPP_NUNCA },
   certificado: { ligado: true, horas: 1, entrega: true, emails: DIAS_EMAILS_CERTIFICADO.map((dias) => ({ ligado: true, dias })),
     prazo: { ligado: true, inicio: null } },
+  versao: 2,
 };
 
 /**
@@ -137,9 +161,15 @@ function completarEmails(c: Partial<ConfigCertificado> | undefined): EtapaCertif
 /** Junta o que está salvo com o padrão (configurações antigas não têm os grupos novos). */
 function completar(c: Partial<ConfigLembretes> | undefined): ConfigLembretes {
   const p = CONFIG_LEMBRETES_PADRAO;
+  // Configuração salva antes da versão 2: tinha só 3 e-mails para quem nunca começou e teto de 90 por dia.
+  const antiga = c && (c.versao ?? 1) < 2;
+  const nunca = { ...p.nuncaComecou, ...c?.nuncaComecou };
+  if (antiga || !Array.isArray(nunca.dias) || nunca.dias.length !== QTD_NUNCA) nunca.dias = [...DIAS_NUNCA_PADRAO];
   return {
     ...p, ...c,
-    nuncaComecou: { ...p.nuncaComecou, ...c?.nuncaComecou },
+    ...(antiga ? { maximoPorDia: Math.max(c?.maximoPorDia ?? 0, p.maximoPorDia), limiteDias: Math.max(c?.limiteDias ?? 0, p.limiteDias) } : {}),
+    versao: p.versao,
+    nuncaComecou: nunca,
     certificado: {
       ...p.certificado, ...c?.certificado,
       emails: completarEmails(c?.certificado),
@@ -278,6 +308,13 @@ export const linkDescadastro = (email: string, base = SITE_OFICIAL) =>
   `${base}/lembretes/sair?e=${encodeURIComponent(norm(email))}&t=${assinatura(email)}`;
 
 export const linkContinuar = (slug: string, base = SITE_OFICIAL) => `${base}/continuar/${encodeURIComponent(slug)}`;
+/** Link que leva direto para a 1ª aula pendente (para quem ainda não começou). */
+export const linkComecar = (slug: string, base = SITE_OFICIAL) => `${linkContinuar(slug, base)}?para=aula`;
+
+/** Dados do curso usados nos e-mails de quem nunca começou (títulos das aulas vêm do arquivo do site, sem chamar a API). */
+function dadosDoCurso(cursoId: string, horas: number, gratuito: boolean) {
+  return { aulas: titulosLocais(cursoId).map((t) => t.trim()), horas, gratuito };
+}
 
 /* ---------- Quem está parado ---------- */
 
@@ -414,6 +451,7 @@ export interface PessoaSemAula {
   cursoNome: string;
   cursoSlug: string;
   gratuito: boolean;
+  horas: number;
   /** Data da matrícula */
   desde: string;
   dias: number;
@@ -454,7 +492,7 @@ export async function semAula(minimoDias = 1, progresso?: Progresso): Promise<{ 
     if (dias < minimoDias) continue;
     const base = {
       email: c.email, telefone: telefones.get(c.email) ?? c.telefone, cursoId: c.cursoId, cursoNome: curso.nome, cursoSlug: curso.slug,
-      gratuito: curso.gratuito, desde, dias,
+      gratuito: curso.gratuito, horas: curso.cargaHoraria, desde, dias,
     };
     const a = aluno.get(c.email);
     if (!a || porPar.has(`${c.email}|${c.cursoId}`) || removidos.has(`${c.email}|${c.cursoId}`)) continue;
@@ -562,10 +600,16 @@ async function rodada(base: string): Promise<ResultadoRodada> {
     if (cfg.nuncaComecou.ligado) {
       fila.push(...sem.nunca.map((p): Envio => ({
         tipo: "nunca", email: p.email, nome: p.nome, cursoId: p.cursoId, cursoNome: p.cursoNome, referencia: p.desde, dias: p.dias, pct: 0,
-        montar: (etapa) => emailNuncaComecou({ nome: p.nome ?? "", curso: p.cursoNome, dias: p.dias, etapa, link: linkContinuar(p.cursoSlug, base), linkSair: sair(p.email) }),
+        montar: (etapa) => emailNuncaComecou({
+          nome: p.nome ?? "", curso: p.cursoNome, etapa, link: linkComecar(p.cursoSlug, base), linkCatalogo: `${base}/cursos?tipo=gratuitos`, linkSair: sair(p.email),
+          ...dadosDoCurso(p.cursoId, p.horas, p.gratuito),
+        }),
       })));
     }
   }
+
+  // Quem não abriu nenhum dos primeiros e-mails de "nunca começou" pula os do meio e recebe só o último.
+  const aberturas = extras ? await aberturasNuncaComecou(Math.max(cfg.limiteDias, 30) + 30) : null;
 
   const enviados = historico.filter((h) => h.status === "enviado");
   const chaveEnvio = (tipo: string, email: string, curso: string, etapa: number, ref: string) => `${tipo}|${email}|${curso}|${etapa}|${new Date(ref).getTime()}`;
@@ -575,18 +619,29 @@ async function rodada(base: string): Promise<ResultadoRodada> {
 
   // Um e-mail por pessoa por rodada, e no máximo um a cada 2 dias.
   const vistos = new Set<string>();
+  const inicio = Date.now();
   for (const p of fila) {
     if (r.enviados + r.erros >= cfg.maximoPorDia) {
       r.pulados.push(`Limite de ${cfg.maximoPorDia} e-mails por dia atingido; o resto fica para amanhã.`);
+      break;
+    }
+    // A rodada inteira (com os e-mails do certificado depois) precisa caber em 5 minutos na Vercel.
+    if (Date.now() - inicio > TEMPO_MAXIMO_ENVIO) {
+      r.pulados.push(`Tempo da rodada esgotado depois de ${r.enviados + r.erros} e-mails; o resto fica para amanhã.`);
       break;
     }
     if (vistos.has(p.email) || sairam.has(p.email) || (p.email === EMAIL_DEMO && !bancoEmDemonstracao)) continue;
     const etapa = etapaPara(p.dias, cfg, p.tipo);
     if (!etapa) continue;
     if (jaFoi.has(chaveEnvio(p.tipo, p.email, p.cursoId, etapa, p.referencia))) continue;
+    if (p.tipo === "nunca" && etapa > NUNCA_SEM_ABRIR_APOS && etapa < QTD_NUNCA && aberturas?.rastreioAtivo) {
+      const a = aberturas.porPessoa.get(`${p.email}|${p.cursoNome}`);
+      if (a && a.enviados >= NUNCA_SEM_ABRIR_APOS && !a.abertos) continue;
+    }
     if (Date.now() - (ultimoPorAluno.get(p.email) ?? 0) < 2 * DIA - 3_600_000) continue;
     vistos.add(p.email);
 
+    const comecou = Date.now();
     const email = p.montar(etapa);
     let status: "enviado" | "erro" = "enviado";
     let detalhe: string | null = null;
@@ -604,8 +659,8 @@ async function rodada(base: string): Promise<ResultadoRodada> {
       tipo: p.tipo, email: p.email, nome: p.nome, cursoId: p.cursoId, cursoNome: p.cursoNome, etapa, diasParado: p.dias,
       progressoPct: p.pct, ultimaAtividade: p.referencia, status, detalhe,
     });
-    // O Resend aceita no máximo 2 e-mails por segundo.
-    await new Promise((ok) => setTimeout(ok, 600));
+    // O Resend aceita no máximo 2 e-mails por segundo: espera só o que faltar para dar meio segundo.
+    await new Promise((ok) => setTimeout(ok, Math.max(0, 550 - (Date.now() - comecou))));
   }
   return r;
 }
@@ -614,7 +669,12 @@ async function rodada(base: string): Promise<ResultadoRodada> {
 export function emailDeExemplo(tipo: TipoLembrete, etapa: number, cfg: ConfigLembretes, nome: string, emailSair: string) {
   const linkSair = linkDescadastro(emailSair);
   if (tipo === "nunca") {
-    return emailNuncaComecou({ nome, curso: "Excel Avançado", dias: cfg.nuncaComecou.dias[etapa - 1], etapa, link: linkContinuar("excel-avancado"), linkSair });
+    // Exemplo com um curso de verdade do site (títulos das aulas reais).
+    return emailNuncaComecou({
+      nome, curso: "Administração", etapa, link: linkComecar("administracao"), linkCatalogo: `${SITE_OFICIAL}/cursos?tipo=gratuitos`, linkSair,
+      aulas: titulosLocais(ID_CURSO_EXEMPLO).length ? titulosLocais(ID_CURSO_EXEMPLO) : ["O que é e para que serve", "Papéis administrativos", "Eficiência e eficácia"],
+      horas: 40, gratuito: true,
+    });
   }
   return emailLembrete({
     nome, curso: "Excel Avançado", pct: 40 + etapa * 5, feitas: 8 + etapa, total: 20, dias: cfg.dias[etapa - 1], etapa,
