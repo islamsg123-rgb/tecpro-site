@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
  *
  * Organização (dez/2026):
  *  Gestão     — Painel rápido · Alunos · Cursos · Comunicação · Loja virtual · Sistema
- *  Financeiro — Vendas · Recuperar vendas · Divulgação
+ *  Financeiro — Vendas · Retiradas · Recuperar vendas · Divulgação
  * Cada sub-item tem a sua permissão (secao). Os endereços das páginas não mudaram.
  */
 
@@ -108,6 +108,14 @@ export const MENU: Item[] = [
       { rotulo: "Resumo do mês", href: "/admin/financeiro" },
       { rotulo: "Extrato de vendas", href: "/admin/financeiro/recebimentos" },
       { rotulo: "Taxas e prazos", href: "/admin/financeiro/taxas" },
+    ],
+  },
+  {
+    area: "financeiro", secao: "financeiro", rotulo: "Retiradas", href: "/admin/financeiro/retiradas",
+    icone: svg(<><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5" /><path d="M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17" /></>),
+    sub: [
+      { rotulo: "Lançamentos e saldo", href: "/admin/financeiro/retiradas" },
+      { rotulo: "Divisão entre sócios", href: "/admin/financeiro/retiradas/divisao" },
     ],
   },
   {

@@ -1,42 +1,51 @@
 import "server-only";
 import {
-  bancoEmDemonstracao, certificadoDoAluno, certificadoFoiPago, db, EMAIL_DEMO, obterAluno, registrarEventoMatricula, type Certificado,
+  bancoEmDemonstracao, certificadoDoAluno, certificadoFoiPago, db, EMAIL_DEMO, obterAluno, obterConfigLoja, registrarEventoMatricula, type Certificado,
 } from "./dados";
 import { getCursos } from "./cursos";
+import { listarDepoimentos } from "./dados/painel";
 import {
-  cancelarEmailAgendado, emailCertificadoEmitido, emailConfigurado, emailConviteCertificado, emailParabensCertificado,
-  emailPrazoFinalCertificado, emailUltimoAvisoCertificado, enviarEmail,
+  cancelarEmailAgendado, emailCertificadoEmitido, emailConfigurado, emailSequenciaCertificado, enviarEmail,
+  TEMAS_SEQUENCIA_CERTIFICADO, type DadosSequenciaCertificado,
 } from "./email";
 import { dataLimite, PRAZO_DIAS } from "./prazo-acesso";
 import { linkPdfCertificado, linkValidarCertificado, nomeArquivoCertificado, pdfDoCertificado } from "./certificado-arquivo";
-import { linkDescadastro, obterConfigLembretes } from "./lembretes";
+import { DIAS_EMAILS_CERTIFICADO, linkDescadastro, obterConfigLembretes } from "./lembretes";
 import { linkEmitirCertificado } from "./whatsapp-certificado";
 
 /**
- * E-mails do certificado:
- *  - "comprar": concluiu um curso de certificado pago, viu a tela do certificado e não comprou.
- *     Sai X horas depois (padrão 1). Se comprar antes, o e-mail é cancelado.
- *     A data desta linha também marca a conclusão, para contar o 2º e o 3º.
- *  - "comprar2" (convite) e "comprar3" (aviso importante): X dias depois da conclusão (padrão 1 e 7),
- *     só se a pessoa ainda não comprou/emitiu. A rodada diária das 10h agenda no Resend os que vencem
- *     nas próximas 24h, para saírem no horário exato. Comprou antes: os que faltam são cancelados.
- *  - "comprar4" (último aviso do prazo de 30 dias): X dias depois da conclusão (padrão 25). Só sai com o
- *     prazo de acesso ligado; diz a data em que o curso e o progresso saem da conta (prazo-certificado.ts).
+ * E-mails do certificado (sequência de 8, pedido do dono em 2026-12-03; textos em email.ts, emailSequenciaCertificado):
+ *  - 1º "comprar": concluiu um curso de certificado pago, viu a tela do certificado e não comprou.
+ *     Sai X horas depois (padrão 1). A data desta linha também marca a conclusão, para contar os outros.
+ *  - 2º a 8º: X dias depois (padrão 1, 3, 7, 14, 20, 25 e 28), só se a pessoa ainda não comprou/emitiu.
+ *     A rodada diária das 10h agenda no Resend os que vencem nas próximas 24h, para saírem no horário exato.
+ *     Comprou antes: os que faltam são cancelados. O 7º e o 8º só saem com o prazo de 30 dias ligado.
+ *     Os nomes no banco vêm da sequência antiga de 4 (comprar2 = 1 dia, comprar3 = 7 dias, comprar4 = 25 dias),
+ *     assim quem já recebeu um deles não recebe de novo. Os novos são comprar5 (3 dias), comprar6 (14),
+ *     comprar7 (20) e comprar8 (28).
+ *  - Todos levam o quadrinho com a data exata em que o curso sai da conta (prazo-certificado.ts).
  *  - "entrega": certificado emitido, vai em PDF anexo (na hora).
  * O atraso usa o agendamento do próprio Resend (o e-mail fica guardado lá e sai no horário),
  * então não depende do envio diário das 10h. Cada tipo sai no máximo 1 vez por aluno e curso.
  * Tabela: supabase/migrations/0012_lembretes_certificado.sql.
  */
 
-export type TipoEmailCertificado = "comprar" | "comprar2" | "comprar3" | "comprar4" | "entrega";
-export const NOME_EMAIL_CERTIFICADO: Record<TipoEmailCertificado, string> = {
-  comprar: "1º Parabéns", comprar2: "2º Convite para emitir", comprar3: "3º Aviso importante", comprar4: "4º Último aviso (prazo)",
+/** Os 8 e-mails para quem concluiu e não comprou, na ordem do envio. */
+export const SEQUENCIA_CERTIFICADO = ["comprar", "comprar2", "comprar5", "comprar3", "comprar6", "comprar7", "comprar4", "comprar8"] as const;
+export type TipoSequencia = (typeof SEQUENCIA_CERTIFICADO)[number];
+export type TipoEmailCertificado = TipoSequencia | "entrega";
+/** Número do e-mail na sequência (1 a 8). */
+export const numeroDoEmail = (t: TipoSequencia) => SEQUENCIA_CERTIFICADO.indexOf(t) + 1;
+export const NOME_EMAIL_CERTIFICADO = {
+  ...Object.fromEntries(SEQUENCIA_CERTIFICADO.map((t, i) => [t, `${i + 1}º ${TEMAS_SEQUENCIA_CERTIFICADO[i]}`])),
   entrega: "Certificado em PDF",
-};
-/** Os 4 e-mails para quem concluiu e não comprou, na ordem. */
-export const SEQUENCIA_CERTIFICADO = ["comprar", "comprar2", "comprar3", "comprar4"] as const;
-type TipoSequencia = (typeof SEQUENCIA_CERTIFICADO)[number];
-const TIPO_HISTORICO = { comprar: "cert_parabens", comprar2: "cert_convite", comprar3: "cert_ultimo", comprar4: "cert_prazo" } as const;
+} as Record<TipoEmailCertificado, string>;
+/** E-mails que entraram com a sequência de 8 (precisam do SQL emails-certificado-8.sql). */
+const NOVOS = new Set<TipoSequencia>(["comprar5", "comprar6", "comprar7", "comprar8"]);
+const TIPO_HISTORICO = {
+  comprar: "cert_parabens", comprar2: "cert_convite", comprar5: "cert_previa", comprar3: "cert_ultimo",
+  comprar6: "cert_duvidas", comprar7: "cert_pacotes", comprar4: "cert_prazo", comprar8: "cert_ultimo_aviso",
+} as const;
 /** Linha "comprar" de quem desligou o 1º e-mail: só marca a data da conclusão. */
 const SO_MARCA = "1º e-mail desligado no painel: esta linha só marca a conclusão (conta os outros e-mails e o prazo de 30 dias).";
 
@@ -123,21 +132,28 @@ async function descadastrado(email: string): Promise<boolean> {
   return Boolean(data);
 }
 
-/**
- * Um dos 4 e-mails da sequência. `prazo` = a regra dos 30 dias está ligada (os 3 primeiros ganham o aviso discreto);
- * `venceEm` = dia em que o curso sai da conta (só o 4º usa).
- */
-function modelo(tipo: TipoSequencia, d: { nome: string; curso: string; horas: number; link: string; linkSair: string; prazo: boolean; venceEm: string }) {
-  if (tipo === "comprar4") return emailPrazoFinalCertificado(d);
-  const m = { comprar: emailParabensCertificado, comprar2: emailConviteCertificado, comprar3: emailUltimoAvisoCertificado }[tipo];
-  return m(d);
+/** Preços dos pacotes (e-mail 6) e depoimentos REAIS ativos (e-mail 4), lidos uma vez por rodada. */
+export type ExtrasSequencia = Pick<DadosSequenciaCertificado, "precos" | "depoimentos">;
+export async function extrasDaLoja(): Promise<ExtrasSequencia> {
+  const loja = await obterConfigLoja();
+  const deps = loja.mostrarDepoimentos ? await listarDepoimentos(true).catch(() => ({ lista: [] })) : { lista: [] };
+  return {
+    precos: { individual: loja.precoCertIndividual, essencial: loja.precoCertEssencial, profissional: loja.precoCertProfissional },
+    depoimentos: deps.lista.map((x) => ({ nome: x.nome, detalhe: x.detalhe, texto: x.texto })),
+  };
 }
 
-/** Monta um dos e-mails da sequência (com o link de sair da lista). */
-function montarSequencia(tipo: TipoSequencia, d: { nome: string; curso: string; horas: number; slug: string; email: string; prazo: boolean; venceEm: string }) {
+/** Monta um dos e-mails da sequência (com o link de sair da lista). `venceEm` null = prazo de 30 dias desligado. */
+function montarSequencia(
+  tipo: TipoSequencia,
+  d: { nome: string; curso: string; horas: number; slug: string; email: string; venceEm: string | null; enviaEm: string; extras: ExtrasSequencia },
+) {
   const linkSair = linkDescadastro(d.email);
   return {
-    ...modelo(tipo, { nome: d.nome, curso: d.curso, horas: d.horas, link: linkEmitirCertificado(d.slug), linkSair, prazo: d.prazo, venceEm: d.venceEm }),
+    ...emailSequenciaCertificado(numeroDoEmail(tipo), {
+      nome: d.nome, curso: d.curso, horas: d.horas, link: linkEmitirCertificado(d.slug), linkSair,
+      venceEm: d.venceEm, enviaEm: d.enviaEm, ...d.extras,
+    }),
     cabecalhos: { "List-Unsubscribe": `<${linkSair}>` },
   };
 }
@@ -145,11 +161,13 @@ function montarSequencia(tipo: TipoSequencia, d: { nome: string; curso: string; 
 /** Guarda o e-mail no Resend para sair no horário `quando` e registra. Nunca lança erro. */
 async function agendarNoResend(
   id: number, tipo: TipoSequencia, email: string, curso: { nome: string; cargaHoraria: number; slug: string }, nome: string, quando: string,
-  prazo: { ligado: boolean; venceEm: string },
+  venceEm: string | null, extras: ExtrasSequencia,
 ) {
   try {
-    const e = montarSequencia(tipo, { nome, curso: curso.nome, horas: curso.cargaHoraria, slug: curso.slug, email, prazo: prazo.ligado, venceEm: prazo.venceEm });
-    const resendId = await enviarEmail({ para: email, ...e, agendarPara: quando, tipo: TIPO_HISTORICO[tipo], curso: curso.nome });
+    const e = montarSequencia(tipo, { nome, curso: curso.nome, horas: curso.cargaHoraria, slug: curso.slug, email, venceEm, enviaEm: quando, extras });
+    const resendId = await enviarEmail({
+      para: email, ...e, agendarPara: quando, tipo: TIPO_HISTORICO[tipo], curso: curso.nome, campanha: `certificado-${numeroDoEmail(tipo)}`,
+    });
     await atualizar(id, { status: "agendado", resend_id: resendId, agendado_para: quando });
     return true;
   } catch (err) {
@@ -162,7 +180,7 @@ async function agendarNoResend(
 export async function lembrarDeComprar(emailAluno: string, cursoId: string) {
   try {
     const cfg = (await obterConfigLembretes()).certificado;
-    const algumEmail = (cfg.ligado || cfg.segundo.ligado || cfg.terceiro.ligado || cfg.quarto.ligado) && emailConfigurado;
+    const algumEmail = (cfg.ligado || cfg.emails.some((e) => e.ligado)) && emailConfigurado;
     // A linha "comprar" também marca a data da conclusão para o prazo de 30 dias: grava mesmo sem e-mails.
     if (!algumEmail && !cfg.prazo.ligado) return;
     const email = norm(emailAluno);
@@ -178,9 +196,8 @@ export async function lembrarDeComprar(emailAluno: string, cursoId: string) {
       return;
     }
     const quando = new Date(Date.now() + Math.max(cfg.horas, 0.1) * HORA).toISOString();
-    await agendarNoResend(id, "comprar", email, curso, aluno?.nome ?? "", quando, {
-      ligado: cfg.prazo.ligado, venceEm: dataLimite(new Date(), cfg.prazo.inicio).toISOString(),
-    });
+    const venceEm = cfg.prazo.ligado ? dataLimite(new Date(), cfg.prazo.inicio).toISOString() : null;
+    await agendarNoResend(id, "comprar", email, curso, aluno?.nome ?? "", quando, venceEm, {});
   } catch (err) {
     console.error("[email certificado] agendar comprar:", err instanceof Error ? err.message : err);
   }
@@ -189,25 +206,32 @@ export async function lembrarDeComprar(emailAluno: string, cursoId: string) {
 export interface RodadaCertificado {
   agendados: number;
   erros: number;
-  /** O SQL emails-certificado-3.sql ainda não foi rodado (a tabela não aceita o 2º e o 3º). */
+  /** Falta rodar o SQL emails-certificado-8.sql (a tabela não aceita os e-mails novos). */
   faltaSql: boolean;
 }
 
 /**
- * Rodada diária (junto com os lembretes das 10h): agenda o 2º, o 3º e o 4º e-mail de quem concluiu
+ * Rodada diária (junto com os lembretes das 10h): agenda os e-mails 2 a 8 de quem concluiu
  * e ainda não comprou. Pega os que vencem até daqui a 24h (saem no horário exato pelo Resend).
- * Quem concluiu há muito tempo (vencimento há mais de 30 dias) não recebe: evita mandar e-mails
- * velhos no dia em que o painel liga um e-mail novo.
- * O 4º (prazo) conta a partir da conclusão ou do início da regra dos 30 dias, o que for mais tarde,
- * e não sai se o curso já tiver saído da conta.
+ * E-mail com data já passada (mais de 2 dias) é pulado: ninguém recebe vários e-mails atrasados de uma vez
+ * (ex.: no dia em que a sequência de 8 entrou, quem já estava no meio só recebe os que ainda vão vencer).
+ * Com o prazo ligado, os dias contam do mesmo ponto do prazo (a conclusão, ou o início da regra para quem
+ * concluiu antes), e nenhum e-mail sai se o curso já tiver saído da conta.
  */
 export async function rodadaEmailsCertificado(): Promise<RodadaCertificado> {
   const r: RodadaCertificado = { agendados: 0, erros: 0, faltaSql: false };
   try {
     const cfg = (await obterConfigLembretes()).certificado;
-    const etapas = ([["comprar2", cfg.segundo], ["comprar3", cfg.terceiro], ["comprar4", cfg.quarto]] as const)
-      .filter(([t, e]) => e.ligado && e.dias > 0 && (t !== "comprar4" || cfg.prazo.ligado));
+    let etapas = SEQUENCIA_CERTIFICADO.slice(1)
+      .map((t, i) => [t, cfg.emails[i]] as const)
+      .filter(([t, e]) => e?.ligado && e.dias > 0 && (cfg.prazo.ligado || numeroDoEmail(t) < 7));
     if (!etapas.length || !emailConfigurado) return r;
+    // Sem o SQL emails-certificado-8.sql, os e-mails novos (3º, 5º, 6º e 8º) esperam; os outros seguem saindo.
+    if (!(await sequenciaCertificadoPronta("comprar8").catch(() => true))) {
+      r.faltaSql = true;
+      etapas = etapas.filter(([t]) => !NOVOS.has(t));
+    }
+    let extras: ExtrasSequencia | null = null;
     const agora = Date.now();
     // Com o prazo ligado, quem concluiu antes da regra ainda pode receber o 4º: lê desde o início da regra.
     const desdeRegra = cfg.prazo.ligado && cfg.prazo.inicio ? new Date(cfg.prazo.inicio).getTime() - 2 * PRAZO_DIAS * DIA : agora;
@@ -227,11 +251,11 @@ export async function rodadaEmailsCertificado(): Promise<RodadaCertificado> {
       const concluiu = new Date(base.criadoEm).getTime();
       const saiDaConta = dataLimite(base.criadoEm, cfg.prazo.inicio ?? new Date(agora).toISOString());
       for (const [tipo, etapa] of etapas) {
-        // O 4º conta a partir do mesmo ponto do prazo (conclusão, ou início da regra para quem concluiu antes).
-        const ponto = tipo === "comprar4" ? saiDaConta.getTime() - PRAZO_DIAS * DIA : concluiu;
+        // Com o prazo ligado, conta do mesmo ponto do prazo (conclusão, ou início da regra para quem concluiu antes).
+        const ponto = cfg.prazo.ligado ? saiDaConta.getTime() - PRAZO_DIAS * DIA : concluiu;
         const vence = ponto + etapa.dias * DIA;
-        if (vence > agora + DIA || vence < agora - 30 * DIA) continue;
-        if (tipo === "comprar4" && saiDaConta.getTime() <= agora + HORA) continue;
+        if (vence > agora + DIA || vence < agora - 2 * DIA) continue;
+        if (cfg.prazo.ligado && saiDaConta.getTime() <= Math.max(vence, agora) + HORA) continue;
         if (ja.has(`${tipo}|${base.email}|${base.cursoId}`)) continue;
         const curso = cursos.find((c) => c.id === base.cursoId);
         if (!curso) continue;
@@ -244,12 +268,14 @@ export async function rodadaEmailsCertificado(): Promise<RodadaCertificado> {
           conferido.set(chave, !cert && !pago && !saiu);
         }
         if (!conferido.get(chave)) continue;
-        const id = await reservar(tipo, base.email, base.cursoId, curso.nome, base.nome, () => (r.faltaSql = true));
-        if (r.faltaSql) return r;
+        let semSql = false;
+        const id = await reservar(tipo, base.email, base.cursoId, curso.nome, base.nome, () => (semSql = r.faltaSql = true));
+        if (semSql) return r;
         if (id === null) continue;
         const quando = new Date(Math.max(vence, agora + 5 * 60_000)).toISOString();
-        const prazo = { ligado: cfg.prazo.ligado, venceEm: saiDaConta.toISOString() };
-        if (await agendarNoResend(id, tipo, base.email, curso, base.nome ?? "", quando, prazo)) r.agendados++;
+        extras ??= await extrasDaLoja().catch(() => ({}));
+        const venceEm = cfg.prazo.ligado ? saiDaConta.toISOString() : null;
+        if (await agendarNoResend(id, tipo, base.email, curso, base.nome ?? "", quando, venceEm, extras)) r.agendados++;
         else r.erros++;
         await new Promise((ok) => setTimeout(ok, 550)); // o Resend aceita até 2 por segundo
       }
@@ -261,8 +287,11 @@ export async function rodadaEmailsCertificado(): Promise<RodadaCertificado> {
   return r;
 }
 
-/** O banco já aceita este tipo de e-mail? (false = falta rodar o SQL: comprar3 = emails-certificado-3.sql, comprar4 = prazo-30-dias.sql) */
-export async function sequenciaCertificadoPronta(tipo: "comprar3" | "comprar4" = "comprar3"): Promise<boolean> {
+/**
+ * O banco já aceita este tipo de e-mail? (false = falta rodar o SQL: comprar3 = emails-certificado-3.sql,
+ * comprar4 = prazo-30-dias.sql, comprar8 = emails-certificado-8.sql)
+ */
+export async function sequenciaCertificadoPronta(tipo: "comprar3" | "comprar4" | "comprar8" = "comprar3"): Promise<boolean> {
   if (bancoEmDemonstracao) return true;
   const teste = { tipo, email: "__verificacao__", curso_id: "__verificacao__", status: "cancelado" };
   const { error } = await db().from("lembretes_certificado").insert(teste);
@@ -370,13 +399,15 @@ export async function certificadoEmitido(cert: Certificado) {
   }
 }
 
-/** E-mails de exemplo (prévia e teste do painel). */
-export function exemploEmailCertificado(tipo: TipoEmailCertificado, nome: string, emailSair: string, prazo = true) {
+/** E-mails de exemplo (prévia e teste do painel). O prazo é contado como se a pessoa tivesse concluído no dia certo. */
+export function exemploEmailCertificado(tipo: TipoEmailCertificado, nome: string, emailSair: string, prazo = true, extras: ExtrasSequencia = {}) {
   const base = { nome, curso: "Excel Avançado", horas: 40 };
   if (tipo !== "entrega") {
-    return modelo(tipo, {
+    const n = numeroDoEmail(tipo);
+    const diasDesde = n === 1 ? 1 / 24 : DIAS_EMAILS_CERTIFICADO[n - 2];
+    return emailSequenciaCertificado(n, {
       ...base, link: linkEmitirCertificado("excel-avancado"), linkSair: linkDescadastro(emailSair),
-      prazo, venceEm: new Date(Date.now() + 5 * DIA).toISOString(),
+      venceEm: prazo ? new Date(Date.now() + (PRAZO_DIAS - diasDesde) * DIA).toISOString() : null, ...extras,
     });
   }
   return emailCertificadoEmitido({

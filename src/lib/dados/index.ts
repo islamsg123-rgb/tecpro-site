@@ -24,6 +24,63 @@ export function db(): SupabaseClient {
   return cliente;
 }
 
+/* ---------- Leitura rápida de tabelas grandes (painel) ---------- */
+
+type Pagina<R> = PromiseLike<{ data: R[] | null; error: unknown; count?: number | null }>;
+
+/**
+ * Lê uma tabela grande inteira. O Supabase devolve no máximo 1000 linhas por vez; antes o painel pedia
+ * uma página, esperava, pedia a próxima... Agora a 1ª página já diz o total e as outras vêm 6 de cada vez, juntas.
+ * `pagina(de, ate, contar)` monta a consulta (sempre com a mesma ordem, para as páginas não se misturarem).
+ */
+export async function lerEmPaginas<R>(pagina: (de: number, ate: number, contar: boolean) => Pagina<R>, limite = 500_000): Promise<R[]> {
+  const primeira = await pagina(0, Math.min(999, limite - 1), true);
+  if (primeira.error) throw primeira.error;
+  const out: R[] = [...(primeira.data ?? [])];
+  const total = Math.min(primeira.count ?? out.length, limite);
+  const inicios: number[] = [];
+  for (let de = 1000; de < total; de += 1000) inicios.push(de);
+  for (let i = 0; i < inicios.length; i += 6) {
+    const lote = await Promise.all(inicios.slice(i, i + 6).map((de) => pagina(de, Math.min(de + 999, limite - 1), false)));
+    for (const r of lote) {
+      if (r.error) throw r.error;
+      out.push(...(r.data ?? []));
+    }
+  }
+  return out;
+}
+
+/**
+ * Guarda por pouco tempo (na memória do servidor) contas pesadas do painel, para abrir
+ * Painel rápido, Alunos e Formados em seguida sem refazer tudo. Pedidos ao mesmo tempo esperam a mesma conta.
+ */
+const memoPainel = ((globalThis as unknown as { __memoPainel?: Map<string, { em: number; p: Promise<unknown> }> }).__memoPainel ??= new Map());
+export const SEGUNDOS_MEMO_PAINEL = 60;
+
+export function lembrarPainel<T>(chave: string, calcular: () => Promise<T>, segundos = SEGUNDOS_MEMO_PAINEL): Promise<T> {
+  const guardado = memoPainel.get(chave);
+  if (guardado && Date.now() - guardado.em < segundos * 1000) return guardado.p as Promise<T>;
+  const p = calcular();
+  memoPainel.set(chave, { em: Date.now(), p });
+  p.catch(() => memoPainel.delete(chave));
+  return p;
+}
+
+/** Esquece as contas guardadas (depois de excluir aluno, apagar progresso etc.). */
+export function esquecerContasDoPainel(): void {
+  memoPainel.clear();
+}
+
+/** Chama uma função de resumo criada no Supabase (painel-rapido.sql). Se ela ainda não existir, devolve null. */
+async function resumoNoBanco<T>(funcao: string): Promise<T | null> {
+  const { data, error } = await db().rpc(funcao);
+  if (error) {
+    console.warn(`[painel] função ${funcao} indisponível, lendo a tabela inteira:`, error.message);
+    return null;
+  }
+  return data as T;
+}
+
 /* ---------- Demonstração (memória) ---------- */
 interface Memoria {
   configuracoes?: Map<string, ConfigCurso>;
@@ -447,20 +504,16 @@ export async function listarAlunos(limite = 200): Promise<AlunoListado[]> {
   if (bancoEmDemonstracao) {
     return Array.from(mem.alunos, ([email, a]) => ({ email, ...a, criadoEm: null }));
   }
-  // O Supabase devolve no máximo 1000 linhas por vez: lemos em páginas até o limite.
-  const out: AlunoListado[] = [];
-  for (let de = 0; de < limite; de += 1000) {
-    const { data, error } = await db()
+  const linhas = await lerEmPaginas<{ email: string; ea_usuario_id: string; nome: string | null; criado_em: string | null }>(
+    (de, ate, contar) => db()
       .from("alunos")
-      .select("email, ea_usuario_id, nome, criado_em")
+      .select("email, ea_usuario_id, nome, criado_em", contar ? { count: "exact" } : undefined)
       .order("criado_em", { ascending: false })
       .order("email")
-      .range(de, Math.min(de + 999, limite - 1));
-    if (error) throw error;
-    out.push(...(data ?? []).map((d) => ({ email: d.email, eaUsuarioId: d.ea_usuario_id, nome: d.nome, criadoEm: d.criado_em })));
-    if (!data || data.length < Math.min(1000, limite - de)) break;
-  }
-  return out;
+      .range(de, ate),
+    limite,
+  );
+  return linhas.map((d) => ({ email: d.email, eaUsuarioId: d.ea_usuario_id, nome: d.nome, criadoEm: d.criado_em }));
 }
 
 /** Totais simples para a visão geral do painel. */
@@ -560,17 +613,21 @@ export async function ultimaAtividadePorAluno(): Promise<Map<string, string>> {
     }
     return out;
   }
-  // Lê do mais recente para o mais antigo: a primeira linha de cada aluno é a última atividade.
-  // O Supabase devolve no máximo 1000 linhas por vez: lemos em páginas.
-  for (let de = 0; de < 200_000; de += 1000) {
-    const { data, error } = await db()
-      .from("progresso").select("email, concluida_em")
-      .order("concluida_em", { ascending: false }).order("email").order("aula_id").range(de, de + 999);
-    if (error) throw error;
-    for (const r of data ?? []) if (!out.has(r.email)) out.set(r.email, r.concluida_em);
-    if (!data || data.length < 1000) break;
-  }
-  return out;
+  return new Map(await lembrarPainel("ultimaAtividade", async () => {
+    const m = new Map<string, string>();
+    // Rápido: o próprio banco calcula a última data de cada aluno (função criada pelo painel-rapido.sql).
+    const pronto = await resumoNoBanco<Record<string, string> | null>("painel_ultima_atividade");
+    if (pronto) {
+      for (const [email, quando] of Object.entries(pronto)) if (quando) m.set(email, quando);
+      return m;
+    }
+    // Sem a função: lê a tabela inteira (mais lento).
+    const linhas = await lerEmPaginas<{ email: string; concluida_em: string }>((de, ate, contar) =>
+      db().from("progresso").select("email, concluida_em", contar ? { count: "exact" } : undefined)
+        .order("email").order("curso_id").order("aula_id").range(de, ate));
+    for (const r of linhas) if (r.concluida_em && r.concluida_em > (m.get(r.email) ?? "")) m.set(r.email, r.concluida_em);
+    return m;
+  }));
 }
 
 export interface CertificadoListado extends Certificado {}
@@ -666,22 +723,31 @@ export async function aulasConcluidasPorAlunoCurso(ultimaEm?: Map<string, string
     for (const [k, s] of mem.progresso) out.set(k, s.size);
     return out;
   }
-  // O Supabase devolve no máximo 1000 linhas por vez: lemos em páginas.
-  const data: { email: string; curso_id: string; concluida_em: string | null }[] = [];
-  for (let de = 0; de < 200_000; de += 1000) {
-    const { data: pag, error } = await db()
-      .from("progresso").select("email, curso_id, aula_id, concluida_em").not("aula_id", "like", "%#%")
-      .order("email").order("curso_id").order("aula_id").range(de, de + 999);
-    if (error) throw error;
-    data.push(...(pag ?? []));
-    if (!pag || pag.length < 1000) break;
-  }
-  for (const r of data) {
-    const k = `${r.email}|${r.curso_id}`;
-    out.set(k, (out.get(k) ?? 0) + 1);
-    if (ultimaEm && r.concluida_em && r.concluida_em > (ultimaEm.get(k) ?? "")) ultimaEm.set(k, r.concluida_em);
-  }
-  return out;
+  const resumo = await lembrarPainel("aulasPorCurso", async () => {
+    const contagem = new Map<string, number>();
+    const ultima = new Map<string, string>();
+    // Rápido: o banco já devolve [email, curso, aulas, última] (função criada pelo painel-rapido.sql).
+    const pronto = await resumoNoBanco<[string, string, number, string | null][] | null>("painel_aulas_por_curso");
+    if (pronto) {
+      for (const [email, curso, n, quando] of pronto) {
+        contagem.set(`${email}|${curso}`, Number(n));
+        if (quando) ultima.set(`${email}|${curso}`, quando);
+      }
+      return { contagem, ultima };
+    }
+    // Sem a função: lê a tabela inteira (mais lento).
+    const linhas = await lerEmPaginas<{ email: string; curso_id: string; concluida_em: string | null }>((de, ate, contar) =>
+      db().from("progresso").select("email, curso_id, aula_id, concluida_em", contar ? { count: "exact" } : undefined)
+        .not("aula_id", "like", "%#%").order("email").order("curso_id").order("aula_id").range(de, ate));
+    for (const r of linhas) {
+      const k = `${r.email}|${r.curso_id}`;
+      contagem.set(k, (contagem.get(k) ?? 0) + 1);
+      if (r.concluida_em && r.concluida_em > (ultima.get(k) ?? "")) ultima.set(k, r.concluida_em);
+    }
+    return { contagem, ultima };
+  });
+  if (ultimaEm) for (const [k, v] of resumo.ultima) ultimaEm.set(k, v);
+  return new Map(resumo.contagem);
 }
 
 export interface LinhaProgresso {
@@ -707,15 +773,11 @@ export async function todasAsLinhasDeProgresso(): Promise<LinhaProgresso[]> {
     }
     return out;
   }
-  // O Supabase devolve no máximo 1000 linhas por vez: lemos em páginas.
-  const out: LinhaProgresso[] = [];
-  for (let de = 0; de < 500_000; de += 1000) {
-    const { data, error } = await db()
-      .from("progresso").select("email, curso_id, aula_id, concluida_em")
-      .order("email").order("curso_id").order("aula_id").range(de, de + 999);
-    if (error) throw error;
-    for (const r of data ?? []) out.push({ email: r.email, cursoId: r.curso_id, aulaId: r.aula_id, quando: r.concluida_em });
-    if (!data || data.length < 1000) break;
-  }
-  return out;
+  const guardadas = await lembrarPainel("todasAsLinhas", async () => {
+    const linhas = await lerEmPaginas<{ email: string; curso_id: string; aula_id: string; concluida_em: string }>((de, ate, contar) =>
+      db().from("progresso").select("email, curso_id, aula_id, concluida_em", contar ? { count: "exact" } : undefined)
+        .order("email").order("curso_id").order("aula_id").range(de, ate));
+    return linhas.map((r) => ({ email: r.email, cursoId: r.curso_id, aulaId: r.aula_id, quando: r.concluida_em }));
+  });
+  return guardadas.slice();
 }

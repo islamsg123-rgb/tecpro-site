@@ -1,5 +1,5 @@
 import "server-only";
-import { bancoEmDemonstracao, db } from "./index";
+import { bancoEmDemonstracao, db, lerEmPaginas } from "./index";
 
 /**
  * Carrinhos (quem começou o checkout), cupons e mensagens prontas de WhatsApp.
@@ -108,20 +108,21 @@ export async function listarCarrinhos(limite = 500): Promise<{ lista: Carrinho[]
   if (bancoEmDemonstracao) {
     return { lista: Array.from(memCarrinhos().values()).sort((a, b) => b.atualizadoEm.localeCompare(a.atualizadoEm)), tabelaFaltando: false };
   }
-  // O Supabase devolve no máximo 1000 linhas por vez: lemos em páginas até o limite.
-  const lista: Carrinho[] = [];
-  for (let de = 0; de < limite; de += 1000) {
-    const { data, error } = await db().from("carrinhos").select("*")
-      .order("atualizado_em", { ascending: false }).order("email").order("curso_id").order("tipo")
-      .range(de, Math.min(de + 999, limite - 1));
-    if (error) {
-      console.error("[carrinhos]", error.message);
-      return { lista, tabelaFaltando: de === 0 };
-    }
-    lista.push(...(data ?? []).map(daLinha));
-    if (!data || data.length < Math.min(1000, limite - de)) break;
+  // Lê em páginas de 1000 (limite do Supabase), várias ao mesmo tempo.
+  try {
+    const linhas = await lerEmPaginas<Parameters<typeof daLinha>[0]>(
+      (de, ate, contar) => db().from("carrinhos").select("*", contar ? { count: "exact" } : undefined)
+        .order("atualizado_em", { ascending: false }).order("email").order("curso_id").order("tipo")
+        .range(de, ate),
+      limite,
+    );
+    return { lista: linhas.map(daLinha), tabelaFaltando: false };
+  } catch (e) {
+    const msg = String((e as { message?: string })?.message ?? e);
+    console.error("[carrinhos]", msg);
+    // Só avisa "falta criar a tabela" quando é isso mesmo; outro erro mostra a lista vazia.
+    return { lista: [], tabelaFaltando: /does not exist|42P01|schema cache/i.test(msg) };
   }
-  return { lista, tabelaFaltando: false };
 }
 
 export async function marcarContatado(email: string, cursoId: string, tipo: TipoCarrinho, contatado: boolean): Promise<void> {

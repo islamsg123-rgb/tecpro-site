@@ -20,7 +20,7 @@ import { estadoValido } from "@/lib/estados";
 import { salvarContatoAluno, salvarLocalidadeAluno } from "@/lib/dados/painel";
 import { opcoesParcelas as parcelasPara } from "@/lib/config-loja";
 import { contarUsoCupom, registrarCarrinho } from "@/lib/dados/carrinhos";
-import { COOKIE_CONTATO_CHECKOUT } from "@/lib/online-cookie";
+import { COOKIE_CONTATO_CHECKOUT, COOKIE_EMAIL_ENTRAR } from "@/lib/online-cookie";
 import { registrarCadastroGratis } from "@/lib/dados/links-divulgacao";
 import type { Curso } from "@/lib/types";
 import { registrarAceiteTermos, type OndeAceitou } from "@/lib/dados/aceite-termos";
@@ -240,6 +240,8 @@ export interface EstadoGratis {
   campos?: Record<string, string>;
   /** E-mail do aluno, quando a matrícula deu certo. */
   matriculadoEm?: string;
+  /** Curso da matrícula feita (o botão leva direto para a 1ª aula). */
+  slug?: string;
   /** A Escola Avançada recusou o cadastro sem CPF: o formulário passa a mostrar o campo. */
   pedirCpf?: boolean;
 }
@@ -282,5 +284,7 @@ export async function matricularGratis(_anterior: EstadoGratis, f: FormData): Pr
     }
     return { erro: "Não conseguimos concluir a matrícula agora. Tente novamente em alguns minutos." };
   }
-  return { matriculadoEm: comprador.email };
+  // A tela de entrar já vem com este e-mail (o botão "Começar" leva para lá e depois direto para a 1ª aula).
+  (await cookies()).set(COOKIE_EMAIL_ENTRAR, encodeURIComponent(comprador.email), { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 });
+  return { matriculadoEm: comprador.email, slug: curso.slug };
 }

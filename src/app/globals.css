@@ -76,3 +76,30 @@ details[open] .seta {
 @media (prefers-reduced-motion: reduce) {
   .aviso-venda { animation: none; }
 }
+
+/* Painel: botão que está salvando (AvisoSalvando.tsx). Fica bloqueado e com uma rodinha girando. */
+form[data-salvando] button,
+form[data-salvando] input[type="submit"] {
+  pointer-events: none;
+}
+button[data-salvando] {
+  cursor: progress;
+  opacity: 0.8;
+}
+button[data-salvando]::after {
+  content: "";
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-left: 0.5em;
+  vertical-align: -0.12em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  animation: girar-salvando 0.7s linear infinite;
+}
+@keyframes girar-salvando {
+  to {
+    transform: rotate(360deg);
+  }
+}

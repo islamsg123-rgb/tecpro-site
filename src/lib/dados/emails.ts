@@ -9,7 +9,8 @@ import { bancoEmDemonstracao, db } from "./index";
 
 export type TipoEmail =
   | "boas_vindas" | "acesso" | "senha" | "lembrete" | "nunca_comecou"
-  | "cert_parabens" | "cert_convite" | "cert_ultimo" | "cert_prazo" | "cert_pdf" | "teste" | "equipe" | "outro";
+  | "cert_parabens" | "cert_convite" | "cert_ultimo" | "cert_prazo" | "cert_pdf"
+  | "cert_previa" | "cert_duvidas" | "cert_pacotes" | "cert_ultimo_aviso" | "teste" | "equipe" | "outro";
 
 export const NOME_TIPO_EMAIL: Record<string, string> = {
   boas_vindas: "Boas-vindas",
@@ -17,10 +18,14 @@ export const NOME_TIPO_EMAIL: Record<string, string> = {
   senha: "Criar ou trocar a senha",
   lembrete: "Lembrete de estudo",
   nunca_comecou: "Lembrete: ainda não começou",
-  cert_parabens: "Parabéns (certificado)",
-  cert_convite: "2º e-mail do certificado",
-  cert_ultimo: "3º e-mail do certificado (aviso importante)",
-  cert_prazo: "Último aviso do certificado (prazo de 30 dias)",
+  cert_parabens: "1º e-mail do certificado (comemoração)",
+  cert_convite: "2º e-mail do certificado (para que serve)",
+  cert_previa: "3º e-mail do certificado (prévia)",
+  cert_ultimo: "4º e-mail do certificado (onde usar; antes: aviso importante)",
+  cert_duvidas: "5º e-mail do certificado (perguntas frequentes)",
+  cert_pacotes: "6º e-mail do certificado (pacotes)",
+  cert_prazo: "7º e-mail do certificado (faltam 5 dias; antes: último aviso)",
+  cert_ultimo_aviso: "8º e-mail do certificado (último aviso)",
   cert_pdf: "Certificado em PDF",
   teste: "E-mail de teste",
   equipe: "Aviso para a equipe",
@@ -231,4 +236,81 @@ export function semearEmailsDemo(email: string): void {
     { ...base, resendId: "d1", tipo: "boas_vindas", assunto: "Seu acesso ao curso Word Essencial está liberado", cursoNome: "Word Essencial", status: "voltou", detalhe: "Caixa de entrada cheia (MailboxFull)", entregueEm: null, abertoEm: null, aberturas: 0, clicadoEm: null, cliques: 0, criadoEm: h(400) },
   ];
   lista.forEach((m, i) => demo().push({ ...m, id: 1000 + i }));
+}
+
+/**
+ * Para a sequência de quem nunca começou: quantos desses e-mails cada pessoa recebeu (por curso) e quantos abriu ou clicou.
+ * `rastreioAtivo` = o site recebeu alguma abertura nos últimos 14 dias (o rastreio de abertura do Resend está ligado).
+ * Sem rastreio, ninguém aparece como "abriu", então a regra de pular e-mails não pode ser usada.
+ */
+export async function aberturasNuncaComecou(dias: number): Promise<{ rastreioAtivo: boolean; porPessoa: Map<string, { enviados: number; abertos: number }> }> {
+  const porPessoa = new Map<string, { enviados: number; abertos: number }>();
+  const somar = (email: string, curso: string | null, abriu: boolean) => {
+    const k = `${norm(email)}|${curso ?? ""}`;
+    const v = porPessoa.get(k) ?? { enviados: 0, abertos: 0 };
+    v.enviados++;
+    if (abriu) v.abertos++;
+    porPessoa.set(k, v);
+  };
+  try {
+    if (bancoEmDemonstracao) {
+      for (const m of demo()) if (m.tipo === "nunca_comecou") somar(m.email, m.cursoNome, Boolean(m.abertoEm || m.clicadoEm));
+      return { rastreioAtivo: demo().some((m) => m.abertoEm), porPessoa };
+    }
+    const desde = new Date(Date.now() - dias * 86400_000).toISOString();
+    const quinzena = new Date(Date.now() - 14 * 86400_000).toISOString();
+    const { data: alguma } = await db().from("emails_enviados").select("id").gte("aberto_em", quinzena).limit(1);
+    for (let de = 0; de < 200_000; de += 1000) {
+      const { data, error } = await db().from("emails_enviados").select("email, curso_nome, aberto_em, clicado_em")
+        .eq("tipo", "nunca_comecou").gte("criado_em", desde).order("id").range(de, de + 999);
+      if (error) throw new Error(error.message);
+      for (const r of data ?? []) somar(String(r.email), (r.curso_nome as string) ?? null, Boolean(r.aberto_em || r.clicado_em));
+      if (!data || data.length < 1000) break;
+    }
+    return { rastreioAtivo: Boolean(alguma?.length), porPessoa };
+  } catch (err) {
+    // Sem o histórico, ninguém pula e-mail (melhor mandar do que deixar de mandar por erro).
+    console.error("[historico-emails] aberturas:", (err as Error).message);
+    return { rastreioAtivo: false, porPessoa };
+  }
+}
+
+export interface EmailDeLembrete {
+  email: string;
+  tipo: "lembrete" | "nunca_comecou";
+  cursoNome: string | null;
+  criadoEm: string;
+  abriu: boolean;
+}
+
+/**
+ * E-mails de lembrete de estudo (parou no meio e nunca começou) desde uma data, com "abriu ou clicou".
+ * Usado no resultado dos lembretes (painel). `rastreioAtivo` = chegou alguma abertura nesse período.
+ */
+export async function emailsDeLembrete(desde: string): Promise<{ lista: EmailDeLembrete[]; rastreioAtivo: boolean }> {
+  try {
+    if (bancoEmDemonstracao) {
+      const lista = demo()
+        .filter((m) => (m.tipo === "lembrete" || m.tipo === "nunca_comecou") && m.criadoEm >= desde)
+        .map((m) => ({ email: m.email, tipo: m.tipo as EmailDeLembrete["tipo"], cursoNome: m.cursoNome, criadoEm: m.criadoEm, abriu: Boolean(m.abertoEm || m.clicadoEm) }));
+      return { lista, rastreioAtivo: lista.some((m) => m.abriu) };
+    }
+    const lista: EmailDeLembrete[] = [];
+    for (let de = 0; de < 200_000; de += 1000) {
+      const { data, error } = await db().from("emails_enviados").select("email, tipo, curso_nome, criado_em, aberto_em, clicado_em")
+        .in("tipo", ["lembrete", "nunca_comecou"]).gte("criado_em", desde).order("id").range(de, de + 999);
+      if (error) throw new Error(error.message);
+      for (const r of data ?? []) {
+        lista.push({
+          email: norm(String(r.email)), tipo: r.tipo as EmailDeLembrete["tipo"], cursoNome: (r.curso_nome as string) ?? null,
+          criadoEm: String(r.criado_em), abriu: Boolean(r.aberto_em || r.clicado_em),
+        });
+      }
+      if (!data || data.length < 1000) break;
+    }
+    return { lista, rastreioAtivo: lista.some((m) => m.abriu) };
+  } catch (err) {
+    console.error("[historico-emails] lembretes:", (err as Error).message);
+    return { lista: [], rastreioAtivo: false };
+  }
 }

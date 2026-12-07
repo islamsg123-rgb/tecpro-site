@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { startTransition, useActionState, useEffect } from "react";
 import { eventoMeta } from "../MetaPixel";
 import { matricularGratis, type EstadoGratis } from "@/app/checkout/acoes";
@@ -33,9 +32,10 @@ export function FormularioGratis({ cursoId, nomeInicial, emailInicial, cidadeIni
         <p className="mt-2 text-slate-600">
           Seu curso já está liberado. Para começar, entre na área do aluno com o e-mail <strong>{estado.matriculadoEm}</strong>.
         </p>
-        <Link href="/entrar" className="mt-6 inline-block rounded-full bg-laranja-500 px-8 py-3.5 font-bold text-marca-900 hover:bg-laranja-400">
-          Entrar e começar a estudar
-        </Link>
+        {/* Leva direto para a 1ª aula (se precisar entrar antes, a tela de entrar já vem com o e-mail e volta para a aula). */}
+        <a href={estado.slug ? `/continuar/${estado.slug}?para=aula` : "/entrar"} className="mt-6 inline-block rounded-full bg-laranja-500 px-8 py-3.5 font-bold text-marca-900 hover:bg-laranja-400">
+          Começar a 1ª aula agora
+        </a>
       </AvisoVisivel>
     );
   }
