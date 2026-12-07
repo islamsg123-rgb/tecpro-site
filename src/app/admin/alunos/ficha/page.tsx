@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cursosDoAluno } from "@/lib/area-aluno";
 import { situacaoCertificado, type EstadoCertificado } from "@/lib/certificados";
-import { atividadesDoAluno, obterAluno, obterConfigLoja, saldoCreditos } from "@/lib/dados";
+import { atividadesDoAluno, certificadosDoEmail, obterAluno, obterConfigLoja, saldoCreditos } from "@/lib/dados";
 import { linkEmitirCertificado, linkWhatsapp, mensagemCertificado } from "@/lib/whatsapp-certificado";
 import { BotaoWhatsCertificado } from "@/components/admin/BotaoWhatsCertificado";
 import { chaveChamada, listarChamadasCertificado } from "@/lib/whatsapp-chamadas";
@@ -20,7 +20,7 @@ import { ESTADOS } from "@/lib/estados";
 import { DIAS_PARA_INATIVO } from "@/lib/painel-resumo";
 import { TabelaVendas } from "@/components/admin/TabelaVendas";
 import { EtiquetaAluno } from "@/components/admin/Blocos";
-import { adicionarCursoAluno, removerCursoAluno, salvarDadosAlunoAcao, excluirAlunoAcao, liberarAulaAluno, desfazerAulaLiberada } from "../../acoes";
+import { adicionarCursoAluno, corrigirNomeCertificadoAcao, removerCursoAluno, salvarDadosAlunoAcao, excluirAlunoAcao, liberarAulaAluno, desfazerAulaLiberada } from "../../acoes";
 import { aulasLiberadasDoAluno, type AulaLiberada } from "@/lib/dados/aulas-liberadas";
 import { situacaoDaAula, type SituacaoAula } from "@/lib/regras-aula";
 import { AvisoVisivel } from "@/components/AvisoVisivel";
@@ -43,6 +43,12 @@ type Props = { searchParams: Promise<{ email?: string; salvo?: string; erro?: st
 
 const avisos: Record<string, [string, boolean]> = {
   "salvo:dados": ["Dados salvos.", true],
+  "salvo:cert-nome": ["Nome corrigido no cadastro e no certificado. O código de validação continua o mesmo; o PDF e a página de validação já mostram o nome novo.", true],
+  "salvo:cert-email": ["Nome corrigido no cadastro e no certificado, e o PDF corrigido foi enviado para o e-mail do aluno. O código de validação continua o mesmo.", true],
+  "salvo:cert-sem-email": ["Nome corrigido no certificado, mas o e-mail com o PDF não saiu. Use o botão Baixar PDF abaixo e mande pelo WhatsApp, ou tente reenviar de novo.", false],
+  "salvo:cert-erro": ["Os dados foram salvos, mas não deu para corrigir o nome no certificado agora. Tente de novo na seção Certificados emitidos.", false],
+  "erro:cert-erro": ["Não deu para corrigir o nome no certificado agora. Tente de novo em instantes.", false],
+  "erro:cert-sem-nome": ["Preencha o nome do aluno em Dados do aluno e salve antes.", false],
   "salvo:curso": ["Curso liberado para o aluno.", true],
   "salvo:removido": ["Curso removido. O aluno não vê mais esse curso (dá para devolver abaixo).", true],
   "salvo:devolvido": ["Curso devolvido ao aluno.", true],
@@ -103,6 +109,7 @@ export default async function Ficha({ searchParams }: Props) {
     cursosRetiradosPeloPrazo(email),
     aceitesDoAluno(email).catch(() => null),
   ]);
+  const emitidos = await certificadosDoEmail(email).catch(() => null);
   const pesquisas = pesquisasTodas.filter((p) => p.email === email);
   // Mais avançados primeiro; empate: o que teve atividade mais recente.
   const ultimaNo = (id: string) => atividades.find((x) => x.cursoId === id)?.quando ?? "";
@@ -129,7 +136,8 @@ export default async function Ficha({ searchParams }: Props) {
   const pagos = (pagamentos ?? []).filter((p) => p.situacao === "pago");
   const avisoGeral = params.salvo ? avisos[`salvo:${params.salvo}`] : params.erro ? avisos[`erro:${params.erro}`] : null;
   // Aviso de liberar/desfazer aula aparece dentro do cartão do curso, não no topo.
-  const aviso = params.curso ? null : avisoGeral;
+  const doCertificado = String(params.salvo ?? params.erro ?? "").startsWith("cert-");
+  const aviso = params.curso || doCertificado ? null : avisoGeral;
   const avisoCurso = params.curso ? avisoGeral : null;
   const campo = "mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-normal";
   const funcionario = await obterFuncionario(email).catch(() => null);
@@ -208,6 +216,19 @@ export default async function Ficha({ searchParams }: Props) {
       <form action={salvarDadosAlunoAcao} className="mt-4 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 text-sm sm:grid-cols-2">
         <input type="hidden" name="email" value={email} />
         <label className="font-semibold text-marca-900">Nome<input name="nome" defaultValue={registro?.nome ?? nome} disabled={!registro} className={campo} /></label>
+        {registro && emitidos && emitidos.length > 0 && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-marca-900 sm:col-span-2">
+            <label className="flex items-start gap-2 font-semibold">
+              <input type="checkbox" name="corrigirCertificados" className="mt-0.5 size-4 accent-laranja-500" />
+              <span>Corrigir o nome também {emitidos.length === 1 ? "no certificado já emitido" : `nos ${emitidos.length} certificados já emitidos`}</span>
+            </label>
+            <label className="mt-2 flex items-start gap-2 pl-6">
+              <input type="checkbox" name="reenviarCertificados" defaultChecked className="mt-0.5 size-4 accent-laranja-500" />
+              <span>Mandar o certificado corrigido (PDF) para o e-mail do aluno</span>
+            </label>
+            <p className="mt-2 pl-6 text-slate-600">Marque só quando o aluno pedir a correção. O código de validação continua o mesmo e nada é cobrado de novo.</p>
+          </div>
+        )}
         <label className="font-semibold text-marca-900">E-mail (login)<input value={email} readOnly className={`${campo} bg-slate-50`} /></label>
         <label className="font-semibold text-marca-900">CPF<input name="cpf" defaultValue={cpf} disabled={!registro} className={campo} /></label>
         <label className="font-semibold text-marca-900">Telefone / WhatsApp<input name="telefone" defaultValue={telefone} disabled={!registro} className={campo} /></label>
@@ -246,6 +267,44 @@ export default async function Ficha({ searchParams }: Props) {
           ultimoLogin={senha.ultimoLogin ? dataHoraBR(senha.ultimoLogin) : null}
           historico={senha.historico.map((h) => ({ quando: dataHoraBR(h.quando), texto: `${nomeMudanca[h.tipo] ?? h.tipo} · por ${h.quem}` }))}
         />
+      )}
+
+      {emitidos && emitidos.length > 0 && (
+        <>
+          <h2 id="certificados" className="mt-10 scroll-mt-24 text-xl font-bold text-marca-900">Certificados emitidos</h2>
+          {!params.curso && doCertificado && avisoGeral && (
+            <AvisoVisivel className={`mt-4 rounded-2xl border p-4 text-sm ${avisoGeral[1] ? "border-green-200 bg-green-50 text-green-800" : "border-red-200 bg-red-50 text-red-700"}`}>{avisoGeral[0]}</AvisoVisivel>
+          )}
+          <ul className="mt-4 grid gap-3 md:grid-cols-2">
+            {emitidos.map((c) => {
+              const nomeCadastro = (registro?.nome ?? "").replace(/\s+/g, " ").trim();
+              const diferente = Boolean(nomeCadastro) && nomeCadastro.toLowerCase() !== c.nomeAluno.toLowerCase();
+              return (
+                <li key={c.codigo} className="rounded-2xl border border-slate-200 bg-white p-4 text-sm">
+                  <p className="font-bold text-marca-900">{c.cursoNome}</p>
+                  <p className="mt-1 text-slate-500">Emitido em {dataBR(c.emitidoEm)} · <Link href={`/validar/${c.codigo}`} className="font-mono text-marca-700 underline">{c.codigo}</Link></p>
+                  <p className="mt-3 text-xs text-slate-500">Nome que aparece no certificado</p>
+                  <p className="font-semibold text-marca-900">{c.nomeAluno}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <a href={`/certificados/${c.codigo}/pdf`} target="_blank" rel="noopener" className="rounded-full border border-slate-300 px-4 py-1.5 text-xs font-semibold text-marca-900 hover:bg-slate-50">Baixar PDF</a>
+                  </div>
+                  {diferente && (
+                    <form action={corrigirNomeCertificadoAcao} className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+                      <input type="hidden" name="email" value={email} />
+                      <input type="hidden" name="codigo" value={c.codigo} />
+                      <p>O nome no cadastro está diferente: <strong>{nomeCadastro}</strong></p>
+                      <label className="mt-2 flex items-start gap-2">
+                        <input type="checkbox" name="reenviar" defaultChecked className="mt-0.5 size-4 accent-laranja-500" />
+                        <span>Mandar o certificado corrigido (PDF) para o e-mail do aluno</span>
+                      </label>
+                      <button className="mt-2 rounded-full bg-laranja-500 px-4 py-1.5 font-semibold text-white hover:bg-laranja-600">Usar o nome do cadastro no certificado</button>
+                    </form>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
 
       <h2 id="cursos" className="mt-10 scroll-mt-24 text-xl font-bold text-marca-900">Cursos</h2>

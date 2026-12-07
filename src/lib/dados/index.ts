@@ -278,6 +278,34 @@ export async function certificadoPorCodigo(codigo: string): Promise<Certificado 
   return data ? daLinha(data as LinhaCert) : null;
 }
 
+/** Todos os certificados já emitidos de um aluno (mais novos primeiro). */
+export async function certificadosDoEmail(emailAluno: string): Promise<Certificado[]> {
+  const email = norm(emailAluno);
+  if (bancoEmDemonstracao) {
+    return Array.from(certs().values()).filter((c) => c.email === email).sort((a, b) => b.emitidoEm.localeCompare(a.emitidoEm));
+  }
+  const { data, error } = await db().from("certificados").select("*").eq("email", email).order("emitido_em", { ascending: false });
+  if (error) throw error;
+  return (data as LinhaCert[]).map(daLinha);
+}
+
+/**
+ * Corrige o nome impresso nos certificados já emitidos do aluno (correção pedida ao suporte).
+ * Código de validação, curso, carga horária e data continuam os mesmos. Devolve os certificados atualizados.
+ */
+export async function corrigirNomeCertificados(emailAluno: string, nome: string, codigos?: string[]): Promise<Certificado[]> {
+  const email = norm(emailAluno);
+  const alvo = (await certificadosDoEmail(email)).filter((c) => !codigos || codigos.includes(c.codigo));
+  if (!alvo.length) return [];
+  if (bancoEmDemonstracao) {
+    for (const c of alvo) certs().set(c.codigo, { ...c, nomeAluno: nome });
+  } else {
+    const { error } = await db().from("certificados").update({ nome_aluno: nome }).eq("email", email).in("codigo", alvo.map((c) => c.codigo));
+    if (error) throw error;
+  }
+  return alvo.map((c) => ({ ...c, nomeAluno: nome }));
+}
+
 /** Grava o certificado. Se o aluno já tinha um para esse curso, devolve o existente. */
 export async function gravarCertificado(c: Certificado): Promise<Certificado> {
   const existente = await certificadoDoAluno(c.email, c.cursoId);

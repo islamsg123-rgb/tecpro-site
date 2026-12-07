@@ -1,7 +1,7 @@
 import { certificadoPorCodigo } from "@/lib/dados";
 import { nomeArquivoCertificado, pdfDoCertificado } from "@/lib/certificado-arquivo";
 
-/** PDF do certificado. O código é longo e aleatório; os mesmos dados já aparecem na página pública de validação. */
+/** PDF do certificado (sem guardar no navegador: se o nome for corrigido, o próximo download já sai certo). O código é longo e aleatório; os mesmos dados já aparecem na página pública de validação. */
 export async function GET(_req: Request, { params }: { params: Promise<{ codigo: string }> }) {
   const { codigo } = await params;
   const cert = await certificadoPorCodigo(codigo);
@@ -12,7 +12,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ codigo:
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `inline; filename="${nomeArquivoCertificado(cert)}"`,
-      "Cache-Control": "private, max-age=3600",
+      "Cache-Control": "private, no-cache",
     },
   });
 }
