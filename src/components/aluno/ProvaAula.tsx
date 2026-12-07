@@ -23,8 +23,8 @@ async function corrigirComAviso(anterior: EstadoProva, f: FormData): Promise<Est
 }
 
 export function ProvaAula({
-  slug, aulaId, perguntas, jaAprovado = false, onAprovado,
-}: { slug: string; aulaId: string; perguntas: PerguntaPublica[]; jaAprovado?: boolean; onAprovado?: () => void }) {
+  slug, aulaId, perguntas, jaAprovado = false, onAprovado, faltaVideo = false,
+}: { slug: string; aulaId: string; perguntas: PerguntaPublica[]; jaAprovado?: boolean; onAprovado?: () => void; faltaVideo?: boolean }) {
   const [estado, enviar, enviando] = useActionState(corrigirComAviso, null);
   const [tentativa, setTentativa] = useState(0);
   const [descartado, setDescartado] = useState<EstadoProva>(null);
@@ -32,10 +32,13 @@ export function ProvaAula({
   // Falha de conexão: mostra o aviso e mantém as respostas marcadas para o aluno só clicar em Corrigir de novo.
   const falha = atual && "erro" in atual ? atual : null;
   const r = atual && !("erro" in atual) ? atual : null;
-  const aprovado = r ? r.acertos === r.total : false;
+  const aprovado = r ? r.aprovado : false;
+  // Mesma regra do servidor (src/lib/provas.ts): mais de 10 perguntas passa com 70%.
+  const minimo = perguntas.length > 10 ? Math.ceil(0.7 * perguntas.length) : perguntas.length;
+  const regra = minimo === perguntas.length ? "acertar todas" : `acertar pelo menos ${minimo} de ${perguntas.length} (70%)`;
   const marcadas = r?.respostas ?? falha?.respostas;
   useEffect(() => {
-    if (estado && !("erro" in estado) && estado.acertos === estado.total) onAprovado?.();
+    if (estado && !("erro" in estado) && estado.aprovado) onAprovado?.();
   }, [estado, onAprovado]);
 
   return (
@@ -43,7 +46,7 @@ export function ProvaAula({
       <h2 className="text-xl font-extrabold text-marca-900">Prova da aula</h2>
       <p className="mt-1 text-sm text-slate-500">
         {perguntas.length === 1 ? "1 pergunta" : `${perguntas.length} perguntas`}. Escolha uma alternativa em cada uma e clique em Corrigir.
-        {jaAprovado ? " Você já acertou todas as questões desta prova." : " Para liberar a próxima aula, é preciso acertar todas."}
+        {jaAprovado ? " Você já foi aprovado nesta prova." : ` Para liberar a próxima aula, é preciso ${regra}.`}
       </p>
 
       {falha && (
@@ -52,7 +55,7 @@ export function ProvaAula({
 
       {r && (
         <div className={`mt-5 rounded-2xl p-4 font-semibold ${aprovado ? "bg-green-50 text-green-800" : "bg-amber-50 text-amber-900"}`}>
-          Você acertou {r.acertos} de {r.total}. {aprovado ? "Muito bem! Prova aprovada." : "Para liberar a próxima aula você precisa acertar todas. Reveja a aula e refaça a prova."}
+          Você acertou {r.acertos} de {r.total}. {aprovado ? (faltaVideo ? "Muito bem! Prova aprovada. Agora falta só assistir a pelo menos 80% do vídeo da aula." : "Muito bem! Prova aprovada. Clique no botão abaixo para ir à próxima aula.") : `Para liberar a próxima aula você precisa ${regra}. Reveja a aula e refaça a prova.`}
         </div>
       )}
 
