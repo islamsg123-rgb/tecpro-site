@@ -11,10 +11,10 @@ import {
   salvarDepoimento, salvarFuncionario, type Secao, dadosExtrasAluno, definirCursoRemovido, salvarDadosAluno, obterFuncionario,
 } from "@/lib/dados/painel";
 import { excluirAluno } from "@/lib/dados/excluir-aluno";
-import { certificadoDoAluno, definirAulaConcluida, esquecerContasDoPainel, obterAluno } from "@/lib/dados";
+import { certificadoDoAluno, corrigirNomeCertificados, definirAulaConcluida, esquecerContasDoPainel, obterAluno } from "@/lib/dados";
 import { cursosDoAluno } from "@/lib/area-aluno";
-import { situacaoCertificado } from "@/lib/certificados";
-import { lembrarDeComprar } from "@/lib/lembrete-certificado";
+import { limparNome, situacaoCertificado } from "@/lib/certificados";
+import { enviarCertificadoPorEmail, lembrarDeComprar } from "@/lib/lembrete-certificado";
 import { registrarAulaLiberada, registrarLiberacaoDesfeita } from "@/lib/dados/aulas-liberadas";
 import { clientePorEmail, cobrancaParaLiberacao, pagamentoEmSimulacao } from "@/lib/pagamentos";
 import { liberarAcesso } from "@/lib/pagamentos/liberacao";
@@ -283,15 +283,17 @@ export async function excluirDepoimento(f: FormData) {
 const ficha = (email: string, q = "") => `/admin/alunos/ficha?email=${encodeURIComponent(email)}${q ? `&${q}` : ""}`;
 
 export async function salvarDadosAlunoAcao(f: FormData) {
-  await exigirAdmin("alunos");
+  const quem = await exigirAdmin("alunos");
   const email = String(f.get("email") ?? "").trim().toLowerCase();
   const cpf = soDigitos(String(f.get("cpf") ?? ""));
   const telefone = soDigitos(String(f.get("telefone") ?? ""));
   if (cpf && !cpfValido(cpf)) redirect(ficha(email, "erro=cpf#dados"));
   if (telefone && !telefoneValido(telefone)) redirect(ficha(email, "erro=telefone#dados"));
+  const nome = String(f.get("nome") ?? "").replace(/\s+/g, " ").trim().slice(0, 100) || null;
+  let erro: string | null = null;
   try {
     await salvarDadosAluno(email, {
-      nome: String(f.get("nome") ?? "").trim().slice(0, 100) || null,
+      nome,
       cpf: cpf || null,
       telefone: telefone || null,
       observacoes: String(f.get("observacoes") ?? "").trim().slice(0, 2000) || null,
@@ -299,10 +301,51 @@ export async function salvarDadosAlunoAcao(f: FormData) {
       estado: estadoValido(String(f.get("estado") ?? "")) ? String(f.get("estado")) : null,
     });
   } catch (e) {
-    redirect(ficha(email, `erro=${e instanceof Error && e.message === "colunas" ? "colunas" : "banco"}#dados`));
+    erro = e instanceof Error && e.message === "colunas" ? "colunas" : "banco";
+  }
+  // Nome salvo (o erro "colunas" ainda salva o nome): corrige também os certificados, se foi pedido.
+  let resultado = "";
+  if (erro !== "banco" && nome && f.get("corrigirCertificados")) {
+    resultado = await atualizarNomeNosCertificados(email, nome, Boolean(f.get("reenviarCertificados")), quem.email);
   }
   revalidatePath("/admin/alunos");
-  redirect(ficha(email, "salvo=dados#dados"));
+  if (erro) redirect(ficha(email, `erro=${erro}#dados`));
+  redirect(ficha(email, resultado ? `salvo=${resultado}#certificados` : "salvo=dados#dados"));
+}
+
+/** Põe o nome no(s) certificado(s) já emitido(s) e, se pedido, manda o PDF corrigido por e-mail. Devolve o código do aviso. */
+async function atualizarNomeNosCertificados(email: string, nome: string, reenviar: boolean, quem: string, codigos?: string[]): Promise<string> {
+  const nomeCert = limparNome(nome);
+  let corrigidos: Awaited<ReturnType<typeof corrigirNomeCertificados>>;
+  try {
+    corrigidos = await corrigirNomeCertificados(email, nomeCert, codigos);
+  } catch {
+    return "cert-erro";
+  }
+  if (!corrigidos.length) return "dados";
+  await registrarEventoMatricula(
+    "nome no certificado", true,
+    `${corrigidos.map((c) => c.codigo).join(", ")}: nome corrigido para "${nomeCert}" por ${quem}`,
+  ).catch(() => undefined);
+  if (!reenviar) return "cert-nome";
+  try {
+    for (const c of corrigidos) await enviarCertificadoPorEmail(c, true);
+  } catch {
+    return "cert-sem-email";
+  }
+  return "cert-email";
+}
+
+/** Botão da seção "Certificados emitidos": usa o nome do cadastro no certificado. */
+export async function corrigirNomeCertificadoAcao(f: FormData) {
+  const quem = await exigirAdmin("alunos");
+  const email = String(f.get("email") ?? "").trim().toLowerCase();
+  const codigo = String(f.get("codigo") ?? "");
+  const nome = (await obterAluno(email))?.nome?.trim();
+  if (!nome) redirect(ficha(email, "erro=cert-sem-nome#certificados"));
+  const r = await atualizarNomeNosCertificados(email, nome, Boolean(f.get("reenviar")), quem.email, codigo ? [codigo] : undefined);
+  revalidatePath("/admin/alunos");
+  redirect(ficha(email, `${r === "cert-erro" ? "erro" : "salvo"}=${r}#certificados`));
 }
 
 /** Libera um curso para o aluno (cria na Escola Avançada, se for o caso, e vincula). */
