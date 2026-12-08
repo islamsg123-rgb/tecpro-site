@@ -1,6 +1,6 @@
 import "server-only";
-import { getCursos, getModulos } from "./cursos";
-import { listarAlunos, listarCertificados, todasAsLinhasDeProgresso, type LinhaProgresso } from "./dados";
+import { getCursos, quantasAulas } from "./cursos";
+import { listarAlunos, listarCertificados, progressoPorAlunoCurso } from "./dados";
 import { diasDesde } from "./dias";
 
 /**
@@ -54,36 +54,20 @@ export const FILTROS: { id: Filtro; rotulo: string; dica: string }[] = [
   { id: "parados", rotulo: `Parados (${DIAS_PARADO}+ dias)`, dica: `Têm curso não terminado e não estudam há ${DIAS_PARADO} dias ou mais. Precisam de um empurrão.` },
 ];
 
-/** Tira as linhas gravadas pelo "Modo teste" (mesmo horário da linha "#teste" do curso). */
-function semModoTeste(linhas: LinhaProgresso[]): LinhaProgresso[] {
-  const teste = new Set(linhas.filter((l) => l.aulaId === "#teste").map((l) => `${l.email}|${l.cursoId}|${l.quando}`));
-  if (!teste.size) return linhas.filter((l) => l.aulaId !== "#teste");
-  return linhas.filter((l) => l.aulaId !== "#teste" && !teste.has(`${l.email}|${l.cursoId}|${l.quando}`));
-}
-
 const PESO: Record<SituacaoCurso, number> = { quase: 0, concluido_sem_certificado: 1, andamento: 2, concluido_com_certificado: 3 };
 
 export async function calcularProgresso(): Promise<ProgressoAluno[]> {
-  const [brutas, alunos, certificados, catalogo] = await Promise.all([
-    todasAsLinhasDeProgresso(),
+  const [porCurso, alunos, certificados, catalogo] = await Promise.all([
+    progressoPorAlunoCurso(),
     listarAlunos(50_000),
     listarCertificados(20000).catch(() => []),
     getCursos().catch(() => []),
   ]);
-  const linhas = semModoTeste(brutas);
   const nomes = new Map(alunos.map((a) => [a.email, a.nome]));
   const nomesCursos = new Map(catalogo.map((c) => [c.id, c.nome]));
   const comCertificado = new Set(certificados.map((c) => `${c.email}|${c.cursoId}`));
 
-  // Por aluno e curso: aulas concluídas (sem "#") e última atividade (qualquer linha).
-  const porCurso = new Map<string, { feitas: Set<string>; ultima: string }>();
-  for (const l of linhas) {
-    const k = `${l.email}|${l.cursoId}`;
-    let c = porCurso.get(k);
-    if (!c) porCurso.set(k, (c = { feitas: new Set(), ultima: "" }));
-    if (!l.aulaId.includes("#")) c.feitas.add(l.aulaId);
-    if (l.quando > c.ultima) c.ultima = l.quando;
-  }
+  // Por aluno e curso: aulas concluídas (sem "#") e última atividade — o banco já manda resumido.
 
   // Total de aulas de cada curso que aparece no progresso.
   const idsCursos = Array.from(new Set(Array.from(porCurso.keys(), (k) => k.split("|")[1])));
@@ -91,8 +75,7 @@ export async function calcularProgresso(): Promise<ProgressoAluno[]> {
   for (let i = 0; i < idsCursos.length; i += 8) {
     await Promise.all(
       idsCursos.slice(i, i + 8).map(async (id) => {
-        const mods = await getModulos(id).catch(() => []);
-        totais.set(id, mods.reduce((s, m) => s + m.aulas.length, 0));
+        totais.set(id, await quantasAulas(id));
       }),
     );
   }
@@ -102,7 +85,7 @@ export async function calcularProgresso(): Promise<ProgressoAluno[]> {
     const [email, cursoId] = k.split("|");
     const total = totais.get(cursoId) ?? 0;
     if (!total) continue; // curso que não existe mais na Escola Avançada
-    const feitas = Math.min(c.feitas.size, total);
+    const feitas = Math.min(c.aulas.size, total);
     const pct = Math.floor((feitas / total) * 100);
     const situacao: SituacaoCurso =
       feitas >= total
