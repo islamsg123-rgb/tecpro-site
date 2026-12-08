@@ -67,6 +67,73 @@ export async function enviarEmail(e: {
   return r?.id ?? null;
 }
 
+export interface EmailDoLote {
+  para: string; assunto: string; html: string; texto: string; cabecalhos?: Record<string, string>;
+  tipo?: TipoEmail; curso?: string | null; campanha?: string;
+}
+
+/**
+ * Manda vários e-mails de uma vez (até 100 por chamada ao Resend), sem anexo e sem agendamento.
+ * Um envio por vez fica preso no limite do Resend (2 chamadas por segundo); em lote, 300 e-mails saem em poucos segundos.
+ * Devolve, na mesma ordem, o id do Resend de cada e-mail ou o erro dele.
+ * Se o Resend recusar o lote inteiro, manda aquele lote um por um (como antes), até `prazo` (horário em ms).
+ */
+export async function enviarEmailsEmLote(lista: EmailDoLote[], prazo = Infinity): Promise<({ id: string | null } | { erro: string } | null)[]> {
+  if (!CHAVE) throw new Error("RESEND_API_KEY não configurada na Vercel: e-mail não enviado");
+  const out: ({ id: string | null } | { erro: string } | null)[] = lista.map(() => null);
+  for (let i = 0; i < lista.length; i += 100) {
+    if (Date.now() > prazo) break;
+    const lote = lista.slice(i, i + 100);
+    const corpo = lote.map((e) => {
+      const campanha = e.campanha ?? (e.tipo ? CAMPANHA_DO_TIPO[e.tipo] : undefined);
+      return {
+        from: REMETENTE, to: [e.para], subject: e.assunto, html: campanha ? marcarLinksDoEmail(e.html, campanha) : e.html, text: e.texto,
+        ...(e.cabecalhos ? { headers: e.cabecalhos } : {}),
+      };
+    });
+    let ids: (string | null)[] | null = null;
+    let falha = "";
+    try {
+      const resp = await fetch("https://api.resend.com/emails/batch", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${CHAVE}`, "Content-Type": "application/json" },
+        body: JSON.stringify(corpo),
+        cache: "no-store",
+      });
+      if (resp.ok) {
+        const r = (await resp.json().catch(() => null)) as { data?: { id?: string }[] } | null;
+        ids = lote.map((_, j) => r?.data?.[j]?.id ?? null);
+      } else {
+        falha = `HTTP ${resp.status}: ${(await resp.text()).slice(0, 200)}`;
+      }
+    } catch (err) {
+      falha = (err as Error).message;
+    }
+    if (ids) {
+      const certos = ids;
+      await Promise.all(lote.map((e, j) => {
+        out[i + j] = { id: certos[j] };
+        return anotarEmail({ resendId: certos[j], para: e.para, tipo: e.tipo ?? "outro", assunto: e.assunto, curso: e.curso, status: "enviado" });
+      }));
+      // Respeita o limite do Resend entre uma chamada e outra.
+      await new Promise((ok) => setTimeout(ok, 600));
+      continue;
+    }
+    console.error("[email] lote recusado, mandando um por um:", falha);
+    for (let j = 0; j < lote.length; j++) {
+      if (Date.now() > prazo) break;
+      const comecou = Date.now();
+      try {
+        out[i + j] = { id: await enviarEmail(lote[j]) };
+      } catch (err) {
+        out[i + j] = { erro: (err as Error).message };
+      }
+      await new Promise((ok) => setTimeout(ok, Math.max(0, 550 - (Date.now() - comecou))));
+    }
+  }
+  return out;
+}
+
 /** Nome do e-mail nos links, quando quem envia não diz (lembretes dizem a etapa: "lembrete-1"...). */
 const CAMPANHA_DO_TIPO: Partial<Record<TipoEmail, string>> = {
   boas_vindas: "boas-vindas",

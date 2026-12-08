@@ -18,7 +18,7 @@ async function lerTudo(
 import { getCursos, getModulos } from "./cursos";
 import { listarCarrinhos } from "./dados/carrinhos";
 import { telefonesDemonstracao } from "./dados/painel";
-import { emailConfigurado, emailLembrete, emailNuncaComecou, enviarEmail } from "./email";
+import { emailConfigurado, emailLembrete, emailNuncaComecou, enviarEmailsEmLote } from "./email";
 import { SITE_OFICIAL } from "./site";
 import { diasDesde } from "./dias";
 import { titulosLocais } from "./conteudo-escola";
@@ -636,53 +636,72 @@ async function rodada(base: string): Promise<ResultadoRodada> {
     ultimoParadoDoCurso.set(k, Math.max(ultimoParadoDoCurso.get(k) ?? 0, new Date(h.enviadoEm).getTime()));
   }
 
-  // Um e-mail por pessoa por rodada, e no máximo um a cada 2 dias.
+  // Quem pode receber hoje, e qual e-mail da sequência.
+  const pode = (p: Envio): number => {
+    if (sairam.has(p.email) || (p.email === EMAIL_DEMO && !bancoEmDemonstracao)) return 0;
+    const etapa = etapaPara(p.dias, cfg, p.tipo);
+    if (!etapa) return 0;
+    if (jaFoi.has(chaveEnvio(p.tipo, p.email, p.cursoId, etapa, p.referencia))) return 0;
+    // Quem volta a estudar e para de novo recomeça a sequência, mas o 1º e-mail não se repete em menos de 7 dias.
+    if (p.tipo === "parado" && etapa === 1 && Date.now() - (ultimoParadoDoCurso.get(`${p.email}|${p.cursoId}`) ?? 0) < DIAS_SEM_REPETIR_PRIMEIRO * DIA) return 0;
+    if (p.tipo === "nunca" && etapa > NUNCA_SEM_ABRIR_APOS && etapa < QTD_NUNCA && aberturas?.rastreioAtivo) {
+      const a = aberturas.porPessoa.get(`${p.email}|${p.cursoNome}`);
+      if (a && a.enviados >= NUNCA_SEM_ABRIR_APOS && !a.abertos) return 0;
+    }
+    if (Date.now() - (ultimoPorAluno.get(p.email) ?? 0) < 2 * DIA - 3_600_000) return 0;
+    return etapa;
+  };
+
+  // Ordem justa: primeiro quem já está no meio da sequência (2º e-mail em diante, dos dois grupos),
+  // depois os 1ºs e-mails alternando "parou no meio" e "nunca começou". Antes, os 1ºs e-mails de quem
+  // parou ontem (centenas por dia) ocupavam a rodada toda e os outros nunca saíam.
+  const comEtapa = fila.map((p) => ({ p, etapa: pode(p) })).filter((x) => x.etapa > 0);
+  const seguintes = comEtapa.filter((x) => x.etapa > 1);
+  const primeirosParado = comEtapa.filter((x) => x.etapa === 1 && x.p.tipo === "parado");
+  const primeirosNunca = comEtapa.filter((x) => x.etapa === 1 && x.p.tipo === "nunca");
+  const ordem = [...seguintes];
+  for (let i = 0; i < Math.max(primeirosParado.length, primeirosNunca.length); i++) {
+    if (primeirosNunca[i]) ordem.push(primeirosNunca[i]);
+    if (primeirosParado[i]) ordem.push(primeirosParado[i]);
+  }
+
+  // Um e-mail por pessoa por rodada, até o máximo do dia.
   const vistos = new Set<string>();
-  const inicio = Date.now();
-  for (const p of fila) {
-    if (r.enviados + r.erros >= cfg.maximoPorDia) {
+  const escolhidos: { p: Envio; etapa: number }[] = [];
+  for (const x of ordem) {
+    if (vistos.has(x.p.email)) continue;
+    if (escolhidos.length >= cfg.maximoPorDia) {
       r.pulados.push(`Limite de ${cfg.maximoPorDia} e-mails por dia atingido; o resto fica para amanhã.`);
       break;
     }
-    // A rodada inteira (com os e-mails do certificado depois) precisa caber em 5 minutos na Vercel.
-    if (Date.now() - inicio > TEMPO_MAXIMO_ENVIO) {
-      r.pulados.push(`Tempo da rodada esgotado depois de ${r.enviados + r.erros} e-mails; o resto fica para amanhã.`);
-      break;
-    }
-    if (vistos.has(p.email) || sairam.has(p.email) || (p.email === EMAIL_DEMO && !bancoEmDemonstracao)) continue;
-    const etapa = etapaPara(p.dias, cfg, p.tipo);
-    if (!etapa) continue;
-    if (jaFoi.has(chaveEnvio(p.tipo, p.email, p.cursoId, etapa, p.referencia))) continue;
-    // Quem volta a estudar e para de novo recomeça a sequência, mas o 1º e-mail não se repete em menos de 7 dias.
-    if (p.tipo === "parado" && etapa === 1 && Date.now() - (ultimoParadoDoCurso.get(`${p.email}|${p.cursoId}`) ?? 0) < DIAS_SEM_REPETIR_PRIMEIRO * DIA) continue;
-    if (p.tipo === "nunca" && etapa > NUNCA_SEM_ABRIR_APOS && etapa < QTD_NUNCA && aberturas?.rastreioAtivo) {
-      const a = aberturas.porPessoa.get(`${p.email}|${p.cursoNome}`);
-      if (a && a.enviados >= NUNCA_SEM_ABRIR_APOS && !a.abertos) continue;
-    }
-    if (Date.now() - (ultimoPorAluno.get(p.email) ?? 0) < 2 * DIA - 3_600_000) continue;
-    vistos.add(p.email);
-
-    const comecou = Date.now();
-    const email = p.montar(etapa);
-    let status: "enviado" | "erro" = "enviado";
-    let detalhe: string | null = null;
-    try {
-      await enviarEmail({ para: p.email, ...email, cabecalhos: { "List-Unsubscribe": `<${sair(p.email)}>` }, tipo: p.tipo === "nunca" ? "nunca_comecou" : "lembrete", curso: p.cursoNome,
-        campanha: `${p.tipo === "nunca" ? "nunca-comecou" : "lembrete"}-${etapa}` });
-      r.enviados++;
-    } catch (e) {
-      status = "erro";
-      detalhe = e instanceof Error ? e.message : String(e);
-      r.erros++;
-      r.detalhes.push(`${p.email}: ${detalhe}`);
-    }
-    await registrar({
-      tipo: p.tipo, email: p.email, nome: p.nome, cursoId: p.cursoId, cursoNome: p.cursoNome, etapa, diasParado: p.dias,
-      progressoPct: p.pct, ultimaAtividade: p.referencia, status, detalhe,
-    });
-    // O Resend aceita no máximo 2 e-mails por segundo: espera só o que faltar para dar meio segundo.
-    await new Promise((ok) => setTimeout(ok, Math.max(0, 550 - (Date.now() - comecou))));
+    vistos.add(x.p.email);
+    escolhidos.push(x);
   }
+
+  // Envio em lotes de até 100 (o Resend aceita 2 chamadas por segundo; um por um, a rodada só dava conta de ~300).
+  const prazo = Date.now() + TEMPO_MAXIMO_ENVIO;
+  const montados = escolhidos.map(({ p, etapa }) => ({
+    para: p.email, ...p.montar(etapa), cabecalhos: { "List-Unsubscribe": `<${sair(p.email)}>` },
+    tipo: (p.tipo === "nunca" ? "nunca_comecou" : "lembrete") as "nunca_comecou" | "lembrete", curso: p.cursoNome,
+    campanha: `${p.tipo === "nunca" ? "nunca-comecou" : "lembrete"}-${etapa}`,
+  }));
+  const resultados = await enviarEmailsEmLote(montados, prazo);
+  let faltou = 0;
+  const registros: Omit<RegistroLembrete, "id" | "enviadoEm">[] = [];
+  for (let i = 0; i < escolhidos.length; i++) {
+    const res = resultados[i];
+    if (!res) { faltou++; continue; }
+    const { p, etapa } = escolhidos[i];
+    const erro = "erro" in res ? res.erro : null;
+    if (erro) { r.erros++; r.detalhes.push(`${p.email}: ${erro}`); } else r.enviados++;
+    registros.push({
+      tipo: p.tipo, email: p.email, nome: p.nome, cursoId: p.cursoId, cursoNome: p.cursoNome, etapa, diasParado: p.dias,
+      progressoPct: p.pct, ultimaAtividade: p.referencia, status: erro ? "erro" : "enviado", detalhe: erro,
+    });
+  }
+  // Grava o histórico de 20 em 20 (um por um levava muito tempo com centenas de e-mails).
+  for (let i = 0; i < registros.length; i += 20) await Promise.all(registros.slice(i, i + 20).map(registrar));
+  if (faltou) r.pulados.push(`Tempo da rodada esgotado depois de ${r.enviados + r.erros} e-mails; ${faltou} ficam para amanhã.`);
   return r;
 }
 
