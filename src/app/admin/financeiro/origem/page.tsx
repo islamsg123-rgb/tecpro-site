@@ -84,19 +84,33 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
     const atual = primeiraMatricula.get(e);
     if (!atual || c.em < atual.em) primeiraMatricula.set(e, c);
   }
+  const origemDaCobranca = new Map<string, (typeof cadastros)[number]["origem"]>();
   for (const p of certPagos) {
     if (p.pagoEm < inicio) continue;
     const e = p.email.trim().toLowerCase();
     const k = `${e}|${p.cursoId}`;
-    if (origemDaMatricula.has(k)) conta(origemDaMatricula.get(k)).certMatricula++;
-    else if (primeiraMatricula.has(e)) conta(primeiraMatricula.get(e)!.origem).certMatricula++;
+    const origem = origemDaMatricula.has(k) ? origemDaMatricula.get(k) : primeiraMatricula.get(e)?.origem;
+    if (!origemDaMatricula.has(k) && !primeiraMatricula.has(e)) continue;
+    conta(origem).certMatricula++;
+    if (p.cobrancaId) origemDaCobranca.set(p.cobrancaId, origem ?? null);
   }
+  const origemDaVenda = (v: (typeof vendas)[number]) => (origemDaCobranca.has(v.cobrancaId) ? origemDaCobranca.get(v.cobrancaId) ?? null : v.origem ?? null);
+  // Compras: um certificado conta para o lugar da matrícula grátis da pessoa (acima), mesmo que ela tenha pago
+  // por outro navegador. O resto (cursos pagos, quem não fez matrícula grátis) conta pelo lugar de onde veio ao pagar.
   for (const v of vendas) {
-    const x = conta(v.origem);
+    const x = conta(origemDaVenda(v));
     x.compras++;
     x.total += v.valorCentavos ?? 0;
     if (v.item.startsWith("Certificado")) x.certificados++;
     else x.cursosPagos++;
+  }
+  // Certificado pago sem aviso de venda guardado (pago fora do fluxo normal): conta a compra, sem valor.
+  const cobrancasComVenda = new Set(vendas.map((v) => v.cobrancaId));
+  for (const [cobranca, origem] of origemDaCobranca) {
+    if (cobrancasComVenda.has(cobranca)) continue;
+    const x = conta(origem);
+    x.compras++;
+    x.certificados++;
   }
   const semLink = [...contas.entries()]
     .filter(([k, c]) => !chavesSalvas.has(k) && (c.visitas || c.matriculas || c.compras))
@@ -106,7 +120,8 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
 
   // Agrupa por canal (+ anúncio ou não).
   const grupos = new Map<string, { nome: string; email: boolean; qtd: number; total: number; campanhas: Map<string, { qtd: number; total: number }> }>();
-  for (const v of vendas) {
+  for (const v0 of vendas) {
+    const v = { ...v0, origem: origemDaVenda(v0) };
     const chave = v.origem ? `${v.origem.canal}|${v.origem.anuncio ? 1 : 0}` : "nenhuma";
     const g = grupos.get(chave) ?? { nome: v.origem ? nomeOrigem(v.origem) : "Direto ou não identificado", email: v.origem?.canal === "email", qtd: 0, total: 0, campanhas: new Map() };
     g.qtd++;
@@ -123,7 +138,7 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
   }
   const linhas = [...grupos.values()].sort((a, b) => b.total - a.total || b.qtd - a.qtd);
   const total = vendas.reduce((s, v) => s + (v.valorCentavos ?? 0), 0);
-  const identificadas = vendas.filter((v) => v.origem).length;
+  const identificadas = vendas.filter((v) => origemDaVenda(v)).length;
   const melhor = linhas.find((l) => !l.nome.startsWith("Direto"));
 
   const paginas = [
@@ -280,10 +295,9 @@ function CartaoLink({ titulo, subtitulo, c, acoes, discreto }: { titulo: string;
           {compras > 0 && <p className="text-[11px] font-semibold text-emerald-800">{formatarPreco(c?.total ?? 0)}</p>}
         </div>
       </div>
-      {c && c.matriculas > 0 && (
+      {c && c.matriculas > 0 && cadastros > 0 && (
         <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs text-emerald-900">
-          <strong>{c.certMatricula}</strong> {c.certMatricula === 1 ? "certificado pago" : "certificados pagos"} por quem se matriculou por aqui (em qualquer curso)
-          {cadastros > 0 && <> ({((c.certMatricula / cadastros) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} a cada 100 pessoas)</>}, não importa por onde pagou.
+          {((c.certMatricula / cadastros) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} a cada 100 pessoas cadastradas por aqui já pagaram um certificado (de qualquer curso), mesmo pagando por outro navegador.
         </p>
       )}
       {(partes.length > 0 || visitas >= 10) && (
