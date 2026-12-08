@@ -75,11 +75,21 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
   }
   // Certificado pago ligado à matrícula grátis do mesmo aluno e curso: conta para o lugar de onde a pessoa veio
   // quando se MATRICULOU, mesmo que tenha pago depois por outro navegador (ex.: matriculou no Instagram, pagou no Chrome).
+  // Se o certificado é de outro curso (ex.: entrou pelo anúncio no curso A e depois pagou o certificado do curso B),
+  // conta para o lugar da PRIMEIRA matrícula grátis dessa pessoa no período.
   const origemDaMatricula = new Map(cadastros.map((c) => [`${c.email.trim().toLowerCase()}|${c.cursoId}`, c.origem]));
+  const primeiraMatricula = new Map<string, (typeof cadastros)[number]>();
+  for (const c of cadastros) {
+    const e = c.email.trim().toLowerCase();
+    const atual = primeiraMatricula.get(e);
+    if (!atual || c.em < atual.em) primeiraMatricula.set(e, c);
+  }
   for (const p of certPagos) {
     if (p.pagoEm < inicio) continue;
-    const k = `${p.email.trim().toLowerCase()}|${p.cursoId}`;
+    const e = p.email.trim().toLowerCase();
+    const k = `${e}|${p.cursoId}`;
     if (origemDaMatricula.has(k)) conta(origemDaMatricula.get(k)).certMatricula++;
+    else if (primeiraMatricula.has(e)) conta(primeiraMatricula.get(e)!.origem).certMatricula++;
   }
   for (const v of vendas) {
     const x = conta(v.origem);
@@ -272,7 +282,7 @@ function CartaoLink({ titulo, subtitulo, c, acoes, discreto }: { titulo: string;
       </div>
       {c && c.matriculas > 0 && (
         <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs text-emerald-900">
-          <strong>{c.certMatricula}</strong> {c.certMatricula === 1 ? "certificado pago" : "certificados pagos"} por quem se matriculou por aqui
+          <strong>{c.certMatricula}</strong> {c.certMatricula === 1 ? "certificado pago" : "certificados pagos"} por quem se matriculou por aqui (em qualquer curso)
           {cadastros > 0 && <> ({((c.certMatricula / cadastros) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} a cada 100 pessoas)</>}, não importa por onde pagou.
         </p>
       )}
