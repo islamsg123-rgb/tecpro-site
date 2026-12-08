@@ -1,6 +1,6 @@
 import "server-only";
 import { adaptarAula, adaptarCurso } from "./escola-avancada/adapter";
-import { listarAulasRaw, listarCursosRaw } from "./escola-avancada/client";
+import { aulasJaGuardadas, listarAulasRaw, listarCursosRaw } from "./escola-avancada/client";
 import { configuracoesDosCursos, cursosGratuitos } from "./dados";
 import { titulosLocais } from "./conteudo-escola";
 import type { Curso, Modulo } from "./types";
@@ -52,6 +52,19 @@ export async function getModulos(cursoId: string): Promise<Modulo[]> {
     else modulos.push({ nome: aula.modulo, aulas: [aula] });
   }
   return modulos;
+}
+
+/**
+ * Quantas aulas o curso tem, sem esperar a Escola Avançada quando possível (usado nas contas do painel).
+ * 1º a lista que este servidor já buscou; 2º a lista de aulas guardada no site; só então chama a Escola Avançada.
+ */
+export async function quantasAulas(cursoId: string): Promise<number> {
+  const guardadas = aulasJaGuardadas(cursoId);
+  if (guardadas) return guardadas.length;
+  const locais = titulosLocais(cursoId).length;
+  if (locais) return locais;
+  const mods = await getModulos(cursoId).catch(() => []);
+  return mods.reduce((s, m) => s + m.aulas.length, 0);
 }
 
 export { formatarPreco, precoDoCurso } from "./formatar";

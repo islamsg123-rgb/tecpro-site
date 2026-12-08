@@ -809,3 +809,49 @@ export async function todasAsLinhasDeProgresso(): Promise<LinhaProgresso[]> {
   });
   return guardadas.slice();
 }
+
+/** Progresso de um aluno em um curso: aulas concluídas (sem as etapas) e a última atividade (qualquer linha). */
+export interface ProgressoDoPar {
+  aulas: Set<string>;
+  ultima: string;
+}
+
+/**
+ * Progresso de cada "email|curso", já resumido. Usado em Lembretes e Progresso do painel (e no envio dos lembretes).
+ * Rápido: o banco faz a conta (função painel_progresso_pares, 0020_painel_progresso.sql) e manda só o resumo.
+ * Sem a função: lê a tabela inteira e resume aqui. Ignora o que foi marcado pelo antigo "Modo teste".
+ * O resultado é guardado por 60 s e é só para leitura.
+ */
+export async function progressoPorAlunoCurso(): Promise<Map<string, ProgressoDoPar>> {
+  const resumir = (linhas: LinhaProgresso[]) => {
+    const teste = new Set(linhas.filter((l) => l.aulaId === "#teste").map((l) => `${l.email}|${l.cursoId}|${l.quando}`));
+    const out = new Map<string, ProgressoDoPar>();
+    for (const l of linhas) {
+      if (l.aulaId === "#teste" || teste.has(`${l.email}|${l.cursoId}|${l.quando}`)) continue;
+      const k = `${l.email.trim().toLowerCase()}|${l.cursoId}`;
+      let p = out.get(k);
+      if (!p) out.set(k, (p = { aulas: new Set(), ultima: "" }));
+      if (!l.aulaId.includes("#")) p.aulas.add(l.aulaId);
+      if (l.quando && l.quando > p.ultima) p.ultima = l.quando;
+    }
+    return out;
+  };
+  if (bancoEmDemonstracao) return resumir(await todasAsLinhasDeProgresso());
+  return lembrarPainel("progressoPares", async () => {
+    const pronto = await resumoNoBanco<[string, string, string | null, string[] | null][] | null>("painel_progresso_pares");
+    if (!pronto) return resumir(await todasAsLinhasDeProgresso());
+    const out = new Map<string, ProgressoDoPar>();
+    for (const [email, curso, ultima, aulas] of pronto) {
+      const k = `${String(email).trim().toLowerCase()}|${curso}`;
+      const atual = out.get(k);
+      if (atual) {
+        // Mesmo e-mail escrito com maiúsculas diferentes: junta.
+        for (const a of aulas ?? []) atual.aulas.add(String(a));
+        if (ultima && ultima > atual.ultima) atual.ultima = ultima;
+      } else {
+        out.set(k, { aulas: new Set((aulas ?? []).map(String)), ultima: ultima ?? "" });
+      }
+    }
+    return out;
+  });
+}

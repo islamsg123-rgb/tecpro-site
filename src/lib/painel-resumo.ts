@@ -1,6 +1,6 @@
 import "server-only";
 import { financasDaVenda, type TaxasPagamento } from "./taxas";
-import { getCursos, getModulos } from "./cursos";
+import { getCursos, quantasAulas } from "./cursos";
 import { regraDoCertificado } from "./config-certificados";
 import {
   aulasConcluidasPorAlunoCurso, listarCertificados, listarCertificadosPagos, type Certificado,
@@ -98,8 +98,7 @@ export async function listarFormados(): Promise<Formado[]> {
   for (let i = 0; i < idsCursos.length; i += 8) {
     await Promise.all(
       idsCursos.slice(i, i + 8).map(async (id) => {
-        const mods = await getModulos(id).catch(() => []);
-        totais.set(id, mods.reduce((s, m) => s + m.aulas.length, 0));
+        totais.set(id, await quantasAulas(id));
       }),
     );
   }

@@ -145,6 +145,13 @@ export async function listarCursosRaw(): Promise<EACursoRaw[]> {
   return listaSegura<EACursoRaw>("cursos/listar");
 }
 
+/** Aulas do curso já guardadas na memória deste servidor (sem chamar a Escola Avançada). null = não há. */
+export function aulasJaGuardadas(cursoId: string): EAAulaRaw[] | null {
+  if (usandoDadosDeExemplo) return aulasMock[cursoId] ?? [];
+  const g = memoria.get("cursos/aulas|" + JSON.stringify({ curso: cursoId }));
+  return g && g.lista.length ? (g.lista as EAAulaRaw[]) : null;
+}
+
 export async function listarAulasRaw(cursoId: string): Promise<EAAulaRaw[]> {
   if (usandoDadosDeExemplo) return aulasMock[cursoId] ?? [];
   return listaSegura<EAAulaRaw>("cursos/aulas", { curso: cursoId });

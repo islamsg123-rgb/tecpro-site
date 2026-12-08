@@ -1,21 +1,24 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { bancoEmDemonstracao, db, EMAIL_DEMO, listarAlunos } from "./dados";
+import { bancoEmDemonstracao, db, EMAIL_DEMO, lerEmPaginas, listarAlunos, progressoPorAlunoCurso } from "./dados";
 
 /** Lê uma tabela inteira em páginas de 1000 linhas (o Supabase não devolve mais que isso por vez). */
 async function lerTudo(
   consulta: (de: number, ate: number) => PromiseLike<{ data: Record<string, unknown>[] | null; error: { message: string } | null }>,
 ): Promise<Record<string, unknown>[]> {
+  // Pede 4 páginas de 1000 ao mesmo tempo (antes era uma depois da outra) até vir uma página incompleta.
   const out: Record<string, unknown>[] = [];
-  for (let de = 0; de < 1_000_000; de += 1000) {
-    const { data, error } = await consulta(de, de + 999);
-    if (error) throw new Error(error.message);
-    out.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
+  for (let de = 0; de < 1_000_000; de += 4000) {
+    const lote = await Promise.all([0, 1, 2, 3].map((i) => consulta(de + i * 1000, de + i * 1000 + 999)));
+    for (const { data, error } of lote) {
+      if (error) throw new Error(error.message);
+      out.push(...(data ?? []));
+      if (!data || data.length < 1000) return out;
+    }
   }
   return out;
 }
-import { getCursos, getModulos } from "./cursos";
+import { getCursos, getModulos, quantasAulas } from "./cursos";
 import { listarCarrinhos } from "./dados/carrinhos";
 import { telefonesDemonstracao } from "./dados/painel";
 import { emailConfigurado, emailLembrete, emailNuncaComecou, enviarEmailsEmLote } from "./email";
@@ -244,14 +247,16 @@ export async function listarLembretes(dias = 120, limite = 100_000): Promise<{ l
     return { lista: mem().registros.filter((r) => r.enviadoEm >= desde).sort((a, b) => b.enviadoEm.localeCompare(a.enviadoEm)).slice(0, limite), tabelaFaltando: false };
   }
   try {
-    const consulta = () => db().from("lembretes_estudo").select("*").gte("enviado_em", desde).order("enviado_em", { ascending: false }).order("id");
+    const consulta = (contar = false) => db().from("lembretes_estudo").select("*", contar ? { count: "exact" } : undefined)
+      .gte("enviado_em", desde).order("enviado_em", { ascending: false }).order("id");
     let linhas: Record<string, unknown>[];
     if (limite <= 1000) {
       const { data, error } = await consulta().limit(limite);
       if (error) throw error;
       linhas = data ?? [];
     } else {
-      linhas = await lerTudo((de, ate) => consulta().range(de, ate));
+      // Várias páginas de 1000 ao mesmo tempo (antes era uma depois da outra).
+      linhas = await lerEmPaginas<Record<string, unknown>>((de, ate, contar) => consulta(contar).range(de, ate), limite);
     }
     return { lista: linhas.map(daLinha), tabelaFaltando: false };
   } catch {
@@ -369,20 +374,17 @@ async function lerProgresso(): Promise<Progresso> {
       const [email, curso] = k.split("|");
       for (const a of s) somar(email, curso, a, oito);
     }
-  } else {
-    for (let de = 0; de < 500_000; de += 1000) {
-      const { data, error } = await db()
-        .from("progresso").select("email, curso_id, aula_id, concluida_em")
-        .order("email").order("curso_id").order("aula_id").range(de, de + 999);
-      if (error) throw error;
-      for (const r of data ?? []) somar(String(r.email), String(r.curso_id), String(r.aula_id), String(r.concluida_em));
-      if (!data || data.length < 1000) break;
-    }
+    return porPar;
   }
-  return porPar;
+  // Resumo pronto do banco (uma chamada só), guardado por 60 s.
+  return progressoPorAlunoCurso();
 }
 
-export async function cursosParados(minimoDias = 1, progresso?: Progresso): Promise<AlunoParado[]> {
+/**
+ * `rapido` (painel): conta as aulas sem esperar a Escola Avançada e não descobre a próxima aula.
+ * O envio dos e-mails usa o modo completo (precisa do nome da próxima aula).
+ */
+export async function cursosParados(minimoDias = 1, progresso?: Progresso, rapido = false): Promise<AlunoParado[]> {
   const porPar = progresso ?? (await lerProgresso());
 
   const [alunos, cursos, removidos, telefones] = await Promise.all([
@@ -401,6 +403,23 @@ export async function cursosParados(minimoDias = 1, progresso?: Progresso): Prom
   // Total de aulas de cada curso (poucos cursos por vez).
   const totais = new Map<string, { id: string; titulo: string }[]>();
   const ids = Array.from(new Set(candidatos.map((c) => c.cursoId)));
+  if (rapido) {
+    const qtd = new Map(await Promise.all(ids.map(async (id) => [id, await quantasAulas(id)] as const)));
+    const out: AlunoParado[] = [];
+    for (const c of candidatos) {
+      const total = qtd.get(c.cursoId) ?? 0;
+      const feitas = Math.min(c.p.aulas.size, total);
+      if (!total || feitas >= total) continue; // curso sumiu ou concluído
+      const a = aluno.get(c.email)!;
+      out.push({
+        email: c.email, nome: a.nome, telefone: telefones.get(c.email) ?? null,
+        cursoId: c.cursoId, cursoNome: c.curso.nome, cursoSlug: c.curso.slug,
+        feitas, total, pct: Math.round((feitas / total) * 100),
+        ultimaAtividade: c.p.ultima, diasParado: c.dias, proximaAula: null,
+      });
+    }
+    return out.sort((x, y) => x.diasParado - y.diasParado);
+  }
   for (let i = 0; i < ids.length; i += 8) {
     await Promise.all(ids.slice(i, i + 8).map(async (id) => {
       const mods = await getModulos(id).catch(() => []);
@@ -728,6 +747,6 @@ export function emailDeExemplo(tipo: TipoLembrete, etapa: number, cfg: ConfigLem
 /** As três listas do painel, lendo o progresso uma vez só. */
 export async function listasDoPainel(cfg: ConfigLembretes) {
   const progresso = await lerProgresso();
-  const [parados, sem] = await Promise.all([cursosParados(Math.min(...cfg.dias), progresso), semAula(1, progresso)]);
+  const [parados, sem] = await Promise.all([cursosParados(Math.min(...cfg.dias), progresso, true), semAula(1, progresso)]);
   return { parados, ...sem };
 }
