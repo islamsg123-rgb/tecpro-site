@@ -4,7 +4,7 @@ import { acessoPainel, exigirAdmin } from "@/lib/admin";
 import { bancoEmDemonstracao } from "@/lib/dados";
 import { pagamentoEmSimulacao } from "@/lib/pagamentos";
 import { usandoDadosDeExemplo } from "@/lib/escola-avancada/client";
-import { AbasSecao, MenuLateral, type Contadores } from "@/components/admin/MenuLateral";
+import { MenuLateral, type Contadores } from "@/components/admin/MenuLateral";
 import { contarNovas } from "@/lib/dados/mensagens";
 import { BarraPainel } from "@/components/admin/BarraPainel";
 import { OnlinePlaquinha } from "@/components/admin/OnlinePlaquinha";
@@ -62,7 +62,6 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
           </div>
         )}
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-          <AbasSecao secoes={secoes} contadores={contadores} />
           {children}
         </div>
       </div>

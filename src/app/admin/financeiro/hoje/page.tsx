@@ -12,7 +12,6 @@ import { detalheOrigem } from "@/lib/origem";
 import { financasDaVenda, obterTaxas } from "@/lib/taxas";
 import { nomeForma } from "@/components/admin/EtiquetaSituacao";
 import { Caixa, Numero, PorForma, Titulo, Vazio } from "@/components/admin/Blocos";
-import { BotaoExportar } from "@/components/admin/BotaoExportar";
 import { EscolhaPeriodo } from "@/components/admin/EscolhaPeriodo";
 import { GraficoTempo } from "@/components/admin/GraficoTempo";
 import type { Cobranca } from "@/lib/pagamentos/tipos";
@@ -152,10 +151,7 @@ export default async function Hoje({ searchParams }: Props) {
 
   return (
     <>
-      <Titulo
-        acao={<BotaoExportar tipo="vendas" />}
-        descricao="Quanto entrou, quanto fica para a Tecpro, o lucro e cada venda com o horário e de onde a pessoa veio. O aviso com som avisa quando entrar venda nova."
-      >
+      <Titulo>
         Vendas · {p.titulo}
       </Titulo>
 
