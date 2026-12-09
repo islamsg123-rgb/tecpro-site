@@ -21,7 +21,16 @@ export interface AulaLiberada {
   motivo: string | null;
   desfeitaEm?: string;
   desfeitaPor?: string;
+  /** Ações em lote do painel: pulou para uma aula, concluiu o curso ou emitiu o certificado. */
+  tipo?: "pulo" | "concluir" | "certificado";
+  /** Todas as aulas concluídas de uma vez por esta ação (no lote). */
+  aulaIds?: string[];
+  /** Número da primeira aula concluída no lote (a última é `numero`). */
+  de?: number;
 }
+
+/** Aulas que esta liberação concluiu (uma só, ou o lote inteiro). */
+export const aulasDaLiberacao = (l: AulaLiberada): string[] => l.aulaIds ?? (l.tipo ? [] : [l.aulaId]);
 
 const PREFIXO = "aulas_liberadas:";
 const LIMITE = 300;

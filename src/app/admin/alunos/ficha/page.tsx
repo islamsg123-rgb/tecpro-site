@@ -20,8 +20,9 @@ import { ESTADOS } from "@/lib/estados";
 import { DIAS_PARA_INATIVO } from "@/lib/painel-resumo";
 import { TabelaVendas } from "@/components/admin/TabelaVendas";
 import { EtiquetaAluno } from "@/components/admin/Blocos";
-import { adicionarCursoAluno, corrigirNomeCertificadoAcao, removerCursoAluno, salvarDadosAlunoAcao, excluirAlunoAcao, liberarAulaAluno, desfazerAulaLiberada } from "../../acoes";
-import { aulasLiberadasDoAluno, type AulaLiberada } from "@/lib/dados/aulas-liberadas";
+import { adicionarCursoAluno, corrigirNomeCertificadoAcao, removerCursoAluno, salvarDadosAlunoAcao, excluirAlunoAcao, acaoNoCursoAluno, desfazerAulaLiberada } from "../../acoes";
+import { aulasDaLiberacao, aulasLiberadasDoAluno, type AulaLiberada } from "@/lib/dados/aulas-liberadas";
+import { AcoesNoCurso } from "@/components/admin/AcoesNoCurso";
 import { situacaoDaAula, type SituacaoAula } from "@/lib/regras-aula";
 import { AvisoVisivel } from "@/components/AvisoVisivel";
 import type { CursoDoAluno } from "@/lib/area-aluno";
@@ -39,7 +40,7 @@ import { Itens, Recolhivel } from "@/components/ListaRecolhida";
 export const metadata: Metadata = { title: "Ficha do aluno" };
 export const dynamic = "force-dynamic";
 
-type Props = { searchParams: Promise<{ email?: string; salvo?: string; erro?: string; curso?: string }> };
+type Props = { searchParams: Promise<{ email?: string; salvo?: string; erro?: string; curso?: string; acao?: string; n?: string }> };
 
 const avisos: Record<string, [string, boolean]> = {
   "salvo:dados": ["Dados salvos.", true],
@@ -54,7 +55,16 @@ const avisos: Record<string, [string, boolean]> = {
   "salvo:devolvido": ["Curso devolvido ao aluno.", true],
   "salvo:novo": ["Aluno cadastrado e curso liberado.", true],
   "salvo:liberada": ["Aula liberada. A próxima aula já está aberta para o aluno.", true],
-  "salvo:concluido": ["Aula liberada e curso concluído. O aluno já pode seguir para o certificado (os e-mails do certificado saem normalmente).", true],
+  "salvo:pulo": ["Pronto. O aluno já está na aula nova.", true],
+  "salvo:concluido": ["Curso concluído para o aluno. Os e-mails do certificado saem normalmente.", true],
+  "salvo:certificado": ["Certificado emitido. O PDF foi para o e-mail do aluno.", true],
+  "erro:pulo": ["O aluno já passou dessa aula. Atualize a página e confira.", false],
+  "erro:ja-concluido": ["Este curso já estava concluído.", false],
+  "erro:ja-certificado": ["O certificado deste curso já foi emitido.", false],
+  "erro:certificar-dono": ["Só o dono do site pode certificar.", false],
+  "erro:cert-sem-nome-acao": ["Preencha o nome do aluno em Dados do aluno e salve antes de certificar.", false],
+  "erro:certificar": ["Não deu para emitir o certificado agora. Tente de novo em instantes.", false],
+  "erro:acao": ["Não deu para fazer isso agora. Atualize a página e tente de novo.", false],
   "salvo:desfeita": ["Liberação desfeita. A aula voltou a ficar pendente para o aluno.", true],
   "erro:liberar": ["Esta aula não é mais a aula atual do aluno (ele pode ter avançado). Atualize a página e confira.", false],
   "erro:desfazer-certificado": ["O certificado deste curso já foi emitido, então a liberação não pode mais ser desfeita.", false],
@@ -134,11 +144,13 @@ export default async function Ficha({ searchParams }: Props) {
   const idsAtuais = new Set((cursos ?? []).map((c) => c.curso.id));
   const paraAdicionar = [...todosCursos].filter((c) => !idsAtuais.has(c.id)).sort((a, b) => a.nome.localeCompare(b.nome));
   const pagos = (pagamentos ?? []).filter((p) => p.situacao === "pago");
-  const avisoGeral = params.salvo ? avisos[`salvo:${params.salvo}`] : params.erro ? avisos[`erro:${params.erro}`] : null;
+  const avisoBase = params.salvo ? avisos[`salvo:${params.salvo}`] : params.erro ? avisos[`erro:${params.erro}`] : null;
+  const avisoGeral: [string, boolean] | null = params.salvo === "pulo" && params.n ? [`Pronto. O aluno já está na aula ${Number(params.n) || ""}.`, true] : avisoBase;
   // Aviso de liberar/desfazer aula aparece dentro do cartão do curso, não no topo.
   const doCertificado = String(params.salvo ?? params.erro ?? "").startsWith("cert-");
   const aviso = params.curso || doCertificado ? null : avisoGeral;
-  const avisoCurso = params.curso ? avisoGeral : null;
+  const avisoAcao = params.curso && params.acao ? avisoGeral : null;
+  const avisoCurso = params.curso && !params.acao ? avisoGeral : null;
   const campo = "mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-normal";
   const funcionario = await obterFuncionario(email).catch(() => null);
   const senha = await situacaoSenha(email).catch(() => null);
@@ -167,11 +179,12 @@ export default async function Ficha({ searchParams }: Props) {
   const historico: LinhaHistorico[] = [
     // A aula liberada pelo painel não aparece também como "concluiu a aula" (não foi o aluno que concluiu).
     ...atividades.slice(0, 100)
-      .filter((a) => !liberadas.some((l) => !l.desfeitaEm && l.cursoId === a.cursoId && l.aulaId === a.aulaId))
+      .filter((a) => !liberadas.some((l) => !l.desfeitaEm && l.cursoId === a.cursoId && aulasDaLiberacao(l).includes(a.aulaId)))
       .map((a) => ({ quando: a.quando, ...tituloAula(a.cursoId, a.aulaId) })),
     ...liberadas.flatMap((l) => {
-      const base = { aula: `Aula ${l.numero}. ${l.aulaTitulo}`, curso: l.cursoNome, painel: true };
-      const linhas: LinhaHistorico[] = [{ ...base, quando: l.quando, etapa: `aula liberada pelo painel · por ${l.quem}`, extra: l.motivo ? `Motivo: ${l.motivo}` : undefined }];
+      const base = { aula: textoLiberacao(l), curso: l.cursoNome, painel: true };
+      const etapa = l.tipo === "pulo" ? "pulou de aula pelo painel" : l.tipo === "concluir" ? "curso concluído pelo painel" : l.tipo === "certificado" ? "certificado emitido pelo painel" : "aula liberada pelo painel";
+      const linhas: LinhaHistorico[] = [{ ...base, quando: l.quando, etapa: `${etapa} · por ${l.quem}`, extra: l.motivo ? `Motivo: ${l.motivo}` : undefined }];
       if (l.desfeitaEm) linhas.push({ ...base, quando: l.desfeitaEm, etapa: `liberação desfeita · por ${l.desfeitaPor ?? "?"}` });
       return linhas;
     }),
@@ -308,14 +321,16 @@ export default async function Ficha({ searchParams }: Props) {
       )}
 
       <h2 id="cursos" className="mt-10 scroll-mt-24 text-xl font-bold text-marca-900">Cursos</h2>
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="min-w-0">
       {cursos === null ? (
-        <p className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           Não conseguimos consultar os cursos na Escola Avançada agora. Tente de novo em instantes (veja a aba API).
         </p>
       ) : !cursos.length ? (
-        <p className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">Nenhum curso liberado.</p>
+        <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">Nenhum curso liberado.</p>
       ) : (
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
           {cursos.map((c, i) => {
             const comProva = c.aulas.filter((a, n) => provaDaAula(c.curso.nome, n, a.titulo).length > 0).length;
             const aprovadas = new Set(
@@ -351,7 +366,7 @@ export default async function Ficha({ searchParams }: Props) {
                 {avisoCurso && params.curso === c.curso.id && (
                   <AvisoVisivel className={`mt-4 rounded-xl border p-3 text-sm ${avisoCurso[1] ? "border-green-200 bg-green-50 text-green-800" : "border-red-200 bg-red-50 text-red-700"}`}>{avisoCurso[0]}</AvisoVisivel>
                 )}
-                <AulaTravada email={email} c={c} s={atuais[i] ?? null} />
+                <AulaAtual c={c} s={atuais[i] ?? null} />
                 <LiberadasNoCurso email={email} lista={liberadas.filter((l) => l.cursoId === c.curso.id && !l.desfeitaEm)} podeDesfazer={s.estado !== "emitido"} />
                 {s.estado === "aguardando_pagamento" && (
                   <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 p-3">
@@ -377,6 +392,22 @@ export default async function Ficha({ searchParams }: Props) {
           })}
         </div>
       )}
+      </div>
+      {cursos && cursos.length > 0 && (
+        <AcoesNoCurso
+          email={email}
+          nomeAluno={registro?.nome ?? nome}
+          cursos={cursos.map((c, i) => ({
+            id: c.curso.id, nome: c.curso.nome, total: c.total, feitas: c.feitas, atual: c.liberadaAte,
+            aulas: c.aulas.map((a) => a.titulo), certificado: certs[i]?.certificado?.codigo ?? null,
+          }))}
+          cursoInicial={params.curso}
+          podeCertificar={acesso.dono}
+          acao={acaoNoCursoAluno}
+          aviso={avisoAcao}
+        />
+      )}
+      </div>
 
       {removidos.size > 0 && (
         <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-sm">
@@ -556,38 +587,28 @@ function Voltar() {
 const faltaNaAula = (s: SituacaoAula) =>
   [!s.videoOk && "assistir ao vídeo (80%)", !s.provaOk && "passar na prova"].filter(Boolean).join(" e ");
 
-/** Aula em que o aluno está parado, com o botão para liberar (dono e funcionários com acesso a Alunos). */
-function AulaTravada({ email, c, s }: { email: string; c: CursoDoAluno; s: SituacaoAula | null }) {
+/** Aula em que o aluno está parado (as ações de pular/concluir ficam em "Ações no curso", ao lado). */
+function AulaAtual({ c, s }: { c: CursoDoAluno; s: SituacaoAula | null }) {
   if (c.feitas >= c.total) return null;
   const aula = c.aulas[c.liberadaAte];
   if (!aula) return null;
-  const ultima = c.liberadaAte === c.total - 1;
   const falta = s ? faltaNaAula(s) : "";
   return (
-    <details className="mt-4 rounded-xl border border-violet-200 bg-violet-50/60 text-sm">
-      <summary className="cursor-pointer px-3 py-2.5 font-semibold text-violet-900">
-        Aula atual: {c.liberadaAte + 1}. {aula.titulo}
-        <span className="ml-1 font-normal text-violet-700">· {falta ? `falta ${falta}` : "falta clicar em Concluir"}</span>
-      </summary>
-      <form action={liberarAulaAluno} className="space-y-3 border-t border-violet-200 p-3">
-        <input type="hidden" name="email" value={email} />
-        <input type="hidden" name="cursoId" value={c.curso.id} />
-        <input type="hidden" name="aulaId" value={aula.id} />
-        <p className="text-xs text-violet-900">
-          Use quando a aula estiver com problema e o aluno não conseguir avançar (por exemplo, uma questão da prova com gabarito errado).
-          {ultima
-            ? " Esta é a última aula: ao liberar, o curso fica concluído e o aluno segue para o certificado."
-            : " A aula fica concluída e a próxima abre para o aluno."}
-        </p>
-        <label className="block text-xs font-semibold text-violet-900">Motivo (opcional, fica no histórico)
-          <input name="motivo" maxLength={300} placeholder="Ex.: questão 3 da prova com gabarito errado" className="mt-1 w-full rounded-lg border border-violet-200 bg-white px-3 py-2 font-normal" />
-        </label>
-        <button className="rounded-full bg-violet-700 px-4 py-2 text-xs font-bold text-white hover:bg-violet-800">
-          {ultima ? "Liberar e concluir o curso" : "Liberar esta aula"}
-        </button>
-      </form>
-    </details>
+    <p className="mt-4 rounded-xl border border-violet-200 bg-violet-50/60 px-3 py-2.5 text-sm font-semibold text-violet-900">
+      Aula atual: {c.liberadaAte + 1}. {aula.titulo}
+      <span className="ml-1 font-normal text-violet-700">· {falta ? `falta ${falta}` : "falta clicar em Concluir"}</span>
+    </p>
   );
+}
+
+/** Como a liberação aparece nas listas: uma aula, ou o lote (pulo, conclusão, certificado). */
+function textoLiberacao(l: AulaLiberada): string {
+  const lote = l.aulaIds ?? [];
+  const faixa = !lote.length ? "" : lote.length === 1 ? `aula ${l.de}` : `aulas ${l.de} a ${(l.de ?? 1) + lote.length - 1}`;
+  if (l.tipo === "pulo") return `Foi para a aula ${l.numero}. ${l.aulaTitulo}${faixa ? ` (${faixa} concluídas)` : ""}`;
+  if (l.tipo === "concluir") return `Curso concluído${faixa ? ` (${faixa})` : ""}`;
+  if (l.tipo === "certificado") return `Certificado sem cobrança${faixa ? ` (${faixa} concluídas)` : ""}`;
+  return `Aula ${l.numero}. ${l.aulaTitulo}`;
 }
 
 /** Aulas deste curso liberadas pelo painel, com o botão Desfazer. */
@@ -597,18 +618,18 @@ function LiberadasNoCurso({ email, lista, podeDesfazer }: { email: string; lista
     <ul className="mt-3 space-y-2 text-xs">
       {lista.map((l) => (
         <li key={`${l.aulaId}-${l.quando}`} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-          <Dica texto="Esta aula foi concluída pelo painel, não pelo aluno. Quem liberou e o motivo também aparecem no Histórico nas aulas.">
-            <span className="rounded-full bg-violet-100 px-2 py-0.5 font-semibold text-violet-800">liberada pelo painel</span>
+          <Dica texto="Feito pelo painel, não pelo aluno. Quem fez e o motivo também aparecem no Histórico nas aulas.">
+            <span className="rounded-full bg-violet-100 px-2 py-0.5 font-semibold text-violet-800">pelo painel</span>
           </Dica>
           <span className="flex-1 text-slate-600">
-            Aula {l.numero}. {l.aulaTitulo} · por {l.quem} em {dataHoraBR(l.quando)}{l.motivo ? ` · ${l.motivo}` : ""}
+            {textoLiberacao(l)} · por {l.quem} em {dataHoraBR(l.quando)}{l.motivo ? ` · ${l.motivo}` : ""}
           </span>
           {podeDesfazer && l === lista[0] && (
             <form action={desfazerAulaLiberada}>
               <input type="hidden" name="email" value={email} />
               <input type="hidden" name="cursoId" value={l.cursoId} />
               <input type="hidden" name="aulaId" value={l.aulaId} />
-              <Dica texto="A aula volta a ficar pendente para o aluno. Só a liberação mais recente pode ser desfeita.">
+              <Dica texto="As aulas voltam a ficar pendentes para o aluno. Só a ação mais recente pode ser desfeita.">
                 <button className="rounded-full border border-slate-300 bg-white px-3 py-1 font-semibold text-marca-900 hover:border-marca-900">Desfazer</button>
               </Dica>
             </form>
