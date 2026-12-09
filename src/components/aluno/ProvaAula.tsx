@@ -37,6 +37,9 @@ export function ProvaAula({
   const minimo = perguntas.length > 10 ? Math.ceil(0.7 * perguntas.length) : perguntas.length;
   const regra = minimo === perguntas.length ? "acertar todas" : `acertar pelo menos ${minimo} de ${perguntas.length} (70%)`;
   const marcadas = r?.respostas ?? falha?.respostas;
+  // Depois de corrigir, as alternativas ficam travadas. Muitos alunos tentavam marcar de novo e achavam que a prova
+  // estava com defeito: agora o botão Refazer aparece no próprio quadro do resultado, e tocar numa alternativa recomeça.
+  const refazer = () => { setDescartado(estado); setTentativa((t) => t + 1); };
   useEffect(() => {
     if (estado && !("erro" in estado) && estado.aprovado) onAprovado?.();
   }, [estado, onAprovado]);
@@ -55,7 +58,12 @@ export function ProvaAula({
 
       {r && (
         <div className={`mt-5 rounded-2xl p-4 font-semibold ${aprovado ? "bg-green-50 text-green-800" : "bg-amber-50 text-amber-900"}`}>
-          Você acertou {r.acertos} de {r.total}. {aprovado ? (faltaVideo ? "Muito bem! Prova aprovada. Agora falta só assistir a pelo menos 80% do vídeo da aula." : "Muito bem! Prova aprovada. Clique no botão abaixo para ir à próxima aula.") : `Para liberar a próxima aula você precisa ${regra}. Reveja a aula e refaça a prova.`}
+          Você acertou {r.acertos} de {r.total}. {aprovado ? (faltaVideo ? "Muito bem! Prova aprovada. Agora falta só assistir a pelo menos 80% do vídeo da aula." : "Muito bem! Prova aprovada. Clique no botão abaixo para ir à próxima aula.") : `Para liberar a próxima aula você precisa ${regra}. As respostas certas estão em verde.`}
+          {!aprovado && (
+            <button type="button" onClick={refazer} className="mt-3 block rounded-full bg-laranja-500 px-6 py-3 font-bold text-marca-900 hover:bg-laranja-400">
+              Refazer a prova
+            </button>
+          )}
         </div>
       )}
 
@@ -75,6 +83,7 @@ export function ProvaAula({
                 return (
                   <label
                     key={j}
+                    onClick={r && !aprovado ? refazer : undefined}
                     className={`flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 text-sm transition ${
                       certa ? "border-green-500 bg-green-50" : errada ? "border-red-400 bg-red-50" : "border-slate-200 hover:border-marca-900"
                     }`}
@@ -88,7 +97,7 @@ export function ProvaAula({
           </fieldset>
         ))}
         {r ? (
-          <button type="button" onClick={() => { setDescartado(estado); setTentativa((t) => t + 1); }} className="rounded-full border-2 border-marca-900 px-6 py-3 font-bold text-marca-900 hover:bg-marca-50">
+          <button type="button" onClick={refazer} className="rounded-full border-2 border-marca-900 px-6 py-3 font-bold text-marca-900 hover:bg-marca-50">
             Refazer a prova
           </button>
         ) : (

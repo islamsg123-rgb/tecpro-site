@@ -66,9 +66,12 @@ export default async function MeuCurso({ params, searchParams }: Props) {
                     const ok = c.concluidas.has(a.id);
                     if (c.aulas.indexOf(a) > c.liberadaAte)
                       return (
-                        <li key={a.id} className="flex items-center gap-3 px-6 py-3.5 text-sm text-slate-400" title="Conclua as aulas anteriores para liberar">
-                          <IconeCadeado className="h-6 w-6 shrink-0" />
-                          <span>{a.titulo}</span>
+                        <li key={a.id}>
+                          {/* Tocar numa aula trancada leva à aula atual com o aviso do que falta (antes não fazia nada). */}
+                          <Link href={link(a.id)} prefetch={false} className="flex items-center gap-3 px-6 py-3.5 text-sm text-slate-400" title="Conclua as aulas anteriores para liberar">
+                            <IconeCadeado className="h-6 w-6 shrink-0" />
+                            <span>{a.titulo}</span>
+                          </Link>
                         </li>
                       );
                     return (

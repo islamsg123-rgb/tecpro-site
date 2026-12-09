@@ -5,6 +5,7 @@ import { situacaoCertificado } from "@/lib/certificados";
 import { lembrarDeComprar } from "@/lib/lembrete-certificado";
 import { prazoDoCurso } from "@/lib/prazo-certificado";
 import { dataCurta } from "@/lib/prazo-acesso";
+import { AvisoVisivel } from "@/components/AvisoVisivel";
 import { AvisoPrazo } from "@/components/aluno/CartaoCertificado";
 import { fonteVideo, VIDEO_PARABENS_PADRAO } from "@/lib/video";
 import { VideoParabens } from "@/components/aluno/VideoParabens";
@@ -21,17 +22,19 @@ import { IconeCadeado, IconeCheck, IconeChevron, IconeSeta } from "@/components/
 
 export const metadata: Metadata = { title: "Aula", robots: { index: false } };
 
-type Props = { params: Promise<{ slug: string; aulaId: string }> };
+type Props = { params: Promise<{ slug: string; aulaId: string }>; searchParams: Promise<{ trancada?: string }> };
 
-export default async function Aula({ params }: Props) {
+export default async function Aula({ params, searchParams }: Props) {
   const aluno = await exigirAluno();
   const { slug, aulaId: bruto } = await params;
+  const { trancada: trancadaId } = await searchParams;
   const aulaId = decodeURIComponent(bruto);
   const c = await cursoDoAluno(aluno.email, slug);
   const i = c.aulas.findIndex((a) => a.id === aulaId);
   if (i < 0) notFound();
-  // Aula bloqueada: manda para a primeira aula ainda não concluída.
-  if (i > c.liberadaAte) redirect(`/minha-conta/cursos/${slug}/aulas/${encodeURIComponent(c.aulas[c.liberadaAte].id)}`);
+  // Aula bloqueada: manda para a primeira aula ainda não concluída, com um aviso explicando o que falta.
+  if (i > c.liberadaAte)
+    redirect(`/minha-conta/cursos/${slug}/aulas/${encodeURIComponent(c.aulas[c.liberadaAte].id)}?trancada=${encodeURIComponent(aulaId)}`);
   const aula = c.aulas[i];
   const anterior = c.aulas[i - 1];
   const proxima = c.aulas[i + 1];
@@ -43,6 +46,13 @@ export default async function Aula({ params }: Props) {
   // Vídeo de parabéns (Configurações da loja): só na última aula, depois de concluir o curso.
   const videoParabens = loja.videoParabens ? fonteVideo(loja.videoParabens) : null;
   const link = (id: string) => `/minha-conta/cursos/${slug}/aulas/${encodeURIComponent(id)}`;
+  // O aluno tocou numa aula trancada: explica que precisa terminar esta aula primeiro (antes a tela só voltava, sem aviso).
+  const trancada = trancadaId && !feita ? c.aulas.find((a) => a.id === trancadaId) : undefined;
+  const faltas = [
+    !sit.videoOk && "assistir a pelo menos 80% do vídeo",
+    !sit.provaOk && "acertar a prova",
+    "clicar em Concluir",
+  ].filter(Boolean) as string[];
   // Curso concluído: esta tela mostra o quadro "Emitir certificado". Se o certificado é pago e não foi comprado,
   // agenda o e-mail de parabéns (sai 1 hora depois; cancelado se comprar antes).
   const concluido = c.total > 0 && c.feitas === c.total;
@@ -60,6 +70,18 @@ export default async function Aula({ params }: Props) {
 
         <p className="mt-6 text-sm font-semibold text-laranja-600">{aula.modulo} · Aula {i + 1} de {c.total}</p>
         <h1 className="mt-1 text-2xl font-extrabold text-marca-900 sm:text-3xl">{aula.titulo}</h1>
+
+        {trancada && (
+          <AvisoVisivel className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
+            <p className="flex items-center gap-2 font-bold">
+              <IconeCadeado className="h-5 w-5 shrink-0" /> A aula {c.aulas.indexOf(trancada) + 1} ({trancada.titulo}) ainda está trancada.
+            </p>
+            <p className="mt-1 text-sm">
+              As aulas abrem uma de cada vez. Para liberar a próxima, termine esta aula: {faltas.slice(0, -1).join(", ")}
+              {faltas.length > 1 ? " e " : ""}{faltas[faltas.length - 1]}.
+            </p>
+          </AvisoVisivel>
+        )}
 
         <AulaInterativa
           slug={slug}
@@ -140,10 +162,10 @@ export default async function Aula({ params }: Props) {
                 const atual = a.id === aula.id;
                 if (c.aulas.indexOf(a) > c.liberadaAte)
                   return (
-                    <span key={a.id} className="flex items-center gap-3 px-5 py-3 text-sm text-slate-400" title="Conclua as aulas anteriores para liberar">
+                    <Link key={a.id} href={link(a.id)} prefetch={false} className="flex items-center gap-3 px-5 py-3 text-sm text-slate-400" title="Conclua as aulas anteriores para liberar">
                       <IconeCadeado className="h-5 w-5 shrink-0" />
                       {a.titulo}
-                    </span>
+                    </Link>
                   );
                 return (
                   <Link key={a.id} href={link(a.id)} className={`flex items-center gap-3 px-5 py-3 text-sm ${atual ? "bg-laranja-500/10 font-semibold text-marca-900" : "text-slate-600 hover:bg-marca-50"}`}>
