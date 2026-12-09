@@ -4,13 +4,14 @@
  */
 export type Periodo = "hoje" | "ontem" | "7dias" | "30dias" | "mes" | "mespassado" | "personalizado";
 
-export const diaBR = (d: Date | string | number = Date.now()) => new Date(d).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+import { diaBR } from "./dias";
+export { diaBR };
 export const somaDias = (dia: string, n: number) => {
   const d = new Date(`${dia}T12:00:00-03:00`);
   d.setDate(d.getDate() + n);
   return diaBR(d);
 };
-export const dataCurtaDia = (dia: string) => new Date(`${dia}T12:00:00-03:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
+export const dataCurtaDia = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
 export const nomeDia = (dia: string) => new Date(`${dia}T12:00:00-03:00`).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", timeZone: "America/Sao_Paulo" }).replace(".", "");
 export const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86400000) + 1;
 const ehDia = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T12:00:00Z`));

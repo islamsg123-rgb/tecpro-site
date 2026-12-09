@@ -14,6 +14,9 @@ import { EscolhaPeriodo } from "@/components/admin/EscolhaPeriodo";
  * Painel rápido > Matrículas por período: alunos novos e inscrições em cursos
  * hoje, ontem, nos últimos 7 ou 30 dias, ou nas datas escolhidas, comparando com o período anterior.
  */
+/** A lista "Quem entrou" leva no máximo isto para a página (30 dias podem ter milhares). */
+const MAX_LISTA = 100;
+
 export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: string; de?: string; ate?: string }; verAlunos: boolean }) {
   const hoje = diaBR();
   const p = lerPeriodo(q, hoje);
@@ -31,7 +34,13 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
   ]);
   const curso = new Map(cursos.map((c) => [c.id, c]));
 
-  const dia = (iso: string) => diaBR(iso);
+  // Cada data vira dia uma vez só (antes era recalculada a cada filtro, milhares de vezes).
+  const cacheDia = new Map<string, string>();
+  const dia = (iso: string) => {
+    let d = cacheDia.get(iso);
+    if (d === undefined) cacheDia.set(iso, (d = diaBR(iso)));
+    return d;
+  };
   const entre = <T extends { em: string }>(l: T[], de: string, ate: string) => l.filter((x) => dia(x.em) >= de && dia(x.em) <= ate);
   const novos: AlunoNovo[] = dados ? entre(dados.alunosNovos, p.de, p.ate) : [];
   const novosAntes = dados ? entre(dados.alunosNovos, p.antDe, p.antAte).length : 0;
@@ -47,7 +56,9 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
 
   // Gráfico: alunos novos por dia (um dia só = a semana que termina nele; acima de 31 dias, por mês).
   const porMes = qtdDias > 31;
-  const contaDia = (d: string) => (dados ? dados.alunosNovos.filter((a) => dia(a.em) === d).length : 0);
+  const porDia = new Map<string, number>();
+  for (const a of dados?.alunosNovos ?? []) porDia.set(dia(a.em), (porDia.get(dia(a.em)) ?? 0) + 1);
+  const contaDia = (d: string) => porDia.get(d) ?? 0;
   const barras = umDia
     ? Array.from({ length: 7 }, (_, i) => somaDias(p.ate, i - 6)).map((d) => ({ chave: d, rotulo: nomeDia(d), n: contaDia(d), destaque: d === p.ate }))
     : porMes
@@ -137,9 +148,9 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
           {!novos.length ? (
             <Vazio>Nenhum aluno novo {p.nome}.</Vazio>
           ) : (
-            <Recolhivel total={novos.length}>
+            <Recolhivel total={Math.min(novos.length, MAX_LISTA)}>
               <ul className="divide-y divide-slate-100 text-sm"><Itens>
-                {novos.map((a) => {
+                {novos.slice(0, MAX_LISTA).map((a) => {
                   const nome = a.nome ?? a.email;
                   const cursosDele = cursosDoAluno.get(a.email);
                   return (
@@ -165,6 +176,10 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
                 })}
               </Itens></ul>
             </Recolhivel>
+          )}
+          {novos.length > MAX_LISTA && (
+                <p className="mt-2 text-xs text-slate-500">Mostrando os {MAX_LISTA} mais recentes de {novos.length}. A lista completa está em{" "}
+                  <Link href="/admin/alunos" className="font-semibold text-marca-900 underline">Alunos</Link>.</p>
           )}
         </Caixa>
       </div>

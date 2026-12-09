@@ -1,3 +1,4 @@
+import { diaBR } from "@/lib/dias";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { after } from "next/server";
@@ -77,7 +78,7 @@ async function chamar<T = Json>(caminho: string, init: { method?: string; body?:
 }
 
 const texto = (v: unknown) => (v == null ? "" : String(v));
-const dia = (iso: unknown) => (typeof iso === "string" && iso ? new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }) : undefined);
+const dia = (iso: unknown) => (typeof iso === "string" && iso ? diaBR(iso) : undefined);
 const reais = (centavos: number) => (centavos / 100).toFixed(2);
 
 /** Motivo da recusa do cartão, em português, para mostrar ao comprador. */

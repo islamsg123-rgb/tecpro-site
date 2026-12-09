@@ -1,5 +1,5 @@
 import "server-only";
-import { bancoEmDemonstracao, db, listarAlunos } from "./index";
+import { bancoEmDemonstracao, db, lembrarPainel, lerEmPaginas, listarAlunos } from "./index";
 import { listarCarrinhos } from "./carrinhos";
 
 /**
@@ -23,18 +23,6 @@ export interface Inscricao {
 
 type Linha = Record<string, unknown>;
 
-/** Lê todas as linhas, de 1000 em 1000 (o Supabase devolve no máximo 1000 por vez). */
-async function todas(consulta: (de: number, ate: number) => PromiseLike<{ data: Linha[] | null; error: { message: string } | null }>): Promise<Linha[]> {
-  const out: Linha[] = [];
-  for (let i = 0; i < 50; i++) {
-    const { data, error } = await consulta(i * 1000, i * 1000 + 999);
-    if (error) throw new Error(error.message);
-    out.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
-  }
-  return out;
-}
-
 export async function matriculasEntre(deISO: string, ateISO: string): Promise<{ alunosNovos: AlunoNovo[]; inscricoes: Inscricao[] }> {
   if (bancoEmDemonstracao) {
     const [alunos, { lista }] = await Promise.all([listarAlunos(5000), listarCarrinhos(5000)]);
@@ -46,12 +34,17 @@ export async function matriculasEntre(deISO: string, ateISO: string): Promise<{ 
         .map((c) => ({ email: c.email, nome: c.nome, cursoId: c.cursoId, em: c.atualizadoEm, valorCentavos: c.valorCentavos })),
     };
   }
+  // Guardado por chave de datas: trocar Hoje/Ontem/7/30 dias e voltar não refaz a leitura.
+  return lembrarPainel(`matriculas:${deISO}:${ateISO}`, () => lerMatriculas(deISO, ateISO), 120);
+}
+
+async function lerMatriculas(deISO: string, ateISO: string): Promise<{ alunosNovos: AlunoNovo[]; inscricoes: Inscricao[] }> {
   const [alunos, carrinhos] = await Promise.all([
-    todas((a, b) => db().from("alunos").select("email, nome, criado_em").gte("criado_em", deISO).lt("criado_em", ateISO).order("criado_em", { ascending: false }).range(a, b)),
-    todas((a, b) =>
-      db().from("carrinhos").select("email, nome, curso_id, atualizado_em, valor_centavos")
+    lerEmPaginas<Linha>((a, b, contar) => db().from("alunos").select("email, nome, criado_em", contar ? { count: "exact" } : undefined).gte("criado_em", deISO).lt("criado_em", ateISO).order("criado_em", { ascending: false }).order("email").range(a, b)),
+    lerEmPaginas<Linha>((a, b, contar) =>
+      db().from("carrinhos").select("email, nome, curso_id, atualizado_em, valor_centavos", contar ? { count: "exact" } : undefined)
         .eq("tipo", "curso").in("etapa", ["pago", "matriculado"])
-        .gte("atualizado_em", deISO).lt("atualizado_em", ateISO).order("atualizado_em", { ascending: false }).range(a, b),
+        .gte("atualizado_em", deISO).lt("atualizado_em", ateISO).order("atualizado_em", { ascending: false }).order("email").order("curso_id").range(a, b),
     ).catch((e) => {
       console.error("[matriculas] carrinhos", e instanceof Error ? e.message : e);
       return [] as Linha[];

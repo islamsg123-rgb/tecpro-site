@@ -7,6 +7,7 @@ import {
 } from "./dados";
 import { listarCarrinhos, type Carrinho } from "./dados/carrinhos";
 import { listarPesquisas } from "./dados/painel";
+import { lembrarPainel } from "./dados";
 import { alunosComAtividade, diasDesde } from "./admin-relatorios";
 import { listarCobrancas } from "./pagamentos";
 import type { Cobranca, FormaPagamento } from "./pagamentos/tipos";
@@ -37,7 +38,11 @@ export interface PessoaPainel {
 const hojeISO = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
 /** Alunos e interessados, cada um com a sua situação. */
-export async function pessoasDoPainel(): Promise<PessoaPainel[]> {
+export function pessoasDoPainel(): Promise<PessoaPainel[]> {
+  return lembrarPainel("pessoas", calcularPessoas);
+}
+
+async function calcularPessoas(): Promise<PessoaPainel[]> {
   const [alunos, { lista: carrinhos }] = await Promise.all([alunosComAtividade(), listarCarrinhos(50_000)]);
   const porEmail = new Map<string, PessoaPainel>();
   const contato = new Map<string, Carrinho>();
@@ -82,7 +87,11 @@ export interface Formado {
 }
 
 /** Quem concluiu todas as aulas de um curso (ou já tem o certificado). */
-export async function listarFormados(): Promise<Formado[]> {
+export function listarFormados(): Promise<Formado[]> {
+  return lembrarPainel("formados", calcularFormados);
+}
+
+async function calcularFormados(): Promise<Formado[]> {
   const ultimaAula = new Map<string, string>();
   const [contagem, certificados, pagos, cursos] = await Promise.all([
     aulasConcluidasPorAlunoCurso(ultimaAula), listarCertificados(5000), listarCertificadosPagos(), getCursos(),
