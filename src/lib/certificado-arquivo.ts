@@ -2,6 +2,8 @@ import "server-only";
 import type { Certificado } from "./dados";
 import { dadosExtrasAluno } from "./dados/painel";
 import { gerarPdfCertificado } from "./certificado-pdf";
+import { titulosLocais } from "./conteudo-escola";
+import { getModulos } from "./cursos";
 import { slugify } from "./escola-avancada/adapter";
 import { SITE_OFICIAL } from "./site";
 
@@ -13,5 +15,13 @@ export const nomeArquivoCertificado = (cert: Certificado) => `certificado-${slug
 /** PDF do certificado. CPF vem do cadastro; se não tiver, o certificado sai sem ele. */
 export async function pdfDoCertificado(cert: Certificado): Promise<Uint8Array> {
   const cpf = await dadosExtrasAluno(cert.email).then((d) => d.cpf).catch(() => null);
-  return gerarPdfCertificado({ ...cert, cpf }, linkValidarCertificado(cert.codigo));
+  return gerarPdfCertificado({ ...cert, cpf, aulas: await aulasDoCurso(cert.cursoId) }, linkValidarCertificado(cert.codigo));
+}
+
+/** Títulos das aulas para o verso (conteúdo programático). Sem lista, o PDF sai só com a frente. */
+async function aulasDoCurso(cursoId: string): Promise<string[]> {
+  const locais = titulosLocais(cursoId).filter((t) => t.trim());
+  if (locais.length) return locais;
+  const mods = await getModulos(cursoId).catch(() => []);
+  return mods.flatMap((m) => m.aulas.map((a) => a.titulo));
 }
