@@ -2,75 +2,48 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirAdmin } from "@/lib/admin";
 import { formatarPreco } from "@/lib/formatar";
-import { cobrancasParaRelatorio } from "@/lib/painel-resumo";
+import { cobrancasParaRelatorio, nomeMes } from "@/lib/painel-resumo";
 import { listarVendasRegistradas } from "@/lib/dados/avisos-venda";
+import { listarRetiradas, type Retirada } from "@/lib/dados/retiradas";
 import { detalheOrigem } from "@/lib/origem";
 import { financasDaVenda, obterTaxas } from "@/lib/taxas";
 import { nomeForma } from "@/components/admin/EtiquetaSituacao";
-import { Caixa, Numero, Titulo, Vazio } from "@/components/admin/Blocos";
+import { Caixa, Numero, PorForma, Titulo, Vazio } from "@/components/admin/Blocos";
+import { BotaoExportar } from "@/components/admin/BotaoExportar";
+import { EscolhaPeriodo } from "@/components/admin/EscolhaPeriodo";
+import { GraficoTempo } from "@/components/admin/GraficoTempo";
 import type { Cobranca } from "@/lib/pagamentos/tipos";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
+import { dataCurtaDia as dataCurta, diaBR, diasEntre, lerPeriodo, nomeDia, OPCOES_FINANCEIRO, somaDias } from "@/lib/periodo-painel";
 
 export const metadata: Metadata = { title: "Vendas por período" };
 export const dynamic = "force-dynamic";
 
-const diaBR = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-const somaDias = (dia: string, n: number) => {
-  const d = new Date(`${dia}T12:00:00-03:00`);
-  d.setDate(d.getDate() + n);
-  return diaBR(d);
-};
-const nomeDia = (dia: string) => new Date(`${dia}T12:00:00-03:00`).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", timeZone: "America/Sao_Paulo" }).replace(".", "");
-const dataCurta = (dia: string) => new Date(`${dia}T12:00:00-03:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
-const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86400000) + 1;
-const ehDia = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T12:00:00Z`));
-
-type Periodo = "hoje" | "ontem" | "7dias" | "personalizado";
 type Props = { searchParams: Promise<{ periodo?: string; de?: string; ate?: string }> };
 
-const OPCOES: { id: Periodo; rotulo: string }[] = [
-  { id: "hoje", rotulo: "Hoje" },
-  { id: "ontem", rotulo: "Ontem" },
-  { id: "7dias", rotulo: "Últimos 7 dias" },
-];
-
-/** Descobre o primeiro e o último dia do período escolhido (no horário de Brasília/Belém). */
-function lerPeriodo(q: { periodo?: string; de?: string; ate?: string }, hoje: string) {
-  const ontem = somaDias(hoje, -1);
-  if (q.periodo === "ontem") return { periodo: "ontem" as Periodo, de: ontem, ate: ontem, nome: "ontem", titulo: "Ontem" };
-  if (q.periodo === "7dias") return { periodo: "7dias" as Periodo, de: somaDias(hoje, -6), ate: hoje, nome: "nos últimos 7 dias", titulo: "Últimos 7 dias" };
-  if (q.periodo === "personalizado" && (ehDia(q.de) || ehDia(q.ate))) {
-    let de = ehDia(q.de) ? q.de! : q.ate!;
-    let ate = ehDia(q.ate) ? q.ate! : q.de!;
-    if (de > ate) [de, ate] = [ate, de];
-    if (ate > hoje) ate = hoje;
-    if (de > hoje) de = hoje;
-    const titulo = de === ate ? dataCurta(de) : `${dataCurta(de)} a ${dataCurta(ate)}`;
-    return { periodo: "personalizado" as Periodo, de, ate, nome: de === ate ? `em ${dataCurta(de)}` : `de ${titulo}`, titulo };
-  }
-  return { periodo: "hoje" as Periodo, de: hoje, ate: hoje, nome: "hoje", titulo: "Hoje" };
-}
+/** Quantos certificados uma venda representa (pacote de 3 = 3). */
+const qtdCertificados = (c: Cobranca) => (c.produto?.tipo === "certificado" ? c.produto.quantidade ?? 1 : 0);
 
 /**
- * Financeiro > Hoje: a primeira tela do dinheiro. Quanto vendeu, quanto fica para a Tecpro,
- * a comparação com o período anterior, cada venda (com horário e de onde veio) e o que vai cair na conta.
- * No topo dá para trocar o período: Hoje, Ontem, Últimos 7 dias ou datas escolhidas (de/até).
+ * Financeiro > Vendas por período: a tela principal do dinheiro. Quanto vendeu, quanto fica para a Tecpro,
+ * o lucro (depois de anúncios e despesas lançados em Retiradas), a comparação com o período anterior,
+ * cada venda (com horário e de onde veio), o gráfico, as formas de pagamento e o mês a mês.
+ * Períodos: Hoje, Ontem, Últimos 7 dias, Este mês, Mês passado ou datas escolhidas (de/até).
+ * (Esta tela também substitui o antigo "Resumo do mês".)
  */
 export default async function Hoje({ searchParams }: Props) {
   await exigirAdmin("financeiro");
-  const hoje = diaBR(new Date());
+  const hoje = diaBR();
   const p = lerPeriodo(await searchParams, hoje);
   const umDia = p.de === p.ate;
   const qtdDias = diasEntre(p.de, p.ate);
-  // Período anterior do mesmo tamanho, para comparar (hoje x ontem, ontem x anteontem, 7 dias x 7 dias antes).
-  const antDe = somaDias(p.de, -qtdDias);
-  const antAte = somaDias(p.de, -1);
-  const nomeAnterior = p.periodo === "hoje" ? "ontem" : p.periodo === "ontem" ? "anteontem" : umDia ? `dia ${dataCurta(antDe)}` : `${dataCurta(antDe)} a ${dataCurta(antAte)}`;
+  const { antDe, antAte, nomeAnterior } = p;
 
-  const [cobrancas, taxas, registros] = await Promise.all([
+  const [cobrancas, taxas, registros, retiradas] = await Promise.all([
     cobrancasParaRelatorio().catch(() => [] as Cobranca[]),
     obterTaxas(),
     listarVendasRegistradas(new Date(`${somaDias(p.de, -1)}T00:00:00-03:00`).toISOString()).catch(() => []),
+    listarRetiradas(p.de, p.ate).catch(() => [] as Retirada[]),
   ]);
   const registro = new Map(registros.map((r) => [r.cobrancaId, r]));
   const pagas = cobrancas.filter((c) => c.situacao === "pago");
@@ -90,22 +63,54 @@ export default async function Hoje({ searchParams }: Props) {
   const variacao = totalAnterior ? Math.round(((total - totalAnterior) / totalAnterior) * 100) : null;
   const pendentes = cobrancas.filter((c) => {
     const d = String(c.criadoEm ?? "").slice(0, 10);
-    return c.situacao === "aguardando" && d >= p.de && d <= p.ate;
+    return c.situacao === "aguardando" && d >= p.de && d <= p.ate && c.vencimento >= hoje;
   });
 
+  // Lucro = o que fica depois das taxas, menos anúncios e despesas da escola lançados em Retiradas.
+  const somaRet = (t: Retirada["tipo"]) => retiradas.filter((r) => r.tipo === t).reduce((s, r) => s + r.valorCentavos, 0);
+  const anuncios = somaRet("anuncio");
+  const despesas = somaRet("despesa");
+  const lucro = liquido - anuncios - despesas;
+
+  // O que foi vendido no período.
+  const certificados = vendas.reduce((s, c) => s + qtdCertificados(c), 0);
+  const vendasCert = vendas.filter((c) => c.produto?.tipo === "certificado").length;
+  const cursosPagos = vendas.filter((c) => c.produto?.tipo === "curso").length;
+  const porForma: Record<string, { centavos: number; quantidade: number }> = {};
+  for (const c of vendas) {
+    const f = (porForma[c.forma] ??= { centavos: 0, quantidade: 0 });
+    f.centavos += c.valorCentavos;
+    f.quantidade += 1;
+  }
+
   // Gráfico dia a dia: num dia só, mostra a semana que termina nele; num período, cada dia do período
-  // (até 31 dias; acima disso, junta por mês para as barras não ficarem fininhas).
+  // (até 31 dias; acima disso, junta por mês).
   const porMes = qtdDias > 31;
-  const barras = umDia
+  const pontos = umDia
     ? Array.from({ length: 7 }, (_, i) => somaDias(p.ate, i - 6)).map((d) => ({ chave: d, rotulo: nomeDia(d), centavos: soma(doDia(d)), qtd: doDia(d).length, destaque: d === p.ate }))
     : porMes
       ? [...new Set(Array.from({ length: qtdDias }, (_, i) => somaDias(p.de, i).slice(0, 7)))].map((m) => {
           const l = vendas.filter((c) => diaPago(c).startsWith(m));
-          return { chave: m, rotulo: new Date(`${m}-15T12:00:00-03:00`).toLocaleDateString("pt-BR", { month: "short", timeZone: "America/Sao_Paulo" }).replace(".", ""), centavos: soma(l), qtd: l.length, destaque: false };
+          return { chave: m, rotulo: nomeMes(m), centavos: soma(l), qtd: l.length, destaque: false };
         })
       : Array.from({ length: qtdDias }, (_, i) => somaDias(p.de, i)).map((d) => ({ chave: d, rotulo: qtdDias > 7 ? d.slice(8) : nomeDia(d), centavos: soma(doDia(d)), qtd: doDia(d).length, destaque: d === hoje }));
-  const maxBarra = Math.max(1, ...barras.map((s) => s.centavos));
   const tituloGrafico = umDia ? (p.ate === hoje ? "Últimos 7 dias" : `7 dias até ${dataCurta(p.ate)}`) : porMes ? "Mês a mês no período" : "Dia a dia no período";
+  const qtdVendas = (n: number) => `${n} ${n === 1 ? "venda" : "vendas"}`;
+
+  // Mês a mês: do primeiro mês com venda até o mês atual (no máximo 12 meses).
+  const mesAtual = hoje.slice(0, 7);
+  const primeiroMes = pagas.reduce((m, c) => (diaPago(c) && diaPago(c).slice(0, 7) < m ? diaPago(c).slice(0, 7) : m), mesAtual);
+  const meses: string[] = [];
+  for (let m = mesAtual; meses.length < 12; ) {
+    meses.unshift(m);
+    if (m <= primeiroMes) break;
+    const [a, mm] = m.split("-").map(Number);
+    m = new Date(Date.UTC(a, mm - 2, 15)).toISOString().slice(0, 7);
+  }
+  const mensal = meses.map((m) => {
+    const l = pagas.filter((c) => diaPago(c).startsWith(m));
+    return { chave: m, rotulo: nomeMes(m), valor: soma(l), balao: `${formatarPreco(soma(l))} · ${qtdVendas(l.length)}`, destaque: m === mesAtual };
+  });
 
   // Dinheiro que ainda vai ficar disponível (cartão segura alguns dias, conforme o plano do Mercado Pago).
   const aCair = new Map<string, number>();
@@ -117,43 +122,17 @@ export default async function Hoje({ searchParams }: Props) {
 
   return (
     <>
-      <Titulo descricao="Quanto entrou, quanto fica para a Tecpro depois das taxas e cada venda com o horário e de onde a pessoa veio. Escolha o período logo abaixo. A página se atualiza ao abrir; o aviso com som avisa quando entrar venda nova.">
+      <Titulo
+        acao={<BotaoExportar tipo="vendas" />}
+        descricao="Quanto entrou, quanto fica para a Tecpro, o lucro e cada venda com o horário e de onde a pessoa veio. Escolha o período logo abaixo. O aviso com som avisa quando entrar venda nova."
+      >
         {p.titulo}
       </Titulo>
 
-      <div className="mb-6 flex flex-wrap items-start gap-2 text-sm">
-        {OPCOES.map((o) => (
-          <Link
-            key={o.id}
-            href={o.id === "hoje" ? "/admin/financeiro/hoje" : `/admin/financeiro/hoje?periodo=${o.id}`}
-            aria-current={p.periodo === o.id ? "page" : undefined}
-            className={`rounded-full border px-4 py-2 font-semibold ${p.periodo === o.id ? "border-marca-900 bg-marca-900 text-white" : "border-slate-300 bg-white text-marca-900 hover:border-marca-900"}`}
-          >
-            {o.rotulo}
-          </Link>
-        ))}
-        <details open={p.periodo === "personalizado"} className="group basis-full sm:basis-auto">
-          <summary className={`inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full border px-4 py-2 font-semibold [&::-webkit-details-marker]:hidden ${p.periodo === "personalizado" ? "border-marca-900 bg-marca-900 text-white" : "border-slate-300 bg-white text-marca-900 hover:border-marca-900"}`}>
-            Escolher datas
-            <span aria-hidden className="inline-block transition-transform group-open:rotate-180">▾</span>
-          </summary>
-          <form action="/admin/financeiro/hoje" className="mt-2 flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-            <input type="hidden" name="periodo" value="personalizado" />
-            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-600">
-              De
-              <input type="date" name="de" required max={hoje} defaultValue={p.de} className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-marca-900" />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-600">
-              Até
-              <input type="date" name="ate" required max={hoje} defaultValue={p.ate} className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-marca-900" />
-            </label>
-            <button className="rounded-full bg-laranja-500 px-5 py-2 text-sm font-semibold text-white hover:bg-laranja-600">Ver período</button>
-          </form>
-        </details>
-      </div>
+      <EscolhaPeriodo caminho="/admin/financeiro/hoje" p={p} opcoes={OPCOES_FINANCEIRO} hoje={hoje} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Numero rotulo={`Vendido ${p.nome}`} valor={formatarPreco(total)} detalhe={`${vendas.length} ${vendas.length === 1 ? "venda" : "vendas"}`} cor="verde" dica={`Soma dos pagamentos confirmados ${p.nome} (cartão aprovado, Pix e boletos pagos).`} />
+        <Numero rotulo={`Vendido ${p.nome}`} valor={formatarPreco(total)} detalhe={qtdVendas(vendas.length)} cor="verde" dica={`Soma dos pagamentos confirmados ${p.nome} (cartão aprovado, Pix e boletos pagos).`} />
         <Numero
           rotulo="Fica para a Tecpro"
           valor={formatarPreco(liquido)}
@@ -161,17 +140,36 @@ export default async function Hoje({ searchParams }: Props) {
           dica="O que sobra depois das taxas do Mercado Pago. Quando o Mercado Pago ainda não informou a taxa exata, usamos a estimativa de Financeiro > Taxas e prazos."
         />
         <Numero
+          rotulo={`Lucro ${p.nome}`}
+          valor={formatarPreco(lucro)}
+          detalhe={anuncios || despesas ? `anúncios ${formatarPreco(anuncios)} · despesas ${formatarPreco(despesas)}` : "sem anúncios e despesas lançados"}
+          href="/admin/financeiro/retiradas"
+          cor={lucro < 0 ? "vermelho" : "verde"}
+          dica="O que fica para a Tecpro, menos o que foi gasto em anúncios e despesas da escola no mesmo período. Anúncios e despesas entram quando são lançados em Financeiro > Retiradas."
+        />
+        <Numero
           rotulo={`Comparado a ${nomeAnterior}`}
           valor={variacao === null ? "—" : `${variacao >= 0 ? "+" : ""}${variacao}%`}
           detalhe={`${nomeAnterior}: ${formatarPreco(totalAnterior)}`}
           cor={variacao !== null && variacao < 0 ? "vermelho" : "laranja"}
-          dica={p.periodo === "hoje" ? "Diferença entre o que entrou hoje até agora e o dia de ontem inteiro." : "Diferença entre o período escolhido e o mesmo número de dias logo antes dele."}
+          dica={p.periodo === "hoje" ? "Diferença entre o que entrou hoje até agora e o dia de ontem inteiro." : p.periodo === "mes" ? "Diferença entre este mês até hoje e os mesmos dias do mês passado." : "Diferença entre o período escolhido e o período de mesmo tamanho logo antes dele."}
         />
+      </div>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Numero
-          rotulo={p.periodo === "hoje" ? "Pix e boletos de hoje esperando" : "Pix e boletos esperando"}
+          rotulo="Certificados vendidos"
+          valor={String(certificados)}
+          detalhe={`${qtdVendas(vendasCert)} (avulsos e pacotes)`}
+          href="/admin/financeiro/produtos"
+          dica="Quantos certificados foram pagos no período. Um pacote de 3 conta como 3. Toque para ver o que mais vende."
+        />
+        <Numero rotulo="Cursos pagos vendidos" valor={String(cursosPagos)} detalhe="matrículas em cursos pagos" href="/admin/financeiro/produtos" dica="Quantas matrículas em cursos pagos foram pagas no período." />
+        <Numero rotulo="Ticket médio" valor={formatarPreco(vendas.length ? Math.round(total / vendas.length) : 0)} detalhe="valor médio por venda" cor="cinza" dica="O valor médio de cada venda no período (total dividido pela quantidade de vendas)." />
+        <Numero
+          rotulo="Pix e boletos esperando"
           valor={formatarPreco(soma(pendentes))}
-          detalhe={`${pendentes.length} gerados ${p.nome} e ainda não pagos`}
-          href="/admin/financeiro/devedores"
+          detalhe={`${pendentes.length} gerados ${p.nome}, ainda no prazo`}
+          href="/admin/financeiro/recebimentos?situacao=aguardando"
           cor="cinza"
           dica="Pessoas que geraram Pix ou boleto no período e ainda não pagaram (e ainda estão no prazo). Se passar do prazo, aparecem em Recuperar vendas."
         />
@@ -214,23 +212,16 @@ export default async function Hoje({ searchParams }: Props) {
 
         <div className="space-y-6">
           <Caixa titulo={tituloGrafico}>
-            <div className={`flex h-36 items-end ${barras.length > 14 ? "gap-0.5" : "gap-2"}`} role="img" aria-label={`Vendas: ${tituloGrafico}`}>
-              {barras.map((s) => (
-                <div key={s.chave} className="group relative flex h-full min-w-0 flex-1 flex-col justify-end">
-                  <div className={`rounded-t-md ${s.destaque ? "bg-emerald-500" : "bg-marca-700/70 group-hover:bg-marca-700"}`} style={{ height: `${Math.max(s.centavos ? 4 : 1, (s.centavos / maxBarra) * 100)}%` }} />
-                  <span className="pointer-events-none absolute -top-8 left-1/2 z-10 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-marca-900 px-2 py-1 text-xs text-white group-hover:block">
-                    {formatarPreco(s.centavos)} · {s.qtd}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <div className={`mt-2 flex ${barras.length > 14 ? "gap-0.5" : "gap-2"}`}>
-              {barras.map((s, i) => (
-                <span key={s.chave} className="min-w-0 flex-1 text-center text-[10px] text-slate-500">
-                  {barras.length > 16 && i % 3 !== 0 && i !== barras.length - 1 ? "" : s.rotulo}
-                </span>
-              ))}
-            </div>
+            <GraficoTempo
+              rotulo={`Vendas: ${tituloGrafico}`}
+              cor="verde"
+              corDestaque="verde"
+              pontos={pontos.map((s) => ({ chave: s.chave, rotulo: s.rotulo, valor: s.centavos, balao: `${formatarPreco(s.centavos)} · ${qtdVendas(s.qtd)}`, destaque: s.destaque }))}
+            />
+          </Caixa>
+
+          <Caixa titulo={`Formas de pagamento (${p.titulo.toLowerCase() === "hoje" ? "hoje" : p.titulo})`}>
+            <PorForma porForma={porForma} />
           </Caixa>
 
           <Caixa titulo="Vai cair na conta">
@@ -252,6 +243,10 @@ export default async function Hoje({ searchParams }: Props) {
           </Caixa>
         </div>
       </div>
+
+      <Caixa titulo="Mês a mês" className="mt-6" acao={<span className="text-xs text-slate-500">mês atual em destaque</span>}>
+        <GraficoTempo rotulo="Vendas mês a mês" cor="verde" corDestaque="verde" altura="h-40" pontos={mensal} />
+      </Caixa>
     </>
   );
 }

@@ -46,7 +46,7 @@ export async function tabelaParaExportar(tipo: string): Promise<string[][] | nul
     ];
   }
   if (tipo === "vendas") {
-    const [vendas, taxas] = await Promise.all([listarCobrancas(1000), obterTaxas()]);
+    const [vendas, taxas] = await Promise.all([listarCobrancas(50_000), obterTaxas()]);
     const r = (c: number) => (c / 100).toFixed(2).replace(".", ",");
     return [
       ["Data", "Pago em", "Descrição", "Cliente", "Forma", "Valor (R$)", "Taxa (R$)", "Fica para a Tecpro (R$)", "Taxa estimada?", "Dinheiro disponível em", "Situação", "Código do pagamento"],

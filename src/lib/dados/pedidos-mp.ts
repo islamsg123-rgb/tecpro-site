@@ -52,17 +52,40 @@ export async function obterPedidoMp(id: string): Promise<PedidoMp | null> {
   return (data?.valor as PedidoMp | undefined) ?? null;
 }
 
-/** Pedidos mais recentes primeiro. */
+/**
+ * Pedidos mais recentes primeiro. O Supabase devolve no máximo 1000 linhas por leitura, então, acima disso,
+ * lê em páginas de 1000 ao mesmo tempo (assim o Financeiro conta TODAS as vendas, sem cortar as antigas).
+ */
 export async function listarPedidosMp(limite = 300): Promise<PedidoMp[]> {
   if (bancoEmDemonstracao) {
     return Array.from(demo.values()).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)).slice(0, limite);
   }
-  const { data, error } = await db()
-    .from("configuracoes_loja")
-    .select("valor")
-    .like("chave", `${PREFIXO}%`)
-    .order("atualizado_em", { ascending: false })
-    .limit(limite);
-  if (error) throw error;
-  return (data ?? []).map((r) => r.valor as PedidoMp).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+  const PAGINA = 1000;
+  const pagina = async (de: number, ate: number) => {
+    const { data, error } = await db()
+      .from("configuracoes_loja")
+      .select("valor")
+      .like("chave", `${PREFIXO}%`)
+      .order("atualizado_em", { ascending: false })
+      .order("chave", { ascending: true })
+      .range(de, ate);
+    if (error) throw error;
+    return (data ?? []).map((r) => r.valor as PedidoMp);
+  };
+  let lista: PedidoMp[];
+  if (limite <= PAGINA) {
+    lista = await pagina(0, limite - 1);
+  } else {
+    const { count, error } = await db().from("configuracoes_loja").select("chave", { count: "exact", head: true }).like("chave", `${PREFIXO}%`);
+    if (error) throw error;
+    const total = Math.min(limite, count ?? 0);
+    const partes: Promise<PedidoMp[]>[] = [];
+    for (let de = 0; de < total; de += PAGINA) partes.push(pagina(de, Math.min(de + PAGINA, total) - 1));
+    lista = (await Promise.all(partes)).flat();
+  }
+  // Sem repetidos (se um pedido mudou de lugar entre uma página e outra durante a leitura).
+  const vistos = new Set<string>();
+  return lista
+    .filter((p) => (vistos.has(p.id) ? false : (vistos.add(p.id), true)))
+    .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
 }

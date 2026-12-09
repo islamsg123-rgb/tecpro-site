@@ -160,8 +160,11 @@ export function agruparDevedores(atrasadas: Cobranca[]): Devedor[] {
 
 /* ---------- Financeiro ---------- */
 
-/** Quantas cobranças o painel lê do Asaas para os relatórios. */
-export const LIMITE_FINANCEIRO = 1000;
+/**
+ * Quantas cobranças o painel lê para os relatórios. As do Mercado Pago vêm do nosso banco (em páginas de 1000),
+ * então o número é alto de propósito: todas as vendas entram na conta, não só as mais recentes.
+ */
+export const LIMITE_FINANCEIRO = 50_000;
 
 export const nomeMes = (aaaamm: string) => {
   const [a, m] = aaaamm.split("-").map(Number);
@@ -269,5 +272,5 @@ export async function ultimosAcontecimentos(cobrancas: Cobranca[], limite = 15):
   return out.sort((a, b) => t(b.quando) - t(a.quando)).slice(0, limite);
 }
 
-/** Cobranças que o painel usa nos relatórios (até LIMITE_FINANCEIRO, as mais recentes). */
+/** Cobranças que o painel usa nos relatórios (todas, até LIMITE_FINANCEIRO). */
 export const cobrancasParaRelatorio = () => listarCobrancas(LIMITE_FINANCEIRO);

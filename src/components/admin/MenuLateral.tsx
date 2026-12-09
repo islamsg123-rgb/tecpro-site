@@ -104,9 +104,10 @@ export const MENU: Item[] = [
     area: "financeiro", secao: "financeiro", rotulo: "Vendas", href: "/admin/financeiro/hoje",
     icone: svg(<><rect x="2.5" y="6" width="19" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 9.5v5M18 9.5v5" /></>),
     sub: [
-      { rotulo: "Vendas por período", href: "/admin/financeiro/hoje" },
-      { rotulo: "Resumo do mês", href: "/admin/financeiro" },
+      { rotulo: "Vendas por período", href: "/admin/financeiro/hoje", tambem: ["/admin/financeiro"] },
+      { rotulo: "O que mais vende", href: "/admin/financeiro/produtos" },
       { rotulo: "Extrato de vendas", href: "/admin/financeiro/recebimentos" },
+      { rotulo: "Reembolsos", href: "/admin/financeiro/reembolsos" },
       { rotulo: "Taxas e prazos", href: "/admin/financeiro/taxas" },
     ],
   },

@@ -7,6 +7,7 @@ import {
 import { Caixa, Numero, Vazio } from "@/components/admin/Blocos";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
 import { Dica } from "@/components/admin/Dica";
+import { GraficoTempo } from "@/components/admin/GraficoTempo";
 
 /**
  * Painel rápido > Matrículas por período: alunos novos e inscrições em cursos
@@ -56,7 +57,6 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
           destaque: false,
         }))
       : Array.from({ length: qtdDias }, (_, i) => somaDias(p.de, i)).map((d) => ({ chave: d, rotulo: qtdDias > 7 ? d.slice(8) : nomeDia(d), n: contaDia(d), destaque: d === hoje }));
-  const maxBarra = Math.max(1, ...barras.map((b) => b.n));
   const tituloGrafico = umDia ? (p.ate === hoje ? "Alunos novos nos últimos 7 dias" : `Alunos novos: 7 dias até ${dataCurtaDia(p.ate)}`) : porMes ? "Alunos novos mês a mês" : "Alunos novos dia a dia";
 
   const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
@@ -139,23 +139,11 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Caixa titulo={tituloGrafico}>
-          <div className={`flex h-32 items-end ${barras.length > 14 ? "gap-0.5" : "gap-2"}`} role="img" aria-label={tituloGrafico}>
-            {barras.map((b) => (
-              <div key={b.chave} className="group relative flex h-full min-w-0 flex-1 flex-col justify-end">
-                <div className={`rounded-t-md ${b.destaque ? "bg-laranja-500" : "bg-marca-700/70 group-hover:bg-marca-700"}`} style={{ height: `${Math.max(b.n ? 4 : 1, (b.n / maxBarra) * 100)}%` }} />
-                <span className="pointer-events-none absolute -top-8 left-1/2 z-10 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-marca-900 px-2 py-1 text-xs text-white group-hover:block">
-                  {b.n} {b.n === 1 ? "aluno" : "alunos"}
-                </span>
-              </div>
-            ))}
-          </div>
-          <div className={`mt-2 flex ${barras.length > 14 ? "gap-0.5" : "gap-2"}`}>
-            {barras.map((b, i) => (
-              <span key={b.chave} className="min-w-0 flex-1 text-center text-[10px] text-slate-500">
-                {barras.length > 16 && i % 3 !== 0 && i !== barras.length - 1 ? "" : b.rotulo}
-              </span>
-            ))}
-          </div>
+          <GraficoTempo
+            rotulo={tituloGrafico}
+            altura="h-32"
+            pontos={barras.map((b) => ({ chave: b.chave, rotulo: b.rotulo, valor: b.n, balao: `${b.n} ${b.n === 1 ? "aluno" : "alunos"}`, destaque: b.destaque }))}
+          />
         </Caixa>
 
         <Caixa titulo="Cursos mais procurados">
