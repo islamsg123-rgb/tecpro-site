@@ -20,12 +20,11 @@ export interface CursoParaAcao {
 
 type Aba = "pulo" | "concluir" | "certificar";
 
-export function AcoesNoCurso({ email, nomeAluno, cursos, cursoInicial, podeCertificar, acao, aviso }: {
+export function AcoesNoCurso({ email, nomeAluno, cursos, cursoInicial, acao, aviso }: {
   email: string;
   nomeAluno: string;
   cursos: CursoParaAcao[];
   cursoInicial?: string;
-  podeCertificar: boolean;
   acao: (f: FormData) => Promise<void>;
   aviso: [string, boolean] | null;
 }) {
@@ -67,7 +66,6 @@ export function AcoesNoCurso({ email, nomeAluno, cursos, cursoInicial, podeCerti
   } else {
     botao = "Certificar o aluno";
     if (c.certificado) bloqueio = `Certificado já emitido (${c.certificado}).`;
-    else if (!podeCertificar) bloqueio = "Só o dono do site pode certificar.";
     else resumo = `${faltam ? `O curso fica concluído (${faltam} ${faltam === 1 ? "aula" : "aulas"}) e o` : "O"} certificado é emitido sem cobrança, no nome ${nomeAluno}. O PDF vai para o e-mail do aluno.`;
   }
 

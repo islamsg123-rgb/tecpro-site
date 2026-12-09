@@ -43,6 +43,7 @@ export const SECOES = {
   loja: "Loja virtual",
   funcionarios: "Funcionários",
   mensagens: "Mensagens",
+  acoes_curso: "Pular aula, concluir e certificar (ficha do aluno)",
 } as const;
 export type Secao = keyof typeof SECOES;
 export const LISTA_SECOES = Object.keys(SECOES) as Secao[];

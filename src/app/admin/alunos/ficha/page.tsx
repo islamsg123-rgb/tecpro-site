@@ -61,7 +61,7 @@ const avisos: Record<string, [string, boolean]> = {
   "erro:pulo": ["O aluno já passou dessa aula. Atualize a página e confira.", false],
   "erro:ja-concluido": ["Este curso já estava concluído.", false],
   "erro:ja-certificado": ["O certificado deste curso já foi emitido.", false],
-  "erro:certificar-dono": ["Só o dono do site pode certificar.", false],
+  "erro:sem-permissao-acoes": ["Você não tem permissão para pular aula, concluir ou certificar. Peça ao dono em Funcionários.", false],
   "erro:cert-sem-nome-acao": ["Preencha o nome do aluno em Dados do aluno e salve antes de certificar.", false],
   "erro:certificar": ["Não deu para emitir o certificado agora. Tente de novo em instantes.", false],
   "erro:acao": ["Não deu para fazer isso agora. Atualize a página e tente de novo.", false],
@@ -393,7 +393,7 @@ export default async function Ficha({ searchParams }: Props) {
         </div>
       )}
       </div>
-      {cursos && cursos.length > 0 && (
+      {cursos && cursos.length > 0 && acesso.permissoes.includes("acoes_curso") && (
         <AcoesNoCurso
           email={email}
           nomeAluno={registro?.nome ?? nome}
@@ -402,7 +402,6 @@ export default async function Ficha({ searchParams }: Props) {
             aulas: c.aulas.map((a) => a.titulo), certificado: certs[i]?.certificado?.codigo ?? null,
           }))}
           cursoInicial={params.curso}
-          podeCertificar={acesso.dono}
           acao={acaoNoCursoAluno}
           aviso={avisoAcao}
         />
