@@ -11,7 +11,8 @@ import { AvisoSql, Titulo, Vazio } from "@/components/admin/Blocos";
 import { dataCurta, PRAZO_DIAS } from "@/lib/prazo-acesso";
 import { Dica } from "@/components/admin/Dica";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
-import { salvarEmailsCertificado, testeCertificado } from "./acoes";
+import { rodarCertificadoAgora, salvarEmailsCertificado, testeCertificado } from "./acoes";
+import { ultimaRodadaCertificado, type UltimaRodadaCertificado } from "@/lib/rodada-certificado";
 
 /**
  * Mensagens > E-mails: os 8 avisos para quem concluiu e não emitiu o certificado
@@ -19,8 +20,10 @@ import { salvarEmailsCertificado, testeCertificado } from "./acoes";
  */
 export const metadata: Metadata = { title: "E-mails" };
 export const dynamic = "force-dynamic";
+// O botão Rodar agora pode levar alguns minutos.
+export const maxDuration = 300;
 
-type Props = { searchParams: Promise<{ salvo?: string; erro?: string; teste?: string; erroTeste?: string }> };
+type Props = { searchParams: Promise<{ salvo?: string; erro?: string; teste?: string; erroTeste?: string; rodou?: string }> };
 
 const dataHora = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
@@ -35,9 +38,10 @@ function Aviso({ cor, children }: { cor: "verde" | "vermelho"; children: React.R
 export default async function EmailsPage({ searchParams }: Props) {
   await exigirAdmin("mensagens");
   const q = await searchParams;
-  const [cfg, emailsCert, sequenciaOk, prazoOk, oitoOk] = await Promise.all([
+  const [cfg, emailsCert, sequenciaOk, prazoOk, oitoOk, rodada] = await Promise.all([
     obterConfigLembretes(), listarEmailsCertificado(200), sequenciaCertificadoPronta().catch(() => true),
     sequenciaCertificadoPronta("comprar4").catch(() => true), sequenciaCertificadoPronta("comprar8").catch(() => true),
+    ultimaRodadaCertificado().catch(() => null),
   ]);
   return (
     <>
@@ -50,13 +54,56 @@ export default async function EmailsPage({ searchParams }: Props) {
       {q.salvo && <Aviso cor="verde">Configuração salva.</Aviso>}
       {q.teste && <Aviso cor="verde">Mandamos os 9 e-mails de exemplo para <strong>{q.teste}</strong>. Confira a caixa de entrada (e o spam).</Aviso>}
       {q.erroTeste && <Aviso cor="vermelho">Não deu para mandar o teste: {q.erroTeste}</Aviso>}
+      <RodadaCertificado cfg={cfg} rodada={rodada} />
       <ConfigCertificado cfg={cfg} erro={q.erro} />
       <EmailsCertificado lista={emailsCert.lista} />
     </>
   );
 }
 
-/** Bloco da configuração: e-mails do certificado (saem pelo agendamento do Resend, não pela rodada das 10h). */
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** Faixa do topo: quando a rodada do certificado roda, botão Rodar agora e o resultado da última. */
+function RodadaCertificado({ cfg, rodada }: { cfg: ConfigLembretes; rodada: UltimaRodadaCertificado | null }) {
+  const c = cfg.certificado;
+  const ligado = c.emails.some((e) => e.ligado) || c.prazo.ligado;
+  const e = rodada?.certificado;
+  return (
+    <section className="mb-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="flex flex-wrap items-center gap-3">
+        <Dica texto={ligado ? "Prepara os e-mails 2 a 8 de quem concluiu e não emitiu, e aplica o prazo de 30 dias." : "Nenhum e-mail do 2º ao 8º está ligado e o prazo está desligado."}>
+          <span className={`rounded-full px-3 py-1 text-sm font-bold ${ligado ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-600"}`}>
+            {ligado ? "● Ligado: todo dia às 9h e às 15h" : "○ Desligado"}
+          </span>
+        </Dica>
+        {ligado && (
+          <form action={rodarCertificadoAgora} className="ml-auto">
+            <Dica texto="Prepara agora os e-mails do certificado e aplica o prazo, sem esperar o horário. Quem já recebeu um e-mail não recebe de novo. Pode levar até 5 minutos." temLink>
+              <button className="rounded-full bg-laranja-500 px-4 py-2 text-sm font-bold text-marca-900 hover:bg-laranja-400">Rodar agora</button>
+            </Dica>
+          </form>
+        )}
+      </div>
+      {rodada && e && (
+        <div id="rodada" className={`mt-4 rounded-2xl p-4 text-sm ${rodada.erroGeral || e.erros ? "bg-red-50 text-red-800" : "bg-slate-50 text-slate-700"}`}>
+          <p>
+            <strong>Última rodada</strong> ({rodada.origem === "painel" ? "pelo botão" : "automática"}, {dataHora(rodada.quando)}):{" "}
+            {plural(e.agendados, "e-mail agendado", "e-mails agendados")}
+            {e.recuperados ? `, ${plural(e.recuperados, "atrasado mandado agora", "atrasados mandados agora")}` : ""}
+            {e.erros ? `, ${plural(e.erros, "com erro", "com erro")}` : ""}.
+            {" "}Prazo de 30 dias: {plural(rodada.prazo.retirados, "curso retirado", "cursos retirados")}
+            {rodada.prazo.esperando ? `, ${rodada.prazo.esperando} esperando pagamento` : ""}.
+          </p>
+          {e.ficaramParaDepois > 0 && <p className="mt-1 text-slate-500">{plural(e.ficaramParaDepois, "ficou", "ficaram")} para a próxima rodada (o tempo acabou).</p>}
+          {e.faltaSql && <p className="mt-1">Falta rodar o SQL emails-certificado-8.sql.</p>}
+          {rodada.erroGeral && <p className="mt-1 break-words font-mono text-xs">{rodada.erroGeral}</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Bloco da configuração: e-mails do certificado (saem pelo agendamento do Resend, preparados pela rodada do certificado). */
 function ConfigCertificado({ cfg, erro }: { cfg: ConfigLembretes; erro?: string }) {
   const c = cfg.certificado;
   const caixa = (nome: string, ligado: boolean, titulo: string, explica: React.ReactNode) => (
@@ -130,12 +177,12 @@ function ConfigCertificado({ cfg, erro }: { cfg: ConfigLembretes; erro?: string 
       <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
         {caixa("prazoLigado", c.prazo.ligado, `Prazo de ${PRAZO_DIAS} dias para quem não paga o certificado`,
           <>Quem conclui um curso gratuito e não paga o certificado fica com o curso e o progresso por {PRAZO_DIAS} dias.
-            Depois disso, na rodada das 10h, o curso sai da área do aluno e o progresso é apagado. Pagou ou emitiu: fica para sempre.
+            Depois disso, na rodada das 9h, o curso sai da área do aluno e o progresso é apagado. Pagou ou emitiu: fica para sempre.
             Quem gerou Pix ou boleto nos últimos 4 dias ganha uns dias a mais, esperando o pagamento. A regra está nos Termos de uso (item 5)
             e aparece com a data exata em todos os 8 e-mails e no quadro do certificado.
             {c.prazo.inicio && <> Começou a valer em <strong>{dataCurta(c.prazo.inicio)}</strong>: quem concluiu antes conta os {PRAZO_DIAS} dias a partir desse dia.</>}</>)}
       </div>
-      <p className="text-xs text-slate-500">Do 2º ao 8º, são preparados na rodada diária das 10h e guardados no Resend para sair no horário exato. E-mail com a data já passada é pulado: ninguém recebe vários de uma vez.</p>
+      <p className="text-xs text-slate-500">Do 2º ao 8º, são preparados na rodada do certificado (9h e 15h) e guardados no Resend para sair no horário exato. Quem ficou sem algum recebe só o último que venceu: ninguém recebe vários de uma vez.</p>
       <div className="border-t border-slate-100 pt-4">
         {caixa("cEntrega", c.entrega, "Mandar o certificado por e-mail quando for emitido",
           <>Separado dos avisos: na hora em que o certificado é emitido, a pessoa recebe o PDF anexo, o link para baixar de novo e o link de validação. Vale para todos os certificados (pagos e grátis).</>)}

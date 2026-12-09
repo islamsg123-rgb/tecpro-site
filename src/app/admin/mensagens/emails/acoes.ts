@@ -5,6 +5,7 @@ import { exigirAdmin } from "@/lib/admin";
 import { enviarEmail } from "@/lib/email";
 import { obterConfigLembretes, salvarConfigLembretes } from "@/lib/lembretes";
 import { PRAZO_DIAS } from "@/lib/prazo-acesso";
+import { rodarCertificado } from "@/lib/rodada-certificado";
 import {
   exemploEmailCertificado, extrasDaLoja, NOME_EMAIL_CERTIFICADO, numeroDoEmail, SEQUENCIA_CERTIFICADO, type TipoEmailCertificado,
 } from "@/lib/lembrete-certificado";
@@ -52,4 +53,11 @@ export async function testeCertificado() {
     redirect(`${PAGINA}?erroTeste=${encodeURIComponent(e instanceof Error ? e.message.slice(0, 200) : "erro")}#certificado`);
   }
   redirect(`${PAGINA}?teste=${encodeURIComponent(a.email)}#certificado`);
+}
+
+/** Botão "Rodar agora": e-mails 2 a 8 do certificado e prazo de 30 dias, sem esperar as 9h/15h. */
+export async function rodarCertificadoAgora() {
+  await exigirAdmin("mensagens");
+  await rodarCertificado("painel");
+  redirect(`${PAGINA}?rodou=1#rodada`);
 }
