@@ -27,16 +27,15 @@ const texto = (f: FormData, nome: string, padrao: string) => String(f.get(nome) 
 export async function salvarLembretes(f: FormData) {
   await exigirAdmin("alunos");
   const dias = lerDias(f, "d", QTD_PARADO), diasN = lerDias(f, "n", QTD_NUNCA);
-  const limite = inteiro(f.get("limite"), 1, 365), maximo = inteiro(f.get("maximo"), 1, 1000);
+  const limite = inteiro(f.get("limite"), 1, 365);
   if (!dias || !diasN) redirect("/admin/lembretes?erro=dias#config");
   if (!limite || limite < Math.max(dias[QTD_PARADO - 1], diasN[QTD_NUNCA - 1])) redirect("/admin/lembretes?erro=limite#config");
-  if (!maximo) redirect("/admin/lembretes?erro=maximo#config");
   await salvarConfigLembretes({
     ...CONFIG_LEMBRETES_PADRAO,
     ligado: f.get("ligado") === "on",
     dias,
     limiteDias: limite,
-    maximoPorDia: maximo,
+    maximoPorDia: (await obterConfigLembretes()).maximoPorDia,
     mensagemWhatsapp: texto(f, "mensagemWhatsapp", MENSAGEM_WHATSAPP_PADRAO),
     nuncaComecou: { ligado: f.get("nLigado") === "on", dias: diasN, mensagemWhatsapp: texto(f, "nMensagem", MENSAGEM_WHATSAPP_NUNCA) },
     // Os e-mails do certificado ficam em Mensagens > E-mails (não mexe neles aqui)

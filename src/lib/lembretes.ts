@@ -58,7 +58,7 @@ export interface ConfigLembretes {
   dias: number[];
   /** Quem parou há mais tempo que isso não recebe (evita mandar para quem sumiu há meses no dia em que ligar) */
   limiteDias: number;
-  /** Máximo de e-mails por dia (o plano grátis do Resend manda até 100 por dia) */
+  /** Antigo máximo de e-mails por dia. Não é mais usado (sem limite desde 2026-12-09); fica só para ler configurações antigas. */
   maximoPorDia: number;
   /** Mensagem pronta do botão "Chamar no WhatsApp" */
   mensagemWhatsapp: string;
@@ -684,15 +684,11 @@ async function rodada(base: string): Promise<ResultadoRodada> {
     if (primeirosParado[i]) ordem.push(primeirosParado[i]);
   }
 
-  // Um e-mail por pessoa por rodada, até o máximo do dia.
+  // Um e-mail por pessoa por rodada, sem limite por dia (pedido do dono em 2026-12-09: todos que precisam recebem).
   const vistos = new Set<string>();
   const escolhidos: { p: Envio; etapa: number }[] = [];
   for (const x of ordem) {
     if (vistos.has(x.p.email)) continue;
-    if (escolhidos.length >= cfg.maximoPorDia) {
-      r.pulados.push(`Limite de ${cfg.maximoPorDia} e-mails por dia atingido; o resto fica para amanhã.`);
-      break;
-    }
     vistos.add(x.p.email);
     escolhidos.push(x);
   }
