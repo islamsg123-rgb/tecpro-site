@@ -354,12 +354,6 @@ function Config({ cfg, erro }: { cfg: ConfigLembretes; erro?: string }) {
           <span className="mt-1 block text-xs text-slate-500">Evita mandar e-mail para quem sumiu há meses. Essas pessoas continuam nas listas abaixo para chamar no WhatsApp.</span>
           {erro === "limite" && <span className="mt-1 block text-red-700">Precisa ser igual ou maior que o dia do último lembrete.</span>}
         </label>
-        <label className="block text-sm text-slate-600">
-          <span className="font-semibold text-marca-900">Máximo de e-mails por dia</span>
-          <span className="mt-2 flex items-center gap-2"><input name="maximo" type="number" min={1} max={1000} defaultValue={cfg.maximoPorDia} className={campoNum} /> e-mails</span>
-          <span className="mt-1 block text-xs text-slate-500">Vale para os dois grupos juntos. O plano Pro do Resend manda até 50 mil e-mails por mês, somando todos os e-mails do site.</span>
-          {erro === "maximo" && <span className="mt-1 block text-red-700">Informe um número entre 1 e 1000.</span>}
-        </label>
       </div>
       <button className="rounded-full bg-marca-900 px-6 py-3 font-bold text-white hover:bg-marca-700">Salvar</button>
     </form>
