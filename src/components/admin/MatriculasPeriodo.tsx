@@ -59,6 +59,7 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
   const porDia = new Map<string, number>();
   for (const a of dados?.alunosNovos ?? []) porDia.set(dia(a.em), (porDia.get(dia(a.em)) ?? 0) + 1);
   const contaDia = (d: string) => porDia.get(d) ?? 0;
+  // Um dia só = a semana que termina nele; até 31 dias = dia a dia; mais = mês a mês.
   const barras = umDia
     ? Array.from({ length: 7 }, (_, i) => somaDias(p.ate, i - 6)).map((d) => ({ chave: d, rotulo: nomeDia(d), n: contaDia(d), destaque: d === p.ate }))
     : porMes
@@ -68,8 +69,8 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
           n: novos.filter((a) => dia(a.em).startsWith(m)).length,
           destaque: false,
         }))
-      : Array.from({ length: qtdDias }, (_, i) => somaDias(p.de, i)).map((d) => ({ chave: d, rotulo: qtdDias > 7 ? d.slice(8) : nomeDia(d), n: contaDia(d), destaque: d === hoje }));
-  const tituloGrafico = umDia ? (p.ate === hoje ? "Alunos novos nos últimos 7 dias" : `Alunos novos: 7 dias até ${dataCurtaDia(p.ate)}`) : porMes ? "Alunos novos mês a mês" : "Alunos novos dia a dia";
+      : Array.from({ length: qtdDias }, (_, i) => somaDias(p.de, i)).map((d) => ({ chave: d, rotulo: qtdDias > 7 ? dataCurtaDia(d) : nomeDia(d), n: contaDia(d), destaque: d === hoje }));
+  const tituloGrafico = umDia ? (p.ate === hoje ? "Alunos novos nos últimos 7 dias" : `Alunos novos: 7 dias até ${dataCurtaDia(p.ate)}`) : porMes ? "Alunos novos mês a mês" : `Alunos novos dia a dia · ${p.titulo}`;
 
   const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
   const ficha = (email: string) => `/admin/alunos/ficha?email=${encodeURIComponent(email)}`;
@@ -115,73 +116,74 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <Caixa titulo={tituloGrafico}>
+        <Caixa titulo={tituloGrafico} className="lg:col-span-2">
           <GraficoTempo
             rotulo={tituloGrafico}
-            altura="h-32"
+            altura="h-72"
             pontos={barras.map((b) => ({ chave: b.chave, rotulo: b.rotulo, valor: b.n, balao: `${b.n} ${b.n === 1 ? "aluno" : "alunos"}`, destaque: b.destaque }))}
           />
         </Caixa>
 
-        <Caixa titulo="Cursos mais procurados">
-          {!ranking.length ? (
-            <Vazio>Nenhuma matrícula em curso {p.nome}.</Vazio>
-          ) : (
-            <Recolhivel total={ranking.length} mostrar={5}>
-              <ul className="space-y-2 text-sm"><Itens>
-                {ranking.map(([id, n]) => (
-                  <li key={id} className="flex items-center justify-between gap-3">
-                    {verAlunos ? (
-                      <Link href={`/admin/cursos/alunos/${id}`} className="min-w-0 truncate text-marca-900 hover:underline">{nomeCurso(id)}</Link>
-                    ) : (
-                      <span className="min-w-0 truncate text-marca-900">{nomeCurso(id)}</span>
-                    )}
-                    <span className="shrink-0 font-semibold text-marca-900">{n}</span>
-                  </li>
-                ))}
-              </Itens></ul>
-            </Recolhivel>
-          )}
-        </Caixa>
-
-        <Caixa titulo={`Quem entrou ${p.nome}`}>
-          {!novos.length ? (
-            <Vazio>Nenhum aluno novo {p.nome}.</Vazio>
-          ) : (
-            <Recolhivel total={Math.min(novos.length, MAX_LISTA)}>
-              <ul className="divide-y divide-slate-100 text-sm"><Itens>
-                {novos.slice(0, MAX_LISTA).map((a) => {
-                  const nome = a.nome ?? a.email;
-                  const cursosDele = cursosDoAluno.get(a.email);
-                  return (
-                    <li key={a.email} className="flex items-center gap-3 py-2">
-                      <span className="w-12 shrink-0 font-mono text-xs leading-tight text-slate-500">
-                        {!umDia && <span className="block font-semibold text-slate-700">{dataCurtaDia(dia(a.em))}</span>}
-                        {hora(a.em)}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        {verAlunos ? (
-                          <Link href={ficha(a.email)} className="block truncate font-semibold text-marca-900 hover:underline">{nome}</Link>
-                        ) : (
-                          <span className="block truncate font-semibold text-marca-900">{nome}</span>
-                        )}
-                        {cursosDele && (
-                          <Dica texto={cursosDele.join(" · ")} className="block min-w-0">
-                            <span className="block truncate text-xs text-slate-500">{cursosDele.join(" · ")}</span>
-                          </Dica>
-                        )}
-                      </span>
+        <div className="flex flex-col gap-4">
+          <Caixa titulo={`Quem entrou ${p.nome}`}>
+            {!novos.length ? (
+              <Vazio>Nenhum aluno novo {p.nome}.</Vazio>
+            ) : (
+              <Recolhivel total={Math.min(novos.length, MAX_LISTA)} mostrar={6}>
+                <ul className="divide-y divide-slate-100 text-sm"><Itens>
+                  {novos.slice(0, MAX_LISTA).map((a) => {
+                    const nome = a.nome ?? a.email;
+                    const cursosDele = cursosDoAluno.get(a.email);
+                    return (
+                      <li key={a.email} className="flex items-center gap-3 py-2">
+                        <span className="w-12 shrink-0 font-mono text-xs leading-tight text-slate-500">
+                          {!umDia && <span className="block font-semibold text-slate-700">{dataCurtaDia(dia(a.em))}</span>}
+                          {hora(a.em)}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          {verAlunos ? (
+                            <Link href={ficha(a.email)} className="block truncate font-semibold text-marca-900 hover:underline">{nome}</Link>
+                          ) : (
+                            <span className="block truncate font-semibold text-marca-900">{nome}</span>
+                          )}
+                          {cursosDele && (
+                            <Dica texto={cursosDele.join(" · ")} className="block min-w-0">
+                              <span className="block truncate text-xs text-slate-500">{cursosDele.join(" · ")}</span>
+                            </Dica>
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </Itens></ul>
+              </Recolhivel>
+            )}
+            {novos.length > MAX_LISTA && (
+                  <p className="mt-2 text-xs text-slate-500">Mostrando os {MAX_LISTA} mais recentes de {novos.length}. A lista completa está em{" "}
+                    <Link href="/admin/alunos" className="font-semibold text-marca-900 underline">Alunos</Link>.</p>
+            )}
+          </Caixa>
+          <Caixa titulo="Cursos mais procurados">
+            {!ranking.length ? (
+              <Vazio>Nenhuma matrícula em curso {p.nome}.</Vazio>
+            ) : (
+              <Recolhivel total={ranking.length} mostrar={5}>
+                <ul className="space-y-2 text-sm"><Itens>
+                  {ranking.map(([id, n]) => (
+                    <li key={id} className="flex items-center justify-between gap-3">
+                      {verAlunos ? (
+                        <Link href={`/admin/cursos/alunos/${id}`} className="min-w-0 truncate text-marca-900 hover:underline">{nomeCurso(id)}</Link>
+                      ) : (
+                        <span className="min-w-0 truncate text-marca-900">{nomeCurso(id)}</span>
+                      )}
+                      <span className="shrink-0 font-semibold text-marca-900">{n}</span>
                     </li>
-                  );
-                })}
-              </Itens></ul>
-            </Recolhivel>
-          )}
-          {novos.length > MAX_LISTA && (
-                <p className="mt-2 text-xs text-slate-500">Mostrando os {MAX_LISTA} mais recentes de {novos.length}. A lista completa está em{" "}
-                  <Link href="/admin/alunos" className="font-semibold text-marca-900 underline">Alunos</Link>.</p>
-          )}
-        </Caixa>
+                  ))}
+                </Itens></ul>
+              </Recolhivel>
+            )}
+          </Caixa>
+        </div>
       </div>
     </section>
   );
