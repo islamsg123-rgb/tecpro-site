@@ -5,30 +5,83 @@ import { Dica } from "./Dica";
 
 /** Peças visuais reaproveitadas nas páginas do painel. */
 
-export function Titulo({ children, acao, descricao }: { children: React.ReactNode; acao?: React.ReactNode; descricao?: React.ReactNode }) {
+/** `descricao` não aparece mais na tela (pedido do usuário 2026-12-09: telas limpas, sem texto explicativo embaixo do título; as dicas ao passar o mouse continuam). */
+export function Titulo({ children, acao }: { children: React.ReactNode; acao?: React.ReactNode; descricao?: React.ReactNode }) {
   return (
     <div className="mb-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold text-marca-900">{children}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-marca-900 sm:text-[28px]">{children}</h1>
         {acao}
       </div>
-      {descricao && <p className="mt-2 max-w-3xl text-sm text-slate-500">{descricao}</p>}
     </div>
   );
 }
 
-export function Numero({ rotulo, valor, detalhe, href, cor = "marca", dica }: { rotulo: string; valor: string; detalhe?: string; href?: string; cor?: "marca" | "verde" | "laranja" | "vermelho" | "cinza"; dica?: React.ReactNode }) {
-  const barra = { marca: "bg-marca-700", verde: "bg-emerald-500", laranja: "bg-laranja-500", vermelho: "bg-red-500", cinza: "bg-slate-400" }[cor];
+type Cor = "marca" | "verde" | "laranja" | "vermelho" | "cinza";
+const COR_LINHA: Record<Cor, string> = { marca: "#0b3283", verde: "#10b981", laranja: "#ffa500", vermelho: "#ef4444", cinza: "#94a3b8" };
+const COR_PONTO: Record<Cor, string> = { marca: "bg-marca-700", verde: "bg-emerald-500", laranja: "bg-laranja-500", vermelho: "bg-red-500", cinza: "bg-slate-400" };
+
+/** Mini gráfico de linha dentro do cartão (tendência dos últimos dias). */
+export function MiniGrafico({ serie, cor = "marca" }: { serie: number[]; cor?: Cor }) {
+  if (serie.length < 2) return null;
+  const max = Math.max(1, ...serie);
+  const pts = serie.map((v, i) => `${((i / (serie.length - 1)) * 100).toFixed(1)},${(28 - (v / max) * 24).toFixed(1)}`);
+  const id = `g${cor}`;
+  return (
+    <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="h-8 w-20 shrink-0 sm:w-24" aria-hidden>
+      <defs>
+        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor={COR_LINHA[cor]} stopOpacity="0.25" />
+          <stop offset="1" stopColor={COR_LINHA[cor]} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`M0,30 L${pts.join(" L")} L100,30 Z`} fill={`url(#${id})`} />
+      <polyline points={pts.join(" ")} fill="none" stroke={COR_LINHA[cor]} strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/** Etiqueta "▲ 12% vs anterior" (verde quando sobe, vermelho quando cai). */
+export function Variacao({ pct, texto = "vs anterior", inverter = false }: { pct: number | null | undefined; texto?: string; inverter?: boolean }) {
+  if (pct === null || pct === undefined) return <span className="text-xs text-slate-400">sem base no período anterior</span>;
+  const bom = inverter ? pct <= 0 : pct >= 0;
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap text-xs">
+      <span className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-semibold ${bom ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600"}`}>
+        {pct >= 0 ? "▲" : "▼"} {Math.abs(pct)}%
+      </span>
+      <span className="text-slate-500">{texto}</span>
+    </span>
+  );
+}
+
+export function Numero({ rotulo, valor, detalhe, href, cor = "marca", dica, variacao, serie, textoVariacao }: {
+  rotulo: string; valor: string; detalhe?: string; href?: string; cor?: Cor; dica?: React.ReactNode;
+  /** % de mudança contra o período anterior (mostra a etiqueta ▲/▼) */
+  variacao?: number | null;
+  /** Valores dia a dia para o mini gráfico do cartão */
+  serie?: number[];
+  textoVariacao?: string;
+}) {
+  const temRodape = variacao !== undefined || (serie && serie.length > 1);
   const conteudo = (
     <>
-      <span className={`absolute inset-y-4 left-0 w-1 rounded-r ${barra}`} aria-hidden />
-      <p className="text-sm text-slate-500">{rotulo}</p>
-      <p className="mt-1.5 font-display text-2xl font-bold text-marca-900 sm:text-3xl">{valor}</p>
+      <p className="flex items-center gap-2 text-sm text-slate-500">
+        <span className={`h-2 w-2 shrink-0 rounded-full ${COR_PONTO[cor]}`} aria-hidden />
+        {rotulo}
+      </p>
+      <p className="mt-2 font-display text-2xl font-bold tracking-tight text-marca-900 sm:text-[28px]">{valor}</p>
       {detalhe && <p className="mt-1 text-xs text-slate-500">{detalhe}</p>}
+      {temRodape && (
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-x-2 gap-y-2">
+          {variacao !== undefined ? <Variacao pct={variacao} texto={textoVariacao} /> : <span />}
+          {serie && <MiniGrafico serie={serie} cor={cor === "cinza" ? "marca" : cor} />}
+        </div>
+      )}
     </>
   );
-  const cls = "relative block h-full rounded-2xl border border-slate-200 bg-white p-5 pl-6";
-  const cartao = href ? <Link href={href} className={`${cls} transition-colors hover:border-marca-700`}>{conteudo}</Link> : <div className={cls}>{conteudo}</div>;
+  const cls = "relative block h-full rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]";
+  const cartao = href ? <Link href={href} className={`${cls} transition-shadow hover:border-slate-300 hover:shadow-md`}>{conteudo}</Link> : <div className={cls}>{conteudo}</div>;
   if (!dica) return cartao;
   return (
     <Dica texto={<>{dica}{href && <span className="mt-1 block text-white/70">Clique para ver a lista.</span>}</>} bloco temLink={Boolean(href)}>
@@ -37,11 +90,14 @@ export function Numero({ rotulo, valor, detalhe, href, cor = "marca", dica }: { 
   );
 }
 
-export function Caixa({ titulo, acao, children, className = "" }: { titulo: string; acao?: React.ReactNode; children: React.ReactNode; className?: string }) {
+export function Caixa({ titulo, acao, children, className = "", subtitulo }: { titulo: string; acao?: React.ReactNode; children: React.ReactNode; className?: string; subtitulo?: string }) {
   return (
-    <section className={`min-w-0 rounded-2xl border border-slate-200 bg-white p-5 ${className}`}>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-base font-bold text-marca-900">{titulo}</h2>
+    <section className={`min-w-0 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-6 ${className}`}>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-base font-bold text-marca-900">{titulo}</h2>
+          {subtitulo && <p className="mt-0.5 text-xs text-slate-500">{subtitulo}</p>}
+        </div>
         {acao}
       </div>
       {children}

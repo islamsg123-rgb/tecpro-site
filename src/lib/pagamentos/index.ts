@@ -142,7 +142,7 @@ export async function listarCobrancas(limite = 50): Promise<Cobranca[]> {
   }
   const listas = await Promise.all([
     mpConfigurado ? listarCobrancasMp(limite) : [],
-    asaasConfigurado ? listarCobrancasAsaas(limite) : [],
+    asaasConfigurado ? listarCobrancasAsaas(Math.min(limite, 1000)) : [], // o Asaas é lido pela internet, 100 por vez
   ]);
   return listas.flat().sort(maisRecentesPrimeiro).slice(0, limite);
 }

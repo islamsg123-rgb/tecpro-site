@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { after } from "next/server";
 import type { Cobranca, Comprador, DadosBoleto, DadosPix, NovaCobranca, Situacao } from "./tipos";
 import { ErroPagamento, produtoDaReferencia, referenciaProduto } from "./tipos";
 import { configLoja } from "../config-loja";
@@ -392,35 +393,54 @@ export async function consultarCobrancaMp(id: string): Promise<Cobranca | null> 
   }
 }
 
-/* Lista recente, guardada por 1 minuto para o painel abrir rápido. */
-const gLista = globalThis as unknown as { __cobrancasMp?: { quando: number; limite: number; lista: Cobranca[] } };
+/* Lista guardada por 1 minuto para o painel abrir rápido. */
+const gLista = globalThis as unknown as { __cobrancasMp?: { quando: number; limite: number; lista: Cobranca[] }; __conferenciaMp?: number };
 
-/** Pedidos mais recentes. Os que ainda estão aguardando (dos últimos 35 dias) são conferidos no Mercado Pago. */
+/**
+ * Confere no Mercado Pago os pedidos que ainda estão "aguardando" (Pix e boletos dos últimos 35 dias) e busca a
+ * taxa real dos pagos. Roda DEPOIS que a página já abriu (não faz o painel esperar), no máximo a cada 3 minutos,
+ * e no máximo 40 consultas por vez. O aviso automático do Mercado Pago (webhook) já atualiza quase tudo sozinho;
+ * isto só pega o que escapou.
+ */
+async function conferirPendentesMp(pedidos: PedidoMp[]): Promise<void> {
+  const agora = Date.now();
+  if (gLista.__conferenciaMp && agora - gLista.__conferenciaMp < 3 * 60_000) return;
+  gLista.__conferenciaMp = agora;
+  const limiteData = new Date(agora - 35 * 86_400_000).toISOString();
+  const pendentes = pedidos.filter((p) => p.situacao === "aguardando" && p.criadoEm >= limiteData).slice(0, 30);
+  const semTaxa = pedidos.filter((p) => p.situacao === "pago" && p.liquidoCentavos == null && p.criadoEm >= limiteData).slice(0, 10);
+  let mudou = false;
+  for (let i = 0; i < pendentes.length; i += 10) {
+    await Promise.all(
+      pendentes.slice(i, i + 10).map(async (p) => {
+        const o = await pedidoMp(p.id).catch(() => undefined);
+        if (!o) return;
+        const c = paraCobranca(p, o);
+        if (c.situacao !== p.situacao) mudou = true;
+        await atualizarSituacao(p, c);
+      }),
+    );
+  }
+  await Promise.all(semTaxa.map(async (p) => { if (await buscarTaxaReal(p)) mudou = true; }));
+  if (mudou) gLista.__cobrancasMp = undefined; // a próxima abertura lê de novo do banco
+}
+
+/**
+ * Pedidos mais recentes, lidos do NOSSO banco (rápido e completo). A conferência com o Mercado Pago
+ * acontece em segundo plano, depois que a página já foi entregue.
+ */
 export async function listarCobrancasMp(limite = 50): Promise<Cobranca[]> {
   const guardada = gLista.__cobrancasMp;
   if (guardada && guardada.limite >= limite && Date.now() - guardada.quando < 60_000) return guardada.lista.slice(0, limite);
   const pedidos = await listarPedidosMp(limite);
-  const limiteData = new Date(Date.now() - 35 * 86_400_000).toISOString();
-  const lista: Cobranca[] = [];
-  let buscas = 0; // no máximo 10 buscas de taxa por vez, para o painel não ficar lento
-  for (let i = 0; i < pedidos.length; i += 10) {
-    lista.push(
-      ...(await Promise.all(
-        pedidos.slice(i, i + 10).map(async (p) => {
-          if (p.situacao === "pago" && p.liquidoCentavos == null && p.criadoEm >= limiteData && buscas++ < 10) {
-            const comTaxa = await buscarTaxaReal(p);
-            return paraCobranca(comTaxa ?? p);
-          }
-          if (p.situacao !== "aguardando" || p.criadoEm < limiteData) return paraCobranca(p);
-          const o = await pedidoMp(p.id).catch(() => undefined);
-          const c = paraCobranca(p, o);
-          await atualizarSituacao(p, c);
-          return c;
-        }),
-      )),
-    );
-  }
+  const lista = pedidos.map((p) => paraCobranca(p));
   gLista.__cobrancasMp = { quando: Date.now(), limite, lista };
+  const conferir = () => conferirPendentesMp(pedidos).catch((e) => console.error("[mercadopago] conferência", e instanceof Error ? e.message : e));
+  try {
+    after(conferir);
+  } catch {
+    void conferir(); // fora de uma página (ex.: tarefa agendada): roda sem esperar
+  }
   return lista;
 }
 

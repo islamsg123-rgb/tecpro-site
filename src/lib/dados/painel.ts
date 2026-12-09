@@ -1,5 +1,5 @@
 import "server-only";
-import { bancoEmDemonstracao, db } from "./index";
+import { bancoEmDemonstracao, db, lembrarPainel, lerEmPaginas } from "./index";
 
 /**
  * Funcionários, pesquisa de satisfação, depoimentos, dados extras do aluno e cursos removidos.
@@ -310,13 +310,14 @@ export async function localidadesDosAlunos(): Promise<Map<string, { cidade: stri
     for (const [e, x] of mem().extras) m.set(e, { cidade: x.cidade ?? null, estado: x.estado ?? null });
     return m;
   }
-  for (let de = 0; ; de += 1000) {
-    const { data, error } = await db().from("alunos").select("email, cidade, estado").range(de, de + 999);
-    if (error || !data?.length) break;
-    for (const r of data) m.set(r.email as string, { cidade: (r.cidade as string) ?? null, estado: (r.estado as string) ?? null });
-    if (data.length < 1000) break;
-  }
-  return m;
+  // Guardado por 1 minuto e lido em páginas ao mesmo tempo (o mapa por estado usa em Gestão e Financeiro).
+  return lembrarPainel("localidades", async () => {
+    const linhas = await lerEmPaginas<{ email: string; cidade: string | null; estado: string | null }>((de, ate, contar) =>
+      db().from("alunos").select("email, cidade, estado", contar ? { count: "exact" } : undefined).order("email").range(de, ate),
+    );
+    for (const r of linhas) m.set(r.email, { cidade: r.cidade ?? null, estado: r.estado ?? null });
+    return m;
+  });
 }
 
 /* ---------- Cursos removidos de um aluno ---------- */

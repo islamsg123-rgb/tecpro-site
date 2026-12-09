@@ -182,7 +182,7 @@ export default async function Ficha({ searchParams }: Props) {
       <Voltar />
       <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold text-marca-900">{nome}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-marca-900 sm:text-[28px]">{nome}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
             <EtiquetaAluno s={situacao} />
             {email}{registro ? ` · código na Escola Avançada ${registro.eaUsuarioId}` : " · ainda sem matrícula"}
