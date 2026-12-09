@@ -84,7 +84,6 @@ export default async function PainelRapido({ searchParams }: Props) {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-marca-900 sm:text-[28px]">Painel rápido</h1>
-          <p className="mt-1 text-sm text-slate-500">Como estão os alunos hoje. Valores em dinheiro ficam no Painel Financeiro.</p>
         </div>
       </div>
       {semPermissao && (

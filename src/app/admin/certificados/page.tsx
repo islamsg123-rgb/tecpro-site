@@ -31,9 +31,6 @@ export default async function Certificados({ searchParams }: Props) {
         <h1 className="text-2xl font-bold tracking-tight text-marca-900 sm:text-[28px]">Certificados emitidos</h1>
         <BotaoExportar tipo="certificados" />
       </div>
-      <p className="mt-2 text-sm text-slate-500">
-        Certificados da Tecpro emitidos pelos alunos ({emitidos.length}), {pagos.length} pagos. Todos podem ser conferidos na página pública de validação.
-      </p>
 
       {reenviado && <p className="mt-6 rounded-2xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">Certificado mandado de novo para <strong>{reenviado}</strong>.</p>}
       {erro && <p className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Não deu para mandar o e-mail: {erro === "naoachou" ? "certificado não encontrado." : erro}</p>}

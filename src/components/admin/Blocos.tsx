@@ -5,14 +5,14 @@ import { Dica } from "./Dica";
 
 /** Peças visuais reaproveitadas nas páginas do painel. */
 
-export function Titulo({ children, acao, descricao }: { children: React.ReactNode; acao?: React.ReactNode; descricao?: React.ReactNode }) {
+/** `descricao` não aparece mais na tela (pedido do usuário 2026-12-09: telas limpas, sem texto explicativo embaixo do título; as dicas ao passar o mouse continuam). */
+export function Titulo({ children, acao }: { children: React.ReactNode; acao?: React.ReactNode; descricao?: React.ReactNode }) {
   return (
     <div className="mb-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold tracking-tight text-marca-900 sm:text-[28px]">{children}</h1>
         {acao}
       </div>
-      {descricao && <p className="mt-1.5 max-w-3xl text-sm text-slate-500">{descricao}</p>}
     </div>
   );
 }

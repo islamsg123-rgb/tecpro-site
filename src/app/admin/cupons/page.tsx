@@ -30,10 +30,6 @@ export default async function Cupons({ searchParams }: Props) {
   return (
     <>
       <h1 className="text-2xl font-bold tracking-tight text-marca-900 sm:text-[28px]">Cupons de desconto</h1>
-      <p className="mt-2 max-w-3xl text-sm text-slate-500">
-        O aluno digita o cupom no checkout, na etapa do pagamento. O valor final nunca fica abaixo de R$ 5,00 (mínimo para cobrança).
-        O uso é contado quando o Pix, boleto ou cartão é gerado.
-      </p>
       {tabelaFaltando && (
         <p className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           <strong>Falta um passo no Supabase:</strong> rode o arquivo <code>carrinhos-e-cupons.sql</code> no SQL Editor do Supabase.
