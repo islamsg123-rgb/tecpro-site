@@ -59,7 +59,7 @@ function dicaCompras(n: ReturnType<typeof numeros>) {
 }
 const DICA_PAGARAM = "A cada 100 pessoas cadastradas por aqui, quantas já pagaram um certificado (de qualquer curso), mesmo pagando por outro navegador.";
 
-/* ================= Opção 1: tabela compacta ================= */
+/* ================= Links: tabela compacta ================= */
 
 export function LinksTabela({ links, semLink }: { links: LinhaLink[]; semLink: LinhaLink[] }) {
   return (
@@ -153,134 +153,6 @@ function LinhaCelular({ l }: { l: LinhaLink }) {
         <Dica texto={dicaCompras(n)} bloco><p><span className="block text-base font-bold text-emerald-700">{n.compras}</span>{n.compras > 0 ? formatarPreco(n.total) : "compraram"}</p></Dica>
       </div>
     </div>
-  );
-}
-
-/* ================= Opção 2: cartões pequenos em grade ================= */
-
-export function LinksCartoes({ links, semLink }: { links: LinhaLink[]; semLink: LinhaLink[] }) {
-  return (
-    <>
-      <Recolhivel total={links.length}>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Itens>{links.map((l) => <CartaoPequeno key={l.chave} l={l} />)}</Itens>
-        </div>
-      </Recolhivel>
-      {semLink.length > 0 && (
-        <>
-          <p className="mb-2 mt-5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            <Dica texto="Pessoas que vieram por links antigos, por busca no Google, por outros sites ou digitando o endereço.">Chegaram sem link salvo</Dica>
-          </p>
-          <Recolhivel total={semLink.length}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Itens>{semLink.map((l) => <CartaoPequeno key={l.chave} l={l} />)}</Itens>
-            </div>
-          </Recolhivel>
-        </>
-      )}
-    </>
-  );
-}
-
-function CartaoPequeno({ l }: { l: LinhaLink }) {
-  const n = numeros(l.c);
-  const max = Math.max(1, n.visitas, n.cadastros, n.compras);
-  const barra = (v: number, cor: string) => <span className={`block h-1 rounded-full ${cor}`} style={{ width: `${v ? Math.max(4, (v / max) * 100) : 0}%` }} />;
-  return (
-    <div className={`rounded-xl border p-3.5 ${l.semLink ? "border-slate-200 bg-slate-50/60" : "border-slate-200 bg-white"}`}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-marca-900">{l.titulo}</p>
-          {l.subtitulo && <p className="text-xs text-slate-500">{l.subtitulo}</p>}
-        </div>
-        {l.acoes}
-      </div>
-      <div className="mt-3 grid grid-cols-3 gap-2 text-xs text-slate-500">
-        <div>
-          <p className="text-lg font-bold leading-none text-marca-900">{n.visitas}</p>
-          <p className="mt-1">entraram</p>
-          <div className="mt-1.5">{barra(n.visitas, "bg-marca-700")}</div>
-        </div>
-        <Dica texto={dicaCadastros(n)} bloco>
-          <div>
-            <p className="text-lg font-bold leading-none text-orange-600">{n.cadastros}</p>
-            <p className="mt-1">cadastraram{n.visitas >= 10 && <span className="text-slate-400"> · {pct(n.cadastros, n.visitas)}%</span>}</p>
-            <div className="mt-1.5">{barra(n.cadastros, "bg-laranja-500")}</div>
-          </div>
-        </Dica>
-        <Dica texto={dicaCompras(n)} bloco>
-          <div>
-            <p className="text-lg font-bold leading-none text-emerald-700">{n.compras}</p>
-            <p className="mt-1 truncate">{n.compras > 0 ? formatarPreco(n.total) : "compraram"}</p>
-            <div className="mt-1.5">{barra(n.compras, "bg-emerald-500")}</div>
-          </div>
-        </Dica>
-      </div>
-      {n.pagaram !== null && (
-        <Dica texto={DICA_PAGARAM}>
-          <p className="mt-2.5 text-[11px] text-slate-500">Pagaram certificado: <strong className="text-emerald-700">{fmtPct(n.pagaram)}</strong> dos cadastrados</p>
-        </Dica>
-      )}
-    </div>
-  );
-}
-
-/* ================= Opção 3: funil em linha ================= */
-
-export function LinksFunil({ links, semLink }: { links: LinhaLink[]; semLink: LinhaLink[] }) {
-  return (
-    <>
-      <Recolhivel total={links.length}>
-        <ul className="divide-y divide-slate-100">
-          <Itens>{links.map((l) => <LinhaFunil key={l.chave} l={l} />)}</Itens>
-        </ul>
-      </Recolhivel>
-      {semLink.length > 0 && (
-        <>
-          <p className="mt-4 border-t border-slate-200 pt-4 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            <Dica texto="Pessoas que vieram por links antigos, por busca no Google, por outros sites ou digitando o endereço.">Chegaram sem link salvo</Dica>
-          </p>
-          <Recolhivel total={semLink.length}>
-            <ul className="divide-y divide-slate-100">
-              <Itens>{semLink.map((l) => <LinhaFunil key={l.chave} l={l} />)}</Itens>
-            </ul>
-          </Recolhivel>
-        </>
-      )}
-    </>
-  );
-}
-
-function LinhaFunil({ l }: { l: LinhaLink }) {
-  const n = numeros(l.c);
-  const seta = (v: number | null) => (
-    <span className="flex flex-col items-center px-1 text-[10px] leading-tight text-slate-400">
-      <span aria-hidden>→</span>
-      {v !== null && n.visitas >= 10 && <span>{v}%</span>}
-    </span>
-  );
-  const bolha = (v: number, rot: string, cor: string) => (
-    <span className={`inline-flex min-w-[78px] flex-col items-center rounded-lg px-2 py-1 ${cor}`}>
-      <span className="text-base font-bold leading-tight">{v}</span>
-      <span className="text-[10px] font-medium opacity-80">{rot}</span>
-    </span>
-  );
-  return (
-    <li className="flex flex-col gap-2 py-3 md:flex-row md:items-center md:gap-4">
-      <div className="min-w-0 md:w-64 md:shrink-0">
-        <p className={`truncate text-sm font-semibold ${l.semLink ? "text-slate-700" : "text-marca-900"}`}>{l.titulo}</p>
-        {l.subtitulo && <p className="truncate text-xs text-slate-500">{l.subtitulo}</p>}
-      </div>
-      <div className="flex flex-1 items-center">
-        {bolha(n.visitas, "entraram", "bg-slate-100 text-marca-900")}
-        {seta(pct(n.cadastros, n.visitas))}
-        <Dica texto={dicaCadastros(n)}>{bolha(n.cadastros, "cadastraram", "bg-orange-50 text-orange-700")}</Dica>
-        {seta(pct(n.compras, n.visitas))}
-        <Dica texto={dicaCompras(n)}>{bolha(n.compras, "compraram", "bg-emerald-50 text-emerald-700")}</Dica>
-        <span className="ml-3 hidden text-sm font-semibold text-marca-900 sm:inline">{n.compras > 0 ? formatarPreco(n.total) : ""}</span>
-      </div>
-      {l.acoes && <div className="md:ml-auto">{l.acoes}</div>}
-    </li>
   );
 }
 

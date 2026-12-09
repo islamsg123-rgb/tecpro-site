@@ -10,7 +10,7 @@ import { Caixa, Numero, Titulo, Vazio } from "@/components/admin/Blocos";
 import { GeradorLinks } from "@/components/admin/GeradorLinks";
 import { diaBR, inicioUltimosDias } from "@/lib/dias";
 import { Dica } from "@/components/admin/Dica";
-import { LinksCartoes, LinksFunil, LinksTabela, VendasPorOrigem, type LinhaLink, type LinhaOrigem } from "@/components/admin/OrigemVendas";
+import { LinksTabela, VendasPorOrigem, type LinhaLink, type LinhaOrigem } from "@/components/admin/OrigemVendas";
 import { BotoesLinkSalvo } from "@/components/admin/BotoesLinkSalvo";
 import { chaveDoLink, listarCadastrosGratis, listarLinksDivulgacao, type LinkDivulgacao } from "@/lib/dados/links-divulgacao";
 import { resumoOrigens } from "@/lib/dados/online";
@@ -20,7 +20,7 @@ import { montarLink } from "@/lib/lugares-divulgacao";
 export const metadata: Metadata = { title: "De onde vêm as vendas" };
 export const dynamic = "force-dynamic";
 
-type Props = { searchParams: Promise<{ periodo?: string; visual?: string }> };
+type Props = { searchParams: Promise<{ periodo?: string }> };
 
 const PERIODOS = { hoje: "Hoje", sete: "Últimos 7 dias", trinta: "Últimos 30 dias", mes: "Este mês" } as const;
 type Periodo = keyof typeof PERIODOS;
@@ -36,9 +36,6 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
   await exigirAdmin("financeiro");
   const sp = await searchParams;
   const pedido = sp.periodo;
-  // Prévia das 3 opções de visual (?visual=1|2|3) enquanto a escolha não é feita.
-  const visualPedido = sp.visual && ["1", "2", "3"].includes(sp.visual) ? sp.visual : null;
-  const visual = visualPedido ?? "1";
   const periodo: Periodo = pedido && pedido in PERIODOS ? (pedido as Periodo) : "trinta";
   const inicio = inicioDoPeriodo(periodo);
   const [vendas, cursos, cadastros, links, equipe, certPagos] = await Promise.all([
@@ -179,15 +176,9 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
       {!linhas.length ? <Vazio>Nenhuma venda no período ainda.</Vazio> : <VendasPorOrigem linhas={linhas} total={total} />}
     </Caixa>
   );
-  const gerador = (col: boolean) => (
-    <Caixa titulo="Criar link de divulgação" acao={ajudaGerador}>
-      <GeradorLinks site={SITE_OFICIAL} paginas={paginasUnicas} coluna={col} />
-    </Caixa>
-  );
-  const Lista = visual === "2" ? LinksCartoes : visual === "3" ? LinksFunil : LinksTabela;
   const caixaLinks = (
     <Caixa titulo={`Seus links de divulgação${links.length ? ` (${links.length})` : ""}`} acao={ajudaLinks}>
-      {!links.length && !semLink.length ? vazioLinks : <Lista links={linhasLinks} semLink={linhasSemLink} />}
+      {!links.length && !semLink.length ? vazioLinks : <LinksTabela links={linhasLinks} semLink={linhasSemLink} />}
       {avisoSql}
     </Caixa>
   );
@@ -197,7 +188,6 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
       <Titulo>De onde vêm as vendas</Titulo>
 
       <form className="mb-6 inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-xl border border-slate-200 bg-white p-1 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        {visualPedido && <input type="hidden" name="visual" value={visual} />}
         {(Object.keys(PERIODOS) as Periodo[]).map((p) => (
           <button key={p} name="periodo" value={p} className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] transition-colors ${p === periodo ? "bg-slate-100 font-semibold text-marca-900 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.06)]" : "font-medium text-slate-500 hover:text-marca-900"}`}>
             {PERIODOS[p]}
@@ -212,21 +202,13 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
         <Numero rotulo="O que mais vende" valor={melhor?.nome ?? "—"} detalhe={melhor ? `${melhor.qtd} ${melhor.qtd === 1 ? "venda" : "vendas"} · ${formatarPreco(melhor.total)}` : "ainda sem dados"} cor="laranja" dica="O lugar que trouxe mais dinheiro no período." />
       </div>
 
-      {visual === "2" ? (
-        <div className="grid items-start gap-6 lg:grid-cols-3">
-          <div className="min-w-0 lg:col-span-2">{caixaLinks}</div>
-          <div className="min-w-0 space-y-6">
-            {gerador(true)}
-            {caixaVendas}
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {gerador(false)}
-          {caixaLinks}
-          {caixaVendas}
-        </div>
-      )}
+      <div className="space-y-6">
+        <Caixa titulo="Criar link de divulgação" acao={ajudaGerador}>
+          <GeradorLinks site={SITE_OFICIAL} paginas={paginasUnicas} />
+        </Caixa>
+        {caixaLinks}
+        {caixaVendas}
+      </div>
     </>
   );
 }

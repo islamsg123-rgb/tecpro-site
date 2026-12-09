@@ -10,7 +10,7 @@ import { salvarLink } from "@/app/admin/financeiro/origem/acoes";
  * "Salvar na minha lista" guarda o link no painel, que passa a mostrar quantas pessoas
  * visitaram, se cadastraram e compraram por ele.
  */
-export function GeradorLinks({ site, paginas, coluna = false }: { site: string; paginas: { rotulo: string; caminho: string }[]; /** true: campos um embaixo do outro (para ficar numa coluna estreita) */ coluna?: boolean }) {
+export function GeradorLinks({ site, paginas }: { site: string; paginas: { rotulo: string; caminho: string }[] }) {
   const router = useRouter();
   const [lugar, setLugar] = useState(LUGARES[0].id);
   const [pagina, setPagina] = useState(paginas[0]?.caminho ?? "/");
@@ -54,7 +54,7 @@ export function GeradorLinks({ site, paginas, coluna = false }: { site: string; 
   const rotulo = "mb-1 block text-xs font-semibold text-slate-600";
   return (
     <div className="space-y-3 text-sm">
-      <div className={`grid gap-3 ${coluna ? "" : "md:grid-cols-3"}`}>
+      <div className={"grid gap-3 md:grid-cols-3"}>
         <label className="block">
           <span className={rotulo}>Onde vai postar</span>
           <select value={lugar} onChange={(e) => { setLugar(e.target.value); mudou(); }} className={campo}>
@@ -72,8 +72,8 @@ export function GeradorLinks({ site, paginas, coluna = false }: { site: string; 
           <input value={nome} onChange={(e) => { setNome(e.target.value); mudou(); }} placeholder="ex.: Bio do Instagram" maxLength={60} className={campo} />
         </label>
       </div>
-      <div className={`flex flex-wrap items-center gap-2 ${coluna ? "" : "rounded-xl bg-slate-50 p-2 pl-3 ring-1 ring-slate-200"}`}>
-        <code className={`min-w-0 break-all text-xs text-slate-600 ${coluna ? "basis-full rounded-lg bg-slate-50 p-2.5 ring-1 ring-slate-200" : "flex-1 basis-full sm:basis-0"}`}>{link}</code>
+      <div className={"flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-2 pl-3 ring-1 ring-slate-200"}>
+        <code className={"min-w-0 flex-1 basis-full break-all text-xs text-slate-600 sm:basis-0"}>{link}</code>
         <button type="button" onClick={copiar} className="rounded-full border border-emerald-600 bg-white px-4 py-2 font-semibold text-emerald-700 hover:bg-emerald-50">
           {copiado ? "Copiado!" : "Copiar link"}
         </button>
