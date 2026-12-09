@@ -70,6 +70,9 @@ function exemploVendas(): AvisoVenda[] {
   add(3, "Certificado de Informática", 3790, { canal: "whatsapp", anuncio: false, campanha: "grupo-de-maes-do-bairro" });
   add(2, "Certificado de Excel", 3790, { canal: "google", anuncio: false });
   add(5, "Certificado de Informática", 3790, null);
+  add(3, "Certificado de Excel", 3790, { canal: "email", anuncio: false, campanha: "certificado-1" });
+  add(2, "Certificado de Informática", 3790, { canal: "email", anuncio: false, campanha: "lembrete-2" });
+  add(1, "Certificado (pacote com 3)", 8990, { canal: "email", anuncio: false, campanha: "nunca-comecou-3" });
   return r;
 }
 
