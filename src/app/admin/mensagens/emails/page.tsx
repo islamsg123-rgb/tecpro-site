@@ -137,10 +137,10 @@ function ConfigCertificado({ cfg, erro }: { cfg: ConfigLembretes; erro?: string 
     2: <>Para que serve: currículo, LinkedIn, processos seletivos, entrevista e horas complementares.</>,
     3: <>Prévia do certificado com o nome, a carga horária e o código de validação (criado na emissão).</>,
     4: <>Onde usar o certificado (5 dicas). Se houver depoimentos ativos em Loja virtual &gt; Depoimentos, mostra até 2 deles.</>,
-    5: <>Perguntas frequentes: Pix, cartão, boleto, como recebe, até quando dá para emitir e nome errado.</>,
-    6: <>Pacotes com os preços das Configurações da loja (Individual, Essencial e Profissional).</>,
-    7: <>Selo <strong>FALTAM 5 DIAS</strong>: a data em que o curso e o progresso saem da conta. Só sai com o prazo de 30 dias ligado.</>,
-    8: <>Selo <strong>ÚLTIMO AVISO</strong>: faltam 2 dias e é o último e-mail. Só sai com o prazo de 30 dias ligado.</>,
+    5: <>Desconto só para a pessoa (preço abaixo), com a data até quando vale. Sem desconto ligado: Pix, cartão e boleto.</>,
+    6: <>Lembra que o desconto continua ativo, com o certificado e o nome da pessoa.</>,
+    7: <>Selo <strong>FALTAM 5 DIAS</strong> + o desconto: a data em que o curso e o progresso saem da conta. Só sai com o prazo de 30 dias ligado.</>,
+    8: <>Selo <strong>ÚLTIMO AVISO</strong> + o desconto: faltam 2 dias e é o último e-mail. Só sai com o prazo de 30 dias ligado.</>,
   };
   const cores = ["", "", "border-slate-200 bg-white", "border-slate-200 bg-white", "border-slate-200 bg-white", "border-slate-200 bg-white",
     "border-orange-200 bg-orange-50/40", "border-red-200 bg-red-50/40", "border-red-200 bg-red-50/60"];
@@ -174,6 +174,15 @@ function ConfigCertificado({ cfg, erro }: { cfg: ConfigLembretes; erro?: string 
         );
       })}
       {erro === "diasCert" && <p className="text-sm text-red-700">Informe os dias um depois do outro (de 1 a 60), e o 7º e o 8º antes do 30º dia.</p>}
+      <div className="rounded-2xl border border-green-200 bg-green-50/50 p-4">
+        {caixa("descontoLigado", c.desconto.ligado, "Desconto no certificado do 5º ao 8º e-mail",
+          <>Quem recebeu o 5º e-mail paga o Certificado Individual por este preço até o curso sair da conta. Entra sozinho, sem cupom; pacotes não mudam.</>)}
+        <div className="mt-3 flex flex-wrap items-center gap-2 pl-7 text-sm text-slate-600">
+          <span>Preço com desconto: R$</span>
+          <input name="descontoPreco" inputMode="decimal" defaultValue={(c.desconto.precoCentavos / 100).toFixed(2).replace(".", ",")} className={campoNum} />
+          {erro === "desconto" && <span className="w-full text-red-700">Informe um preço de pelo menos R$ 5,00 e menor que o preço do Certificado Individual.</span>}
+        </div>
+      </div>
       <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
         {caixa("prazoLigado", c.prazo.ligado, `Prazo de ${PRAZO_DIAS} dias para quem não paga o certificado`,
           <>Quem conclui um curso gratuito e não paga o certificado fica com o curso e o progresso por {PRAZO_DIAS} dias.

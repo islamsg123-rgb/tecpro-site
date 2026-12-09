@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { exigirAdmin } from "@/lib/admin";
+import { obterConfigLoja } from "@/lib/dados";
 import { enviarEmail } from "@/lib/email";
 import { obterConfigLembretes, salvarConfigLembretes } from "@/lib/lembretes";
 import { PRAZO_DIAS } from "@/lib/prazo-acesso";
@@ -24,6 +25,10 @@ export async function salvarEmailsCertificado(f: FormData) {
   // E-mails 2 a 8: dias um depois do outro; o 7º e o 8º antes do 30º dia (falam do prazo).
   const emails = [2, 3, 4, 5, 6, 7, 8].map((n) => ({ ligado: f.get(`e${n}Ligado`) === "on", dias: inteiro(f.get(`e${n}Dias`), 1, n >= 7 ? PRAZO_DIAS - 1 : 60) }));
   if (emails.some((e, i) => !e.dias || (i > 0 && e.dias <= emails[i - 1].dias!))) redirect(`${PAGINA}?erro=diasCert#certificado`);
+  const t = String(f.get("descontoPreco") ?? "").replace(/[R$\s]/g, "");
+  const preco = Math.round(Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t) * 100);
+  const loja = await obterConfigLoja();
+  if (!Number.isFinite(preco) || preco < 500 || preco >= loja.precoCertIndividual) redirect(`${PAGINA}?erro=desconto#certificado`);
   const cfg = await obterConfigLembretes();
   await salvarConfigLembretes({
     ...cfg,
@@ -32,6 +37,7 @@ export async function salvarEmailsCertificado(f: FormData) {
       emails: emails.map((e) => ({ ligado: e.ligado, dias: e.dias! })),
       // Desligar e ligar de novo não muda o dia em que a regra começou.
       prazo: { ...cfg.certificado.prazo, ligado: f.get("prazoLigado") === "on" },
+      desconto: { ligado: f.get("descontoLigado") === "on", precoCentavos: preco },
     },
   });
   redirect(`${PAGINA}?salvo=1`);

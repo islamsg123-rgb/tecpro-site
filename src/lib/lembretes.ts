@@ -91,7 +91,22 @@ export interface ConfigCertificado {
   quarto?: EtapaCertificado;
   /** Prazo de acesso de 30 dias para quem concluiu e não pagou o certificado (ver prazo-certificado.ts) */
   prazo: ConfigPrazoAcesso;
+  /**
+   * Desconto no Certificado Individual (pedido do dono, 2026-12-09): aparece do 5º ao 8º e-mail e vale, para quem
+   * recebeu um desses e-mails, até o fim do prazo de 30 dias. Entra sozinho na tela do certificado (sem cupom).
+   * Só funciona com o prazo ligado (o e-mail precisa da data até quando vale).
+   */
+  desconto: ConfigDescontoCertificado;
 }
+
+export interface ConfigDescontoCertificado {
+  ligado: boolean;
+  /** Preço do Certificado Individual com desconto, em centavos */
+  precoCentavos: number;
+}
+
+/** O desconto aparece a partir deste e-mail da sequência (o 5º, 14 dias depois de concluir). */
+export const EMAIL_DO_DESCONTO = 5;
 
 export interface ConfigPrazoAcesso {
   ligado: boolean;
@@ -152,7 +167,7 @@ export const CONFIG_LEMBRETES_PADRAO: ConfigLembretes = {
   ligado: false, dias: [...DIAS_PARADO_PADRAO], limiteDias: 45, maximoPorDia: 300, mensagemWhatsapp: MENSAGEM_WHATSAPP_PADRAO,
   nuncaComecou: { ligado: false, dias: [...DIAS_NUNCA_PADRAO], mensagemWhatsapp: MENSAGEM_WHATSAPP_NUNCA },
   certificado: { ligado: true, horas: 1, entrega: true, emails: DIAS_EMAILS_CERTIFICADO.map((dias) => ({ ligado: true, dias })),
-    prazo: { ligado: true, inicio: null } },
+    prazo: { ligado: true, inicio: null }, desconto: { ligado: true, precoCentavos: 1990 } },
   versao: 3,
 };
 
@@ -187,6 +202,7 @@ function completar(c: Partial<ConfigLembretes> | undefined): ConfigLembretes {
       ...p.certificado, ...c?.certificado,
       emails: completarEmails(c?.certificado),
       prazo: { ...p.certificado.prazo, ...c?.certificado?.prazo },
+      desconto: { ...p.certificado.desconto, ...c?.certificado?.desconto },
     },
   };
 }
