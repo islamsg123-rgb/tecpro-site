@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { after } from "next/server";
-import { lembrarDeComprar } from "@/lib/lembrete-certificado";
+import { descontoDoCertificado, lembrarDeComprar } from "@/lib/lembrete-certificado";
 import { redirect } from "next/navigation";
 import { cursoDoAluno, exigirAluno } from "@/lib/area-aluno";
 import { situacaoCertificado } from "@/lib/certificados";
@@ -26,9 +26,18 @@ export default async function EmitirCertificado({ params, searchParams }: Props)
   const c = await cursoDoAluno(aluno.email, slug);
   const s = await situacaoCertificado(aluno.email, c);
   if (s.estado !== "aguardando_pagamento" || s.regra.modo !== "pago") redirect(`/minha-conta/cursos/${slug}#certificado`);
-  const [pacotes, registro, creditos, extras] = await Promise.all([
+  const [pacotesBase, registro, creditos, extras, desconto] = await Promise.all([
     pacotesCertificado(), obterAluno(aluno.email), saldoCreditos(aluno.email), dadosExtrasAluno(aluno.email).catch(() => null),
+    descontoDoCertificado(aluno.email, c.curso.id),
   ]);
+  // Desconto dos e-mails do certificado (5º ao 8º): o Individual sai pelo preço com desconto, sem digitar cupom.
+  // O pagamento (checkout/acoes.ts) confere de novo no servidor.
+  const pacotes = pacotesBase.map((p) =>
+    p.id === "individual" && desconto && desconto.precoCentavos < p.precoCentavos
+      ? { ...p, precoCheioCentavos: p.precoCentavos, precoCentavos: desconto.precoCentavos, economiaCentavos: p.precoCentavos - desconto.precoCentavos,
+          descontoPct: Math.round(((p.precoCentavos - desconto.precoCentavos) / p.precoCentavos) * 100), porCertificadoCentavos: desconto.precoCentavos }
+      : p);
+  const descontoAte = desconto ? desconto.ate.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }) : "";
   const pacote = pacotes.find((p) => p.id === escolhido);
   const pagamento = await infoCheckout();
   // Viu a tela do certificado e ainda não comprou: e-mail de parabéns daqui a 1 hora (cancelado se comprar antes).
@@ -64,13 +73,16 @@ export default async function EmitirCertificado({ params, searchParams }: Props)
 
           <div className="mt-10 grid gap-6 md:grid-cols-3 md:items-stretch">
             {pacotes.map((p) => (
-              <div key={p.id} className={`relative flex flex-col rounded-3xl border bg-white p-7 ${p.destaque ? "border-2 border-laranja-500 shadow-xl shadow-laranja-500/10" : "border-slate-200"}`}>
+              <div key={p.id} className={`relative flex flex-col rounded-3xl border bg-white p-7 ${p.destaque ? "border-2 border-laranja-500 shadow-xl shadow-laranja-500/10" : p.id === "individual" && desconto ? "border-2 border-green-600 shadow-xl shadow-green-600/10" : "border-slate-200"}`}>
+                {p.id === "individual" && desconto && (
+                  <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-green-600 px-4 py-1 text-xs font-bold uppercase tracking-wider text-white">Desconto só seu até {descontoAte}</span>
+                )}
                 {p.destaque && (
                   <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-laranja-500 px-4 py-1 text-xs font-bold uppercase tracking-wider text-marca-900">{p.destaque}</span>
                 )}
                 <h2 className="text-lg font-bold text-marca-900">{p.nome}{p.quantidade > 1 ? ` — ${p.quantidade} certificados` : ""}</h2>
                 <div className="mt-4">
-                  {p.quantidade > 1 && <p className="text-sm text-slate-400 line-through">De {formatarPreco(p.precoCheioCentavos)}</p>}
+                  {(p.quantidade > 1 || p.precoCheioCentavos > p.precoCentavos) && <p className="text-sm text-slate-400 line-through">De {formatarPreco(p.precoCheioCentavos)}</p>}
                   <p className="font-display text-4xl font-extrabold text-marca-900">{formatarPreco(p.precoCentavos)}</p>
                 </div>
                 <ul className="mt-5 flex-1 space-y-2.5 text-sm text-slate-700">
@@ -130,7 +142,7 @@ export default async function EmitirCertificado({ params, searchParams }: Props)
               )}
               <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
                 <span className="font-semibold text-slate-600">Total</span>
-                <TotalResumo valorCentavos={pacote.precoCentavos} riscadoCentavos={pacote.quantidade > 1 ? pacote.precoCheioCentavos : undefined} />
+                <TotalResumo valorCentavos={pacote.precoCentavos} riscadoCentavos={pacote.precoCheioCentavos > pacote.precoCentavos ? pacote.precoCheioCentavos : undefined} />
               </div>
             </aside>
           </div>

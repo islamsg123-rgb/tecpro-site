@@ -16,6 +16,7 @@ import { liberarAcesso } from "@/lib/pagamentos/liberacao";
 import { randomUUID } from "node:crypto";
 import { aplicarCupom } from "@/lib/cupons";
 import { pacotePorId } from "@/lib/pacotes-certificado";
+import { descontoDoCertificado } from "@/lib/lembrete-certificado";
 import { estadoValido } from "@/lib/estados";
 import { salvarContatoAluno, salvarLocalidadeAluno } from "@/lib/dados/painel";
 import { opcoesParcelas as parcelasPara } from "@/lib/config-loja";
@@ -53,12 +54,14 @@ async function itemDaCompra(tipo: string, curso: Curso, idPacote = ""): Promise<
   // Individual ou pacote (3 ou 5 certificados): o preço vem das Configurações da loja, nunca do navegador.
   const pacote = await pacotePorId(idPacote || "individual");
   if (!pacote) return { erro: "Escolha uma opção de certificado." };
+  // Desconto do 5º ao 8º e-mail do certificado: só no Individual, para quem recebeu o e-mail, até o fim do prazo.
+  const desconto = pacote.id === "individual" ? await descontoDoCertificado(aluno.email, curso.id) : null;
   return {
     produto: { tipo: "certificado", cursoId: curso.id, email: aluno.email, quantidade: pacote.quantidade },
     descricao: pacote.quantidade > 1
       ? `${pacote.nome} (${pacote.quantidade} certificados): ${curso.nome} + ${pacote.quantidade - 1} créditos`
       : `Certificado: ${curso.nome}`,
-    valorCentavos: pacote.precoCentavos,
+    valorCentavos: desconto ? Math.min(desconto.precoCentavos, pacote.precoCentavos) : pacote.precoCentavos,
   };
 }
 

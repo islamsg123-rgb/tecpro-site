@@ -10,7 +10,8 @@ import {
 } from "./email";
 import { dataLimite, PRAZO_DIAS } from "./prazo-acesso";
 import { linkPdfCertificado, linkValidarCertificado, nomeArquivoCertificado, pdfDoCertificado } from "./certificado-arquivo";
-import { descadastrados, DIAS_EMAILS_CERTIFICADO, linkDescadastro, obterConfigLembretes } from "./lembretes";
+import { descadastrados, DIAS_EMAILS_CERTIFICADO, EMAIL_DO_DESCONTO, linkDescadastro, obterConfigLembretes, type ConfigCertificado } from "./lembretes";
+import { titulosLocais } from "./conteudo-escola";
 import { linkEmitirCertificado } from "./whatsapp-certificado";
 
 /**
@@ -42,6 +43,7 @@ export const NOME_EMAIL_CERTIFICADO = {
 } as Record<TipoEmailCertificado, string>;
 /** E-mails que entraram com a sequência de 8 (precisam do SQL emails-certificado-8.sql). */
 const NOVOS = new Set<TipoSequencia>(["comprar5", "comprar6", "comprar7", "comprar8"]);
+/** Nomes no histórico (cert_duvidas/cert_pacotes são nomes antigos do 5º e 6º, hoje o desconto). */
 const TIPO_HISTORICO = {
   comprar: "cert_parabens", comprar2: "cert_convite", comprar5: "cert_previa", comprar3: "cert_ultimo",
   comprar6: "cert_duvidas", comprar7: "cert_pacotes", comprar4: "cert_prazo", comprar8: "cert_ultimo_aviso",
@@ -132,27 +134,66 @@ async function descadastrado(email: string): Promise<boolean> {
   return Boolean(data);
 }
 
-/** Preços dos pacotes (e-mail 6) e depoimentos REAIS ativos (e-mail 4), lidos uma vez por rodada. */
-export type ExtrasSequencia = Pick<DadosSequenciaCertificado, "precos" | "depoimentos">;
+/** Preços (e-mails 2 a 8), desconto (5º ao 8º) e depoimentos REAIS ativos (e-mail 4), lidos uma vez por rodada. */
+export type ExtrasSequencia = Pick<DadosSequenciaCertificado, "precos" | "depoimentos" | "oferta">;
 export async function extrasDaLoja(): Promise<ExtrasSequencia> {
-  const loja = await obterConfigLoja();
+  const [loja, cfg] = await Promise.all([obterConfigLoja(), obterConfigLembretes()]);
   const deps = loja.mostrarDepoimentos ? await listarDepoimentos(true).catch(() => ({ lista: [] })) : { lista: [] };
   return {
     precos: { individual: loja.precoCertIndividual, essencial: loja.precoCertEssencial, profissional: loja.precoCertProfissional },
     depoimentos: deps.lista.map((x) => ({ nome: x.nome, detalhe: x.detalhe, texto: x.texto })),
+    oferta: precoComDesconto(cfg.certificado, loja.precoCertIndividual),
   };
+}
+
+/** Preço com desconto do Certificado Individual, se o desconto está ligado e é menor que o preço normal. */
+function precoComDesconto(cfg: ConfigCertificado, individual: number): { precoCentavos: number } | null {
+  const d = cfg.desconto;
+  return d.ligado && cfg.prazo.ligado && d.precoCentavos >= 500 && d.precoCentavos < individual ? { precoCentavos: d.precoCentavos } : null;
+}
+
+/** E-mails que levam o desconto (do 5º ao 8º). */
+const TIPOS_COM_DESCONTO = SEQUENCIA_CERTIFICADO.filter((t) => numeroDoEmail(t) >= EMAIL_DO_DESCONTO);
+
+/**
+ * Desconto do Certificado Individual para este aluno e curso (null = sem desconto). Vale para quem já recebeu
+ * um e-mail com o desconto (do 5º ao 8º) desta conclusão, até o dia em que o curso sai da conta.
+ * O preço vem sempre daqui (servidor): a tela do certificado e o pagamento usam a mesma conta.
+ */
+export async function descontoDoCertificado(email: string, cursoId: string): Promise<{ precoCentavos: number; ate: Date } | null> {
+  try {
+    if (bancoEmDemonstracao) return null;
+    const [cfg, loja] = await Promise.all([obterConfigLembretes(), obterConfigLoja()]);
+    const preco = precoComDesconto(cfg.certificado, loja.precoCertIndividual);
+    if (!preco) return null;
+    const e = norm(email);
+    const { data, error } = await db().from("lembretes_certificado").select("*")
+      .eq("email", e).eq("curso_id", cursoId).in("tipo", ["comprar", ...TIPOS_COM_DESCONTO]);
+    if (error || !data?.length) return null;
+    const linhas = data.map(daLinha);
+    const recebeu = linhas.some((x) => x.tipo !== "comprar" && situacaoReal(x) === "enviado");
+    const base = linhas.find((x) => x.tipo === "comprar");
+    if (!recebeu || !base) return null;
+    const ate = dataLimite(base.criadoEm, cfg.certificado.prazo.inicio);
+    return ate.getTime() > Date.now() ? { precoCentavos: preco.precoCentavos, ate } : null;
+  } catch (err) {
+    console.error("[desconto certificado]", err instanceof Error ? err.message : err);
+    return null;
+  }
 }
 
 /** Monta um dos e-mails da sequência (com o link de sair da lista). `venceEm` null = prazo de 30 dias desligado. */
 function montarSequencia(
   tipo: TipoSequencia,
-  d: { nome: string; curso: string; horas: number; slug: string; email: string; venceEm: string | null; enviaEm: string; extras: ExtrasSequencia },
+  d: { nome: string; curso: string; horas: number; slug: string; email: string; venceEm: string | null; enviaEm: string; extras: ExtrasSequencia; aulas?: number },
 ) {
   const linkSair = linkDescadastro(d.email);
   return {
     ...emailSequenciaCertificado(numeroDoEmail(tipo), {
       nome: d.nome, curso: d.curso, horas: d.horas, link: linkEmitirCertificado(d.slug), linkSair,
-      venceEm: d.venceEm, enviaEm: d.enviaEm, ...d.extras,
+      venceEm: d.venceEm, enviaEm: d.enviaEm, ...d.extras, aulas: d.aulas,
+      // Sem a data do prazo, o e-mail não teria até quando o desconto vale: fica sem desconto.
+      oferta: d.venceEm ? d.extras.oferta : null,
     }),
     cabecalhos: { "List-Unsubscribe": `<${linkSair}>` },
   };
@@ -160,11 +201,13 @@ function montarSequencia(
 
 /** Guarda o e-mail no Resend para sair no horário `quando` e registra. Nunca lança erro. */
 async function agendarNoResend(
-  id: number, tipo: TipoSequencia, email: string, curso: { nome: string; cargaHoraria: number; slug: string }, nome: string, quando: string,
+  id: number, tipo: TipoSequencia, email: string, curso: { id: string; nome: string; cargaHoraria: number; slug: string }, nome: string, quando: string,
   venceEm: string | null, extras: ExtrasSequencia,
 ) {
   try {
-    const e = montarSequencia(tipo, { nome, curso: curso.nome, horas: curso.cargaHoraria, slug: curso.slug, email, venceEm, enviaEm: quando, extras });
+    const e = montarSequencia(tipo, {
+      nome, curso: curso.nome, horas: curso.cargaHoraria, slug: curso.slug, email, venceEm, enviaEm: quando, extras, aulas: titulosLocais(curso.id).length,
+    });
     const resendId = await enviarEmail({
       para: email, ...e, agendarPara: quando, tipo: TIPO_HISTORICO[tipo], curso: curso.nome, campanha: `certificado-${numeroDoEmail(tipo)}`,
     });
@@ -441,13 +484,14 @@ export async function certificadoEmitido(cert: Certificado) {
 
 /** E-mails de exemplo (prévia e teste do painel). O prazo é contado como se a pessoa tivesse concluído no dia certo. */
 export function exemploEmailCertificado(tipo: TipoEmailCertificado, nome: string, emailSair: string, prazo = true, extras: ExtrasSequencia = {}) {
-  const base = { nome, curso: "Excel Avançado", horas: 40 };
+  const base = { nome, curso: "Excel Avançado", horas: 40, aulas: 24 };
   if (tipo !== "entrega") {
     const n = numeroDoEmail(tipo);
     const diasDesde = n === 1 ? 1 / 24 : DIAS_EMAILS_CERTIFICADO[n - 2];
     return emailSequenciaCertificado(n, {
       ...base, link: linkEmitirCertificado("excel-avancado"), linkSair: linkDescadastro(emailSair),
       venceEm: prazo ? new Date(Date.now() + (PRAZO_DIAS - diasDesde) * DIA).toISOString() : null, ...extras,
+      oferta: prazo ? extras.oferta : null,
     });
   }
   return emailCertificadoEmitido({

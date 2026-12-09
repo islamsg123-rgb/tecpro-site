@@ -556,11 +556,15 @@ export interface DadosSequenciaCertificado {
   precos?: { individual: number; essencial: number; profissional: number };
   /** Depoimentos REAIS ativos (e-mail 4). Vazio = dicas de onde usar. */
   depoimentos?: { nome: string; detalhe: string | null; texto: string }[];
+  /** Quantas aulas o curso tem (e-mail 3 fala do verso com o conteúdo). */
+  aulas?: number;
+  /** Desconto dos e-mails 5 a 8 (preço final do Certificado Individual, em centavos). null = sem desconto. */
+  oferta?: { precoCentavos: number } | null;
 }
 
 /** Assunto e tema de cada e-mail, na ordem (o painel mostra estes nomes). */
 export const TEMAS_SEQUENCIA_CERTIFICADO = [
-  "Comemoração", "Para que serve", "Prévia do certificado", "Onde usar", "Perguntas frequentes", "Pacotes", "Faltam 5 dias", "Último aviso",
+  "Comemoração", "Para que serve", "Prévia do certificado", "Onde usar", "Desconto liberado", "Desconto ainda ativo", "Faltam 5 dias", "Último aviso",
 ] as const;
 
 const diaMes = (d: string) => new Date(d).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
@@ -604,14 +608,34 @@ function certificadoPrevia(nome: string, curso: string, horas: number) {
 </td></tr></table></td></tr></table>`;
 }
 
+/** Preço com desconto (e-mails 5 a 8): R$ cheio riscado, R$ com desconto e a data até quando vale. */
+const quadroOferta = (cheio: number, oferta: number, data: string | null) =>
+  `<table width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 6px;background:#fff7ed;border:2px dashed #FFA500;border-radius:14px"><tr><td align="center" style="padding:20px 16px">
+<p style="margin:0;font-size:12px;letter-spacing:2px;color:#c2410c;font-weight:bold">DESCONTO SÓ PARA VOCÊ</p>
+<p style="margin:10px 0 0;font-size:15px;color:#64748b">de <span style="text-decoration:line-through">${reais(cheio)}</span> por</p>
+<p style="margin:2px 0 0;font-size:38px;font-weight:bold;color:#011749;line-height:1.1">${reais(oferta)}</p>
+<p style="margin:8px 0 0;font-size:13px;color:#475569">Certificado Individual${data ? ` · vale até <strong>${data}</strong>` : ""}</p>
+<p style="margin:6px 0 0;font-size:12px;color:#64748b">O desconto já entra sozinho ao clicar no botão. Não precisa digitar cupom.</p>
+</td></tr></table>`;
+
+/** Linha de preço sem desconto (e-mails 2 a 4): transparente, para não ser surpresa na hora de pagar. */
+const linhaPreco = (preco: number, horas: number) => {
+  const porHora = horas ? preco / horas : 0;
+  const barato = porHora > 0 && porHora < 150 ? ` Dá menos de <strong>${reais(Math.ceil(porHora))} por hora</strong> de curso.` : "";
+  return `<table width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0 0;background:#f0fdf4;border-radius:10px"><tr><td style="padding:12px 16px;font-size:14px;line-height:1.55;color:#14532d">💳 O certificado custa <strong>${reais(preco)}</strong>, no Pix, cartão ou boleto.${barato} No Pix, ele é liberado em poucos minutos.</td></tr></table>`;
+};
+
 /**
  * Um dos 8 e-mails da sequência do certificado (n = 1 a 8: 1h, 1, 3, 7, 14, 20, 25 e 28 dias depois de concluir).
- * Só coisas verdadeiras (CDC art. 37): os assuntos chamam atenção, mas o texto sempre diz "já pode ser emitido".
+ * Só coisas verdadeiras (CDC art. 37): nada de "chegou"/"está aqui" (o certificado ainda não foi emitido),
+ * o preço riscado é o preço real e o desconto vale de verdade até a data escrita.
+ * Versão 2 (2026-12-09): pré-cabeçalho, preço às claras nos e-mails 2 a 4 e desconto do 5º ao 8º.
  */
 export function emailSequenciaCertificado(n: number, d: DadosSequenciaCertificado) {
   const nomeCompleto = d.nome.trim().replace(/\s+/g, " ");
   const primeiro = nomeCompleto.split(" ")[0] || "";
   const ola = (resto: string, sem: string) => (primeiro ? `${escapar(primeiro)}, ${resto}` : sem);
+  const vc = (resto: string) => (primeiro ? `${primeiro}, ${resto}` : resto.charAt(0).toUpperCase() + resto.slice(1));
   const curso = escapar(d.curso);
   const data = d.venceEm ? diaMes(d.venceEm) : null;
   const horasTxt = d.horas ? `${d.horas} horas` : "todas as horas";
@@ -619,46 +643,58 @@ export function emailSequenciaCertificado(n: number, d: DadosSequenciaCertificad
     ? Math.max(1, Math.round((new Date(d.venceEm).getTime() - new Date(d.enviaEm ?? Date.now()).getTime()) / 86_400_000))
     : 0;
   const nomeCert = nomeCompleto || "Seu nome aqui";
+  const cheio = d.precos?.individual ?? 0;
+  const oferta = n >= 5 && d.oferta && cheio > d.oferta.precoCentavos ? d.oferta.precoCentavos : 0;
+  const economia = oferta ? reais(cheio - oferta) : "";
+  const verso = d.aulas ? `No verso, vai a lista das <strong>${d.aulas} aulas</strong> que você estudou, para quem for contratar ver o que você aprendeu.` : "No verso, vai a lista das aulas que você estudou, para quem for contratar ver o que você aprendeu.";
   let assunto = "";
+  let previa = "";
   let corpo = "";
   let rotulo = "Emitir meu certificado";
   let abaixo = "Leva menos de 2 minutos. Você baixa o PDF na hora e recebe uma cópia por e-mail.";
   let fimTexto = "";
+  let ps = "";
 
   switch (n) {
     case 1:
-      assunto = `Seu certificado de ${d.curso} está aqui 🎉`;
+      assunto = `🎉 ${vc(`você concluiu ${d.curso}!`)}`;
+      previa = `Você chegou até o fim. O seu certificado de ${d.horas ? `${d.horas} horas ` : ""}já pode ser emitido.`;
       corpo = `<p style="font-size:26px;margin:0 0 6px">🎉</p>
 ${titulo(`Parabéns${primeiro ? `, ${escapar(primeiro)}` : ""}!`)}
-${p(`Você concluiu o curso <strong>${curso}</strong>. Assistiu às aulas, fez as atividades e chegou até o fim. Muita gente começa um curso e para no meio; <strong>você terminou</strong>. Isso mostra dedicação e vontade de crescer.`)}
+${p(`Você concluiu o curso <strong>${curso}</strong>. Assistiu às aulas, fez as provas e chegou até o fim. Muita gente começa um curso e para no meio; <strong>você terminou</strong>.`)}
 ${miniCertificado(nomeCert, d.curso, d.horas, "Pronto para emitir")}
-${p(`O seu certificado já pode ser emitido, com o seu nome e ${d.horas ? `as <strong>${d.horas} horas</strong>` : "a carga horária"} do curso. Falta só um clique.`, ";margin-bottom:4px")}`;
+${p(`O seu certificado já pode ser emitido, com o seu nome, ${d.horas ? `as <strong>${d.horas} horas</strong>` : "a carga horária"} do curso e um QR Code que qualquer empresa usa para conferir que ele é verdadeiro.`, ";margin-bottom:4px")}`;
       break;
     case 2:
-      assunto = `Chegou o certificado do seu curso de ${d.curso}`;
+      assunto = d.horas ? `${vc(`seu currículo pode ganhar ${d.horas} horas hoje`)}` : `${vc("seu currículo pode ganhar um curso novo hoje")}`;
+      previa = `Quem contrata olha o que você consegue comprovar. O certificado de ${d.curso} já pode ser emitido.`;
       corpo = `${titulo(`${ola("o seu", "O seu")} esforço merece ser comprovado`)}
 ${p(`Você estudou <strong>${horasTxt}</strong> de <strong>${curso}</strong>. Para quem vai contratar, conta o que você consegue <strong>comprovar</strong>. Veja onde o certificado faz diferença:`)}
 ${listaChecks([
   ["No currículo:", "um curso com certificado vale mais do que escrever “conhecimento em” sem comprovar."],
-  ["No LinkedIn:", "você adiciona em “Licenças e certificados”, com o código de validação, e aparece mais para recrutadores."],
+  ["No LinkedIn:", "você adiciona em “Licenças e certificados”, com o código de validação."],
   ["Em processos seletivos:", "muitas vagas pedem cursos na área, e você anexa o PDF na inscrição."],
-  ["Na entrevista:", "você mostra o documento em vez de só dizer que sabe."],
   ["Na faculdade ou no trabalho:", "pode contar como horas complementares ou de capacitação, conforme as regras de cada lugar."],
-])}`;
+])}
+${cheio ? linhaPreco(cheio, d.horas) : ""}`;
       break;
     case 3:
-      assunto = `Finalmente! O certificado de ${d.curso} já pode ser emitido`;
+      assunto = `Veja como fica o seu certificado de ${d.curso}`;
+      previa = `Com o seu nome, ${d.horas ? `${d.horas} horas, ` : ""}QR Code de validação e a lista das aulas no verso.`;
       corpo = `${titulo(`${ola("veja", "Veja")} como fica o seu certificado`)}
 ${p(`O seu certificado de <strong>${curso}</strong> já pode ser emitido. Ele sai assim:`, ";margin-bottom:0")}
 ${certificadoPrevia(nomeCert, d.curso, d.horas)}
 ${listaChecks([
-  ["Nome:", `sai exatamente como está no seu cadastro${nomeCompleto ? ` (${escapar(nomeCompleto)})` : ""}. Confira antes de emitir. Se estiver errado, fale com a gente pelo botão de ajuda no site.`],
+  ["Seu nome:", `exatamente como está no seu cadastro${nomeCompleto ? ` (${escapar(nomeCompleto)})` : ""}. Confira antes de emitir.`],
   ["Carga horária:", d.horas ? `${d.horas} horas.` : "a do curso."],
-  ["Código de validação:", "cada certificado ganha um código único e um QR Code na hora da emissão. Qualquer empresa digita o código na página Validar certificado e confere na hora que ele é verdadeiro."],
-])}`;
+  ["Conteúdo no verso:", verso],
+  ["QR Code e código:", "qualquer empresa confere na hora, pelo celular, que o certificado é verdadeiro."],
+])}
+${cheio ? linhaPreco(cheio, d.horas) : ""}`;
       break;
     case 4: {
-      assunto = `${primeiro ? `${primeiro}, s` : "S"}eu certificado está aqui: veja onde usar`;
+      assunto = `5 lugares para usar o seu certificado de ${d.curso}`;
+      previa = `Currículo, LinkedIn, vagas, faculdade e trabalho: veja como colocar em cada um.`;
       const deps = (d.depoimentos ?? []).slice(0, 2);
       const blocoDeps = deps.length
         ? `<p style="font-size:15px;font-weight:bold;margin:0 0 10px">O que dizem alunos da Tecpro</p>
@@ -673,71 +709,88 @@ ${blocoDeps}${listaNumeros([
   ["Inscrições em vagas e estágios:", "anexe o PDF quando o formulário pedir cursos ou comprovantes."],
   ["Faculdade:", "veja se o seu curso aceita como hora complementar."],
   ["No trabalho:", "entregue uma cópia ao RH para registrar a capacitação."],
+])}
+${cheio ? linhaPreco(cheio, d.horas) : ""}`;
+      break;
+    }
+    case 5:
+      if (oferta) {
+        assunto = `${vc(`liberamos um desconto só seu: certificado por ${reais(oferta)}`)}`;
+        previa = `Era ${reais(cheio)}. O desconto vale${data ? ` até ${data}` : ""} e já entra sozinho no botão.`;
+        corpo = `${titulo(`${ola("um presente para quem terminou", "Um presente para quem terminou")}`)}
+${p(`Você concluiu <strong>${curso}</strong> e ainda não emitiu o certificado. Para facilitar, liberamos um desconto <strong>só para você</strong>:`, ";margin-bottom:0")}
+${quadroOferta(cheio, oferta, data)}
+${listaChecks([
+  ["Pix:", "liberado em poucos minutos."],
+  ["Cartão:", "à vista ou parcelado (as parcelas aparecem antes de confirmar)."],
+  ["Boleto:", "liberado quando compensar, em até 3 dias úteis."],
 ])}`;
+        rotulo = `Emitir por ${reais(oferta)}`;
+        ps = `P.S.: você economiza ${economia}. O desconto vale só para o Certificado Individual deste curso${data ? ` e termina em ${data}` : ""}.`;
+      } else {
+        assunto = `Seu certificado de ${d.curso}: tire suas dúvidas`;
+        previa = "Pix, cartão, boleto e como receber o PDF.";
+        corpo = `${titulo(`${ola("separamos", "Separamos")} as dúvidas mais comuns`)}
+${p(`O seu certificado de <strong>${curso}</strong> já pode ser emitido. Pague no Pix (liberado em minutos), cartão ou boleto. Depois, confira o seu nome e clique em emitir: o PDF sai na hora.`)}`;
+      }
       break;
-    }
-    case 5: {
-      assunto = `Seu certificado de ${d.curso} está liberado: tire suas dúvidas`;
-      const faq: string[][] = [
-        ["Posso pagar com Pix?", "Sim. O certificado é liberado assim que o pagamento é confirmado, normalmente em poucos minutos."],
-        ["E no cartão?", "Sim, à vista ou parcelado. As parcelas e os juros aparecem na tela antes de você confirmar."],
-        ["E no boleto?", "Sim. O boleto leva até 3 dias úteis para compensar, e o certificado é liberado depois disso."],
-        ["Depois de pagar, como recebo?", "Na área do aluno, você confere o seu nome e clica em emitir. O PDF sai na hora e uma cópia vai para o seu e-mail."],
-        ...(data ? [["Até quando posso emitir?", `Até <strong>${data}</strong>. Depois disso, o curso e o seu progresso saem da sua conta. Se você pagar com Pix ou boleto perto dessa data, esperamos até 4 dias pela confirmação do pagamento.`]] : []),
-        ["Meu nome está errado. E agora?", "Fale com a gente pelo botão de ajuda no site antes de emitir."],
-      ];
-      corpo = `${titulo(`${ola("separamos", "Separamos")} as dúvidas mais comuns`)}
-${p(`O seu certificado de <strong>${curso}</strong> já pode ser emitido. Veja as respostas:`)}
-${faq.map(([q, r]) => `<table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 10px;border:1px solid #e2e8f0;border-radius:12px"><tr><td style="padding:12px 16px"><p style="margin:0 0 4px;font-size:14px;font-weight:bold;color:#011749">${q}</p><p style="margin:0;font-size:14px;line-height:1.55;color:#475569">${r}</p></td></tr></table>`).join("\n")}`;
+    case 6:
+      if (oferta) {
+        assunto = `${vc(`seu desconto de ${economia} ainda está ativo`)}`;
+        previa = `O certificado de ${d.curso} por ${reais(oferta)}${data ? `, até ${data}` : ""}.`;
+        corpo = `${titulo(`${ola("o seu desconto continua valendo", "O seu desconto continua valendo")}`)}
+${p(`O certificado de <strong>${curso}</strong> ainda não foi emitido, e o seu desconto continua ativo:`, ";margin-bottom:0")}
+${quadroOferta(cheio, oferta, data)}
+${miniCertificado(nomeCert, d.curso, d.horas, "Pronto para emitir")}
+${p(`Com ele, você comprova as <strong>${horasTxt}</strong> que estudou no currículo, no LinkedIn e em processos seletivos.`, ";margin-bottom:4px")}`;
+        rotulo = `Emitir por ${reais(oferta)}`;
+      } else {
+        assunto = `${vc(`o certificado de ${d.curso} continua esperando por você`)}`;
+        previa = "Leva menos de 2 minutos para emitir.";
+        corpo = `${titulo(`${ola("falta só um passo", "Falta só um passo")}`)}
+${miniCertificado(nomeCert, d.curso, d.horas, "Pronto para emitir")}`;
+      }
       break;
-    }
-    case 6: {
-      assunto = "Chegou o seu certificado, e os próximos podem sair mais em conta";
-      const pr = d.precos ?? { individual: 3790, essencial: 8990, profissional: 12990 };
-      const linhas: [string, number, number, string | null][] = [
-        ["Individual", 1, pr.individual, null],
-        ["Pacote Essencial", 3, pr.essencial, null],
-        ["Pacote Profissional", 5, pr.profissional, "Melhor custo-benefício"],
-      ];
-      corpo = `${titulo(`${ola("vai", "Vai")} fazer outros cursos grátis?`)}
-${p(`O seu certificado de <strong>${curso}</strong> já pode ser emitido. Se você pretende fazer outros cursos grátis da Tecpro, os pacotes saem mais em conta:`)}
-${linhas.map(([nome, q, c, selo]) => `<table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 10px;border:${selo ? "2px solid #FFA500" : "1px solid #e2e8f0"};border-radius:12px${selo ? ";background:#fff7ed" : ""}"><tr>
-<td style="padding:14px 16px"><p style="margin:0;font-size:15px;font-weight:bold;color:#011749">${nome}${selo ? ` <span style="display:inline-block;margin-left:4px;background:#FFA500;color:#011749;font-size:11px;padding:2px 8px;border-radius:999px">${selo}</span>` : ""}</p><p style="margin:2px 0 0;font-size:13px;color:#64748b">${q} certificado${q > 1 ? "s" : ""}${q > 1 ? ` · ${reais(Math.round(c / q))} cada` : ""}</p></td>
-<td align="right" style="padding:14px 16px;font-size:18px;font-weight:bold;color:#011749;white-space:nowrap">${reais(c)}</td></tr></table>`).join("\n")}
-${p(`Você usa 1 agora em ${curso}, e os outros ficam guardados na sua conta para os próximos cursos grátis que você concluir.`, ";margin-top:8px;margin-bottom:4px")}`;
-      abaixo = "Na tela do certificado você escolhe a opção e paga por Pix, cartão ou boleto.";
-      break;
-    }
     case 7:
-      assunto = `Faltam ${faltam} dias: seu certificado de ${d.curso} está aqui até ${data}`;
+      assunto = oferta
+        ? `Faltam ${faltam} dias: certificado de ${d.curso} por ${reais(oferta)}`
+        : `Faltam ${faltam} dias para emitir o seu certificado de ${d.curso}`;
+      previa = `Depois de ${data}, o curso e o seu progresso saem da sua conta.`;
       corpo = `${etiqueta(`FALTAM ${faltam} DIAS`)}
 ${titulo(`${ola(`faltam ${faltam} dias`, `Faltam ${faltam} dias`)}`)}
 ${p(`O curso <strong>${curso}</strong> e todo o seu progresso ficam disponíveis até <strong>${data}</strong>. Se o certificado não for emitido até lá, o curso sai da sua conta e as aulas feitas são apagadas. Para ter o certificado depois, seria preciso se matricular de novo e refazer o curso desde a primeira aula.`)}
-${miniCertificado(nomeCert, d.curso, d.horas, "Pronto para emitir")}
+${oferta ? quadroOferta(cheio, oferta, data) : miniCertificado(nomeCert, d.curso, d.horas, "Pronto para emitir")}
 ${p(`Emitindo agora, você fica com o certificado, o curso e o seu progresso <strong>para sempre</strong>.`, ";margin-bottom:4px")}`;
-      rotulo = "Emitir meu certificado agora";
+      rotulo = oferta ? `Emitir agora por ${reais(oferta)}` : "Emitir meu certificado agora";
       break;
     default:
-      assunto = `Último aviso: emita seu certificado de ${d.curso} até ${data}`;
+      assunto = oferta
+        ? `Último aviso: seu curso e seu desconto terminam em ${data}`
+        : `Último aviso: emita seu certificado de ${d.curso} até ${data}`;
+      previa = `Faltam ${faltam} dias. Depois disso, seria preciso refazer o curso inteiro.`;
       corpo = `${etiqueta("ÚLTIMO AVISO")}
 ${titulo(`${ola(`faltam ${faltam} dias`, `Faltam ${faltam} dias`)}`)}
 ${p(`Você concluiu o curso <strong>${curso}</strong>, mas o seu certificado <strong>ainda não foi emitido</strong>.`)}
 <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 6px;background:#fef2f2;border:1px solid #fecaca;border-radius:12px"><tr><td style="padding:14px 18px;font-size:14px;line-height:1.6">
-O curso e todo o seu progresso ficam disponíveis só até <strong>${data}</strong>. Depois disso, o curso sai da sua conta, <strong>as aulas feitas são apagadas</strong> e, para ter o certificado, seria preciso <strong>refazer o curso inteiro</strong>.
+O curso e todo o seu progresso ficam disponíveis só até <strong>${data}</strong>. Depois disso, o curso sai da sua conta, <strong>as aulas feitas são apagadas</strong>${oferta ? ", <strong>o desconto termina</strong>" : ""} e, para ter o certificado, seria preciso <strong>refazer o curso inteiro</strong>.
 </td></tr></table>
-${miniCertificado(nomeCert, d.curso, d.horas, "Última chance de emitir")}`;
-      rotulo = "Emitir meu certificado agora";
+${oferta ? quadroOferta(cheio, oferta, data) : miniCertificado(nomeCert, d.curso, d.horas, "Última chance de emitir")}`;
+      rotulo = oferta ? `Emitir agora por ${reais(oferta)}` : "Emitir meu certificado agora";
       fimTexto = "Este é o último e-mail que vamos mandar sobre este certificado.";
   }
 
-  const html = `${topo}
+  // Pré-cabeçalho: a linha cinza que aparece ao lado do assunto na caixa de entrada (fica escondida no e-mail aberto).
+  const preCabecalho = previa
+    ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${escapar(previa)}${"&nbsp;&zwnj;".repeat(60)}</div>`
+    : "";
+  const html = `${topo.replace(/(<body[^>]*>)/, `$1${preCabecalho}`)}
 <tr><td style="padding:28px">
 ${corpo}
 ${quadroData(d.curso, data)}<p style="margin:24px 0 10px;text-align:center">${botaoLaranja(d.link, rotulo)}</p>
 <p style="font-size:13px;line-height:1.5;margin:0 0 22px;color:#64748b;text-align:center">${abaixo}</p>
 ${fimTexto ? `<table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px"><tr><td style="padding:14px 18px;font-size:14px;line-height:1.6"><strong>${fimTexto}</strong></td></tr></table>\n` : ""}<p style="font-size:14px;line-height:1.6;margin:0 0 16px;color:#475569">Tem alguma dúvida? Fale com a gente pelo botão de ajuda no site.</p>
 <p style="font-size:13px;color:#64748b;margin:0">Um abraço,<br>Equipe Tecpro Multi Ensino</p>
-</td></tr>${fim(rodapeSair(d.linkSair))}`;
+${ps ? `<p style="font-size:13px;line-height:1.5;color:#475569;margin:16px 0 0"><strong>${escapar(ps)}</strong></p>\n` : ""}</td></tr>${fim(rodapeSair(d.linkSair))}`;
 
   const texto = [
     tirarTags(corpo.replace(/<\/(p|tr|table)>/g, "\n").replace(/<br>/g, "\n")).split("\n").map((l) => l.trim()).filter(Boolean).join("\n"), ``,
@@ -745,6 +798,7 @@ ${fimTexto ? `<table width="100%" cellpadding="0" cellspacing="0" style="margin:
     `${rotulo}: ${d.link}`, ``,
     ...(fimTexto ? [fimTexto, ``] : []),
     `Equipe Tecpro Multi Ensino`, ``,
+    ...(ps ? [ps, ``] : []),
     `Não quer mais receber lembretes? ${d.linkSair}`,
   ].join("\n");
   return { assunto, html, texto };
