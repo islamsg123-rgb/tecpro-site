@@ -22,8 +22,8 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
   const p = lerPeriodo(q, hoje);
   const umDia = p.de === p.ate;
   const qtdDias = diasEntre(p.de, p.ate);
-  // Lê o período escolhido e o anterior (para comparar).
-  const buscaDe = p.antDe;
+  // Para o gráfico de um dia só, mostra a semana que termina nele (e compara com o período anterior).
+  const buscaDe = umDia ? [somaDias(p.ate, -6), p.antDe].sort()[0] : p.antDe;
 
   const [dados, cursos] = await Promise.all([
     matriculasEntre(inicioDoDia(buscaDe), inicioDoDia(somaDias(p.ate, 1))).catch((e) => {
@@ -59,16 +59,9 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
   const porDia = new Map<string, number>();
   for (const a of dados?.alunosNovos ?? []) porDia.set(dia(a.em), (porDia.get(dia(a.em)) ?? 0) + 1);
   const contaDia = (d: string) => porDia.get(d) ?? 0;
-  // O gráfico segue o período escolhido: um dia = hora a hora; até 31 dias = dia a dia; mais = mês a mês.
-  const horaDe = (iso: string) => new Date(new Date(iso).getTime() - 3 * 3_600_000).getUTCHours();
-  const horaAgora = horaDe(new Date().toISOString());
+  // Um dia só = a semana que termina nele; até 31 dias = dia a dia; mais = mês a mês.
   const barras = umDia
-    ? Array.from({ length: p.ate === hoje ? horaAgora + 1 : 24 }, (_, h) => ({
-        chave: String(h),
-        rotulo: `${String(h).padStart(2, "0")}h`,
-        n: novos.filter((a) => horaDe(a.em) === h).length,
-        destaque: p.ate === hoje && h === horaAgora,
-      }))
+    ? Array.from({ length: 7 }, (_, i) => somaDias(p.ate, i - 6)).map((d) => ({ chave: d, rotulo: nomeDia(d), n: contaDia(d), destaque: d === p.ate }))
     : porMes
       ? [...new Set(Array.from({ length: qtdDias }, (_, i) => somaDias(p.de, i).slice(0, 7)))].map((m) => ({
           chave: m,
@@ -77,7 +70,7 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
           destaque: false,
         }))
       : Array.from({ length: qtdDias }, (_, i) => somaDias(p.de, i)).map((d) => ({ chave: d, rotulo: qtdDias > 7 ? dataCurtaDia(d) : nomeDia(d), n: contaDia(d), destaque: d === hoje }));
-  const tituloGrafico = umDia ? `Alunos novos hora a hora · ${p.titulo.toLowerCase() === "hoje" ? "hoje" : p.titulo}` : porMes ? "Alunos novos mês a mês" : `Alunos novos dia a dia · ${p.titulo}`;
+  const tituloGrafico = umDia ? (p.ate === hoje ? "Alunos novos nos últimos 7 dias" : `Alunos novos: 7 dias até ${dataCurtaDia(p.ate)}`) : porMes ? "Alunos novos mês a mês" : `Alunos novos dia a dia · ${p.titulo}`;
 
   const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
   const ficha = (email: string) => `/admin/alunos/ficha?email=${encodeURIComponent(email)}`;
