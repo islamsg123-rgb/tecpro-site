@@ -1,6 +1,6 @@
 import "server-only";
 import {
-  bancoEmDemonstracao, certificadoDoAluno, certificadoFoiPago, db, EMAIL_DEMO, obterAluno, obterConfigLoja, registrarEventoMatricula, type Certificado,
+  bancoEmDemonstracao, certificadoDoAluno, certificadoFoiPago, db, EMAIL_DEMO, lerEmPaginas, obterAluno, obterConfigLoja, registrarEventoMatricula, type Certificado,
 } from "./dados";
 import { getCursos } from "./cursos";
 import { listarDepoimentos } from "./dados/painel";
@@ -10,7 +10,7 @@ import {
 } from "./email";
 import { dataLimite, PRAZO_DIAS } from "./prazo-acesso";
 import { linkPdfCertificado, linkValidarCertificado, nomeArquivoCertificado, pdfDoCertificado } from "./certificado-arquivo";
-import { DIAS_EMAILS_CERTIFICADO, linkDescadastro, obterConfigLembretes } from "./lembretes";
+import { descadastrados, DIAS_EMAILS_CERTIFICADO, linkDescadastro, obterConfigLembretes } from "./lembretes";
 import { linkEmitirCertificado } from "./whatsapp-certificado";
 
 /**
@@ -18,7 +18,7 @@ import { linkEmitirCertificado } from "./whatsapp-certificado";
  *  - 1º "comprar": concluiu um curso de certificado pago, viu a tela do certificado e não comprou.
  *     Sai X horas depois (padrão 1). A data desta linha também marca a conclusão, para contar os outros.
  *  - 2º a 8º: X dias depois (padrão 1, 3, 7, 14, 20, 25 e 28), só se a pessoa ainda não comprou/emitiu.
- *     A rodada diária das 10h agenda no Resend os que vencem nas próximas 24h, para saírem no horário exato.
+ *     A rodada do certificado (9h e 15h, e o botão Rodar agora) agenda no Resend os que vencem nas próximas 24h.
  *     Comprou antes: os que faltam são cancelados. O 7º e o 8º só saem com o prazo de 30 dias ligado.
  *     Os nomes no banco vêm da sequência antiga de 4 (comprar2 = 1 dia, comprar3 = 7 dias, comprar4 = 25 dias),
  *     assim quem já recebeu um deles não recebe de novo. Os novos são comprar5 (3 dias), comprar6 (14),
@@ -204,22 +204,39 @@ export async function lembrarDeComprar(emailAluno: string, cursoId: string) {
 }
 
 export interface RodadaCertificado {
+  /** Guardados no Resend para sair no horário certo. */
   agendados: number;
+  /** Estavam atrasados (a rodada não tinha dado conta): mandados agora, no máximo 1 por aluno e curso. */
+  recuperados: number;
   erros: number;
+  /** O tempo da rodada acabou antes de chegar neles: ficam para a próxima rodada. */
+  ficaramParaDepois: number;
   /** Falta rodar o SQL emails-certificado-8.sql (a tabela não aceita os e-mails novos). */
   faltaSql: boolean;
 }
 
+/** Lê todos os pares aluno|curso de uma tabela (certificados emitidos ou pagos), sem o corte de 1000 linhas. */
+async function paresDaTabela(tabela: "certificados" | "certificados_pagos"): Promise<Set<string>> {
+  const linhas = await lerEmPaginas<{ email: string; curso_id: string }>((de, ate, contar) =>
+    db().from(tabela).select("email, curso_id", contar ? { count: "exact" } : undefined).order("email").order("curso_id").range(de, ate));
+  return new Set(linhas.map((r) => `${norm(r.email)}|${r.curso_id}`));
+}
+
 /**
- * Rodada diária (junto com os lembretes das 10h): agenda os e-mails 2 a 8 de quem concluiu
- * e ainda não comprou. Pega os que vencem até daqui a 24h (saem no horário exato pelo Resend).
- * E-mail com data já passada (mais de 2 dias) é pulado: ninguém recebe vários e-mails atrasados de uma vez
- * (ex.: no dia em que a sequência de 8 entrou, quem já estava no meio só recebe os que ainda vão vencer).
+ * Rodada dos e-mails 2 a 8 (rodada própria do certificado: cron às 9h e às 15h e botão "Rodar agora"
+ * em Mensagens > E-mails). Agenda no Resend os que vencem nas próximas 24h, para saírem no horário exato.
+ *
+ * No máximo 1 e-mail por aluno e curso em cada rodada: o mais recente que já venceu (ou vence nas próximas 24h).
+ * Se a pessoa ficou sem algum e-mail (ex.: a rodada antiga era cortada no meio), ela recebe só o último que
+ * venceu, agora, e os anteriores ficam pulados. Ninguém recebe vários de uma vez, e nunca volta para um
+ * e-mail anterior a um que já recebeu. O 7º e o 8º (falam "faltam 5 dias" / "último aviso") só saem com até 1 dia de atraso.
  * Com o prazo ligado, os dias contam do mesmo ponto do prazo (a conclusão, ou o início da regra para quem
  * concluiu antes), e nenhum e-mail sai se o curso já tiver saído da conta.
+ * `tempoMs`: para de agendar quando o tempo acaba (a Vercel corta em 5 minutos); o resto fica para a próxima.
  */
-export async function rodadaEmailsCertificado(): Promise<RodadaCertificado> {
-  const r: RodadaCertificado = { agendados: 0, erros: 0, faltaSql: false };
+export async function rodadaEmailsCertificado(tempoMs = 230_000): Promise<RodadaCertificado> {
+  const comecou = Date.now();
+  const r: RodadaCertificado = { agendados: 0, recuperados: 0, erros: 0, ficaramParaDepois: 0, faltaSql: false };
   try {
     const cfg = (await obterConfigLembretes()).certificado;
     let etapas = SEQUENCIA_CERTIFICADO.slice(1)
@@ -231,54 +248,77 @@ export async function rodadaEmailsCertificado(): Promise<RodadaCertificado> {
       r.faltaSql = true;
       etapas = etapas.filter(([t]) => !NOVOS.has(t));
     }
-    let extras: ExtrasSequencia | null = null;
+    etapas = [...etapas].sort((a, b) => a[1].dias - b[1].dias);
     const agora = Date.now();
-    // Com o prazo ligado, quem concluiu antes da regra ainda pode receber o 4º: lê desde o início da regra.
+    // Com o prazo ligado, quem concluiu antes da regra ainda pode receber: lê desde o início da regra.
     const desdeRegra = cfg.prazo.ligado && cfg.prazo.inicio ? new Date(cfg.prazo.inicio).getTime() - 2 * PRAZO_DIAS * DIA : agora;
     const maisAntigo = new Date(Math.min(agora - (Math.max(...etapas.map(([, e]) => e.dias)) + 30) * DIA, desdeRegra)).toISOString();
     let linhas: RegistroEmailCertificado[];
-    if (bancoEmDemonstracao) linhas = mem().lista.filter((x) => x.criadoEm >= maisAntigo || x.tipo !== "comprar");
-    else {
-      const { data, error } = await db().from("lembretes_certificado").select("*")
-        .in("tipo", SEQUENCIA_CERTIFICADO as unknown as string[]).gte("criado_em", maisAntigo).limit(10000);
-      if (error) return r;
-      linhas = (data ?? []).map(daLinha);
+    let comCertificado: Set<string>, pagos: Set<string>, saiu: Set<string>;
+    if (bancoEmDemonstracao) {
+      linhas = mem().lista.filter((x) => x.criadoEm >= maisAntigo || x.tipo !== "comprar");
+      comCertificado = new Set(); pagos = new Set(); saiu = new Set();
+    } else {
+      // Tudo de uma vez (antes eram 3 consultas por aluno, e a leitura parava em 1000 linhas).
+      [linhas, comCertificado, pagos, saiu] = await Promise.all([
+        lerEmPaginas<Record<string, unknown>>((de, ate, contar) => db().from("lembretes_certificado").select("*", contar ? { count: "exact" } : undefined)
+          .in("tipo", SEQUENCIA_CERTIFICADO as unknown as string[]).gte("criado_em", maisAntigo).order("id").range(de, ate)).then((l) => l.map(daLinha)),
+        paresDaTabela("certificados"), paresDaTabela("certificados_pagos"),
+        descadastrados().then((s) => new Set(Array.from(s, norm))),
+      ]);
     }
-    const ja = new Set(linhas.filter((x) => x.tipo !== "comprar").map((x) => `${x.tipo}|${x.email}|${x.cursoId}`));
+    // Até qual e-mail da sequência cada aluno+curso já chegou (enviado, agendado ou pulado).
+    const chegou = new Map<string, number>();
+    for (const x of linhas) {
+      const k = `${x.email}|${x.cursoId}`;
+      chegou.set(k, Math.max(chegou.get(k) ?? 0, numeroDoEmail(x.tipo as TipoSequencia)));
+    }
     const cursos = await getCursos();
-    const conferido = new Map<string, boolean>();
+
+    // 1) Escolhe no máximo 1 e-mail por aluno e curso.
+    const tarefas: { base: RegistroEmailCertificado; tipo: TipoSequencia; vence: number; saiDaConta: Date }[] = [];
     for (const base of linhas.filter((x) => x.tipo === "comprar")) {
-      const concluiu = new Date(base.criadoEm).getTime();
+      const k = `${base.email}|${base.cursoId}`;
+      if (comCertificado.has(k) || pagos.has(k) || saiu.has(base.email)) continue;
+      if (!cursos.some((c) => c.id === base.cursoId)) continue;
       const saiDaConta = dataLimite(base.criadoEm, cfg.prazo.inicio ?? new Date(agora).toISOString());
+      const ponto = cfg.prazo.ligado ? saiDaConta.getTime() - PRAZO_DIAS * DIA : new Date(base.criadoEm).getTime();
+      let escolhido: { tipo: TipoSequencia; vence: number } | null = null;
       for (const [tipo, etapa] of etapas) {
-        // Com o prazo ligado, conta do mesmo ponto do prazo (conclusão, ou início da regra para quem concluiu antes).
-        const ponto = cfg.prazo.ligado ? saiDaConta.getTime() - PRAZO_DIAS * DIA : concluiu;
         const vence = ponto + etapa.dias * DIA;
-        if (vence > agora + DIA || vence < agora - 2 * DIA) continue;
+        if (vence > agora + DIA) break;
+        if (numeroDoEmail(tipo) <= (chegou.get(k) ?? 1)) continue;
+        if (numeroDoEmail(tipo) >= 7 && vence < agora - DIA) continue;
         if (cfg.prazo.ligado && saiDaConta.getTime() <= Math.max(vence, agora) + HORA) continue;
-        if (ja.has(`${tipo}|${base.email}|${base.cursoId}`)) continue;
-        const curso = cursos.find((c) => c.id === base.cursoId);
-        if (!curso) continue;
-        // Ainda não comprou nem emitiu? (uma consulta por aluno e curso)
-        const chave = `${base.email}|${base.cursoId}`;
-        if (!conferido.has(chave)) {
-          const [cert, pago, saiu] = await Promise.all([
-            certificadoDoAluno(base.email, base.cursoId), certificadoFoiPago(base.email, base.cursoId), descadastrado(base.email),
-          ]);
-          conferido.set(chave, !cert && !pago && !saiu);
-        }
-        if (!conferido.get(chave)) continue;
-        let semSql = false;
-        const id = await reservar(tipo, base.email, base.cursoId, curso.nome, base.nome, () => (semSql = r.faltaSql = true));
-        if (semSql) return r;
-        if (id === null) continue;
-        const quando = new Date(Math.max(vence, agora + 5 * 60_000)).toISOString();
-        extras ??= await extrasDaLoja().catch(() => ({}));
-        const venceEm = cfg.prazo.ligado ? saiDaConta.toISOString() : null;
-        if (await agendarNoResend(id, tipo, base.email, curso, base.nome ?? "", quando, venceEm, extras)) r.agendados++;
-        else r.erros++;
-        await new Promise((ok) => setTimeout(ok, 550)); // o Resend aceita até 2 por segundo
+        escolhido = { tipo, vence };
       }
+      if (escolhido) tarefas.push({ base, ...escolhido, saiDaConta });
+    }
+    // Os que estão mais perto de perder a vez primeiro.
+    tarefas.sort((a, b) => a.vence - b.vence);
+
+    // 2) Agenda no Resend.
+    let extras: ExtrasSequencia | null = null;
+    for (let i = 0; i < tarefas.length; i++) {
+      if (Date.now() - comecou > tempoMs) {
+        r.ficaramParaDepois = tarefas.length - i;
+        break;
+      }
+      const { base, tipo, vence, saiDaConta } = tarefas[i];
+      const curso = cursos.find((c) => c.id === base.cursoId)!;
+      let semSql = false;
+      const id = await reservar(tipo, base.email, base.cursoId, curso.nome, base.nome, () => (semSql = r.faltaSql = true));
+      if (semSql) return r;
+      if (id === null) continue;
+      const atrasado = vence < Date.now();
+      const quando = new Date(Math.max(vence, Date.now() + 5 * 60_000)).toISOString();
+      extras ??= await extrasDaLoja().catch(() => ({}));
+      const venceEm = cfg.prazo.ligado ? saiDaConta.toISOString() : null;
+      if (await agendarNoResend(id, tipo, base.email, curso, base.nome ?? "", quando, venceEm, extras)) {
+        if (atrasado) r.recuperados++;
+        else r.agendados++;
+      } else r.erros++;
+      await new Promise((ok) => setTimeout(ok, 550)); // o Resend aceita até 2 por segundo
     }
   } catch (err) {
     console.error("[email certificado] rodada:", err instanceof Error ? err.message : err);
@@ -313,9 +353,9 @@ export async function conclusaoRegistrada(emailAluno: string, cursoId: string): 
 /** Linhas "comprar" (uma por conclusão sem certificado), para a rodada do prazo de 30 dias. */
 export async function conclusoesParaPrazo(desde: string): Promise<RegistroEmailCertificado[]> {
   if (bancoEmDemonstracao) return mem().lista.filter((r) => r.tipo === "comprar" && r.criadoEm >= desde);
-  const { data, error } = await db().from("lembretes_certificado").select("*").eq("tipo", "comprar").gte("criado_em", desde).limit(10000);
-  if (error) throw error;
-  return (data ?? []).map(daLinha);
+  const linhas = await lerEmPaginas<Record<string, unknown>>((de, ate, contar) => db().from("lembretes_certificado")
+    .select("*", contar ? { count: "exact" } : undefined).eq("tipo", "comprar").gte("criado_em", desde).order("id").range(de, ate));
+  return linhas.map(daLinha);
 }
 
 /**
