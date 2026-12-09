@@ -67,6 +67,31 @@ export async function emitirCertificado(email: string, c: CursoDoAluno, nome: st
   return cert;
 }
 
+/**
+ * Certificado emitido pelo painel (ação do dono): não exige pagamento, só o curso concluído.
+ * Cancela os e-mails de "falta pagar" que ainda não saíram e manda o PDF para o aluno.
+ */
+export async function emitirCertificadoPeloPainel(email: string, c: CursoDoAluno, nome: string): Promise<Certificado> {
+  const existente = await certificadoDoAluno(email, c.curso.id);
+  if (existente) return existente;
+  if (c.total === 0 || c.feitas < c.total) throw new Error("curso não concluído");
+  const codigo = novoCodigo();
+  const cert = await gravarCertificado({
+    codigo,
+    email,
+    cursoId: c.curso.id,
+    nomeAluno: limparNome(nome),
+    cursoNome: c.curso.nome,
+    cargaHoraria: c.curso.cargaHoraria,
+    emitidoEm: new Date().toISOString(),
+  });
+  if (cert.codigo === codigo) {
+    await certificadoLiberado(email, c.curso.id).catch(() => {});
+    after(() => certificadoEmitido(cert));
+  }
+  return cert;
+}
+
 /** Chamado quando o pagamento de um certificado é confirmado. */
 export async function liberarCertificadoPago(email: string, cursoId: string, cobrancaId: string, quantidade = 1): Promise<void> {
   await registrarCertificadoPago(email, cursoId, cobrancaId);

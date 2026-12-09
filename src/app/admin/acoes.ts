@@ -13,9 +13,9 @@ import {
 import { excluirAluno } from "@/lib/dados/excluir-aluno";
 import { certificadoDoAluno, corrigirNomeCertificados, definirAulaConcluida, esquecerContasDoPainel, obterAluno } from "@/lib/dados";
 import { cursosDoAluno } from "@/lib/area-aluno";
-import { limparNome, situacaoCertificado } from "@/lib/certificados";
+import { emitirCertificadoPeloPainel, limparNome, situacaoCertificado } from "@/lib/certificados";
 import { enviarCertificadoPorEmail, lembrarDeComprar } from "@/lib/lembrete-certificado";
-import { registrarAulaLiberada, registrarLiberacaoDesfeita } from "@/lib/dados/aulas-liberadas";
+import { aulasDaLiberacao, aulasLiberadasDoAluno, registrarAulaLiberada, registrarLiberacaoDesfeita } from "@/lib/dados/aulas-liberadas";
 import { clientePorEmail, cobrancaParaLiberacao, pagamentoEmSimulacao } from "@/lib/pagamentos";
 import { liberarAcesso } from "@/lib/pagamentos/liberacao";
 import { cpfValido, emailValido, soDigitos, telefoneValido } from "@/lib/validacao";
@@ -448,39 +448,81 @@ export async function excluirAlunoAcao(f: FormData) {
   redirect(`/admin/alunos?${q}`);
 }
 
-/* ---------- Liberar aula travada (ficha do aluno) ---------- */
+/* ---------- Ações no curso (ficha do aluno): pular aula, concluir curso, certificar ---------- */
 
 /**
- * Conclui pelo painel a aula em que o aluno está parado (ex.: questão da prova com gabarito errado).
- * Só a aula atual (a primeira que falta), para não pular o curso inteiro sem querer.
- * Se for a última, o curso fica concluído e segue o caminho normal do certificado.
+ * Uma ação só para as três opções da seção "Ações no curso" da ficha:
+ *  - "pulo":       conclui as aulas que faltam ANTES da aula escolhida (ela vira a aula atual do aluno);
+ *  - "concluir":   conclui todas as aulas que faltam (o curso segue o caminho normal do certificado);
+ *  - "certificar": conclui o que faltar e emite o certificado sem cobrança (só o dono).
+ * Fica registrado no histórico com quem fez e o motivo, e dá para desfazer enquanto não houver certificado.
  */
-export async function liberarAulaAluno(f: FormData) {
+export async function acaoNoCursoAluno(f: FormData) {
   const quem = await exigirAdmin("alunos");
   const email = String(f.get("email") ?? "").trim().toLowerCase();
   const cursoId = String(f.get("cursoId") ?? "");
-  const aulaId = String(f.get("aulaId") ?? "");
+  const tipo = String(f.get("tipo") ?? "") as "pulo" | "concluir" | "certificar";
   const motivo = String(f.get("motivo") ?? "").trim().slice(0, 300) || null;
+  const voltar = (q: string): never => redirect(ficha(email, `${q}&curso=${cursoId}&acao=1#acoes`));
+  if (tipo !== "pulo" && tipo !== "concluir" && tipo !== "certificar") voltar("erro=acao");
+  if (tipo === "certificar" && !quem.dono) voltar("erro=certificar-dono");
   const c = (await cursosDoAluno(email).catch(() => [])).find((x) => x.curso.id === cursoId);
-  const i = c ? c.aulas.findIndex((a) => a.id === aulaId) : -1;
-  if (!c || i < 0 || c.concluidas.has(aulaId) || i !== c.liberadaAte) redirect(ficha(email, `erro=liberar&curso=${cursoId}#curso-${cursoId}`));
-  try {
-    await definirAulaConcluida(email, cursoId, aulaId, true);
-    await registrarAulaLiberada(email, {
-      cursoId, aulaId, cursoNome: c.curso.nome, aulaTitulo: c.aulas[i].titulo, numero: i + 1, quem: quem.email, motivo,
-    });
-  } catch {
-    redirect(ficha(email, `erro=banco&curso=${cursoId}#curso-${cursoId}`));
+  if (!c || !c.total) return voltar("erro=acao");
+
+  // Até onde concluir: no pulo, até a aula anterior à escolhida; nos outros, até a última.
+  let ate = c.total;
+  if (tipo === "pulo") {
+    ate = Number(f.get("aula"));
+    if (!Number.isInteger(ate) || ate <= c.liberadaAte || ate >= c.total || c.feitas >= c.total) voltar("erro=pulo");
   }
-  const ultima = c.concluidas.size + 1 >= c.total;
-  if (ultima) {
-    // Curso concluído: dispara os e-mails do certificado como se o aluno tivesse terminado sozinho.
-    const atualizado = (await cursosDoAluno(email).catch(() => [])).find((x) => x.curso.id === cursoId);
-    if (atualizado && (await situacaoCertificado(email, atualizado)).estado === "aguardando_pagamento") await lembrarDeComprar(email, cursoId);
+  if (tipo === "certificar") {
+    if (await certificadoDoAluno(email, cursoId)) voltar("erro=ja-certificado");
+    const aluno = await obterAluno(email).catch(() => null);
+    if (!aluno?.nome?.trim()) voltar("erro=cert-sem-nome-acao");
+  }
+  const faltando = c.aulas.map((a, i) => ({ a, i })).filter(({ a, i }) => i < ate && !c.concluidas.has(a.id));
+  try {
+    for (const { a } of faltando) await definirAulaConcluida(email, cursoId, a.id, true);
+    if (faltando.length || tipo === "certificar") {
+      const ultima = faltando[faltando.length - 1];
+      await registrarAulaLiberada(email, {
+        cursoId,
+        aulaId: ultima?.a.id ?? c.aulas[c.total - 1].id,
+        cursoNome: c.curso.nome,
+        aulaTitulo: tipo === "pulo" ? c.aulas[ate].titulo : (ultima?.a.titulo ?? c.aulas[c.total - 1].titulo),
+        numero: tipo === "pulo" ? ate + 1 : (ultima ? ultima.i + 1 : c.total),
+        de: faltando.length ? faltando[0].i + 1 : undefined,
+        aulaIds: faltando.map(({ a }) => a.id),
+        tipo: tipo === "certificar" ? "certificado" : tipo,
+        quem: quem.email,
+        motivo,
+      });
+    }
+  } catch {
+    voltar("erro=banco");
   }
   esquecerContasDoPainel();
   revalidatePath("/", "layout");
-  redirect(ficha(email, `salvo=${ultima ? "concluido" : "liberada"}&curso=${cursoId}#curso-${cursoId}`));
+
+  const atualizado = (await cursosDoAluno(email).catch(() => [])).find((x) => x.curso.id === cursoId);
+  if (tipo === "certificar") {
+    const aluno = await obterAluno(email).catch(() => null);
+    try {
+      if (!atualizado) throw new Error("curso não encontrado");
+      await emitirCertificadoPeloPainel(email, atualizado, aluno?.nome ?? "");
+    } catch (e) {
+      console.error("[certificar pelo painel]", (e as Error).message);
+      voltar("erro=certificar");
+    }
+    await registrarEventoMatricula("painel", true, `${quem.email} emitiu pelo painel o certificado de ${c.curso.nome} para ${email}`).catch(() => {});
+    voltar("salvo=certificado");
+  }
+  if (tipo === "concluir" || ate >= c.total) {
+    // Curso concluído: dispara os e-mails do certificado como se o aluno tivesse terminado sozinho.
+    if (faltando.length && atualizado && (await situacaoCertificado(email, atualizado)).estado === "aguardando_pagamento") await lembrarDeComprar(email, cursoId);
+    voltar(faltando.length ? "salvo=concluido" : "erro=ja-concluido");
+  }
+  voltar(`salvo=pulo&n=${ate + 1}`);
 }
 
 /** Desfaz uma aula liberada pelo painel (a aula volta a ficar pendente). */
@@ -490,8 +532,10 @@ export async function desfazerAulaLiberada(f: FormData) {
   const cursoId = String(f.get("cursoId") ?? "");
   const aulaId = String(f.get("aulaId") ?? "");
   if (await certificadoDoAluno(email, cursoId)) redirect(ficha(email, `erro=desfazer-certificado&curso=${cursoId}#curso-${cursoId}`));
+  const registro = (await aulasLiberadasDoAluno(email).catch(() => [])).find((l) => l.cursoId === cursoId && l.aulaId === aulaId && !l.desfeitaEm);
+  const aulas = registro ? aulasDaLiberacao(registro) : [aulaId];
   try {
-    await definirAulaConcluida(email, cursoId, aulaId, false);
+    for (const id of aulas) await definirAulaConcluida(email, cursoId, id, false);
     await registrarLiberacaoDesfeita(email, cursoId, aulaId, quem.email);
   } catch {
     redirect(ficha(email, `erro=banco&curso=${cursoId}#curso-${cursoId}`));
