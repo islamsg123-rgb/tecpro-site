@@ -1,4 +1,3 @@
-import { AbasFormados } from "@/components/admin/AbasFormados";
 import type { Metadata } from "next";
 import { exigirAdmin } from "@/lib/admin";
 import Link from "next/link";
@@ -26,7 +25,6 @@ export default async function Certificados({ searchParams }: Props) {
 
   return (
     <>
-      <AbasFormados atual="certificados" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold tracking-tight text-marca-900 sm:text-[28px]">Certificados emitidos</h1>
         <BotaoExportar tipo="certificados" />
@@ -60,7 +58,7 @@ export default async function Certificados({ searchParams }: Props) {
       ) : (
         <Recolhivel total={lista.length} className="mt-4"><div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500">
+            <thead className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="px-5 py-3 font-semibold">Código</th>
                 <th className="px-5 py-3 font-semibold">Aluno</th>

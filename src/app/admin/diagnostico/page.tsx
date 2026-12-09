@@ -3,6 +3,7 @@ import { exigirAdmin } from "@/lib/admin";
 import { notFound } from "next/navigation";
 import { respostaCrua, ultimosErros, usandoDadosDeExemplo } from "@/lib/escola-avancada/client";
 import { getCursos } from "@/lib/cursos";
+import { TentativasMatricula } from "@/components/admin/TentativasMatricula";
 
 export const metadata: Metadata = { title: "Diagnóstico da API" };
 export const dynamic = "force-dynamic";
@@ -23,11 +24,12 @@ export default async function Diagnostico({ searchParams }: Props) {
   if (!(await exigirAdmin()).dono) notFound();
   if (usandoDadosDeExemplo) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-10">
-        <h1 className="text-2xl font-extrabold text-marca-900">Diagnóstico da API</h1>
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-marca-900 sm:text-[28px]">Diagnóstico da API</h1>
         <p className="mt-4 text-slate-600">
           Faltam as variáveis <code>ESCOLA_AVANCADA_URL</code> e <code>ESCOLA_AVANCADA_TOKEN</code> na Vercel.
         </p>
+        <TentativasMatricula />
       </div>
     );
   }
@@ -40,8 +42,8 @@ export default async function Diagnostico({ searchParams }: Props) {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <h1 className="text-2xl font-extrabold text-marca-900">Diagnóstico da API da Escola Avançada</h1>
+    <div>
+      <h1 className="text-2xl font-bold tracking-tight text-marca-900 sm:text-[28px]">Diagnóstico da API da Escola Avançada</h1>
       <p className="mt-2 text-slate-600">
         Cursos que o site conseguiu entender: <strong className="text-marca-900">{cursos.length}</strong>. Para ver as aulas de um curso,
         acrescente <code>?curso=ID</code> no endereço; para ver os cursos de um aluno, <code>?aluno=ID</code>.
@@ -54,6 +56,7 @@ export default async function Diagnostico({ searchParams }: Props) {
           </ul>
         </div>
       )}
+      <TentativasMatricula />
       {blocos.map(({ titulo, r }) => (
         <section key={titulo} className="mt-8 rounded-2xl border border-slate-200 bg-white p-5">
           <h2 className="font-bold text-marca-900">{titulo}</h2>

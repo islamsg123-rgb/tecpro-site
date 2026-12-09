@@ -27,7 +27,7 @@ export default async function NovoAluno({ searchParams }: Props) {
       <Titulo descricao="Para quem pagou por fora (dinheiro, transferência) ou ganhou uma bolsa. O aluno é criado na Escola Avançada, o curso é liberado na hora e ele recebe o e-mail de boas-vindas. Entra no site com este e-mail.">
         Cadastrar aluno
       </Titulo>
-      <form action={cadastrarAlunoAcao} className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 text-sm sm:p-8">
+      <form action={cadastrarAlunoAcao} className="space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-6 text-sm sm:p-8">
         <label className="block font-semibold text-marca-900">Nome completo<input name="nome" required className={campo} /></label>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block font-semibold text-marca-900">E-mail<input name="email" type="email" required className={campo} /></label>

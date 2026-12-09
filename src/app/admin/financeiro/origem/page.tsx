@@ -154,9 +154,9 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
         De onde vêm as vendas
       </Titulo>
 
-      <form className="mb-6 flex flex-wrap gap-2 text-sm">
+      <form className="mb-6 inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-xl border border-slate-200 bg-white p-1 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         {(Object.keys(PERIODOS) as Periodo[]).map((p) => (
-          <button key={p} name="periodo" value={p} className={`rounded-full px-4 py-2 font-semibold ${p === periodo ? "bg-emerald-500 text-neutral-950" : "border border-slate-300 bg-white text-marca-900 hover:border-emerald-500"}`}>
+          <button key={p} name="periodo" value={p} className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] transition-colors ${p === periodo ? "bg-slate-100 font-semibold text-marca-900 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.06)]" : "font-medium text-slate-500 hover:text-marca-900"}`}>
             {PERIODOS[p]}
           </button>
         ))}

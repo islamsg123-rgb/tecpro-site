@@ -59,7 +59,8 @@ export const MENU: Item[] = [
     sub: [
       { rotulo: "Todos os alunos", href: "/admin/alunos" },
       { rotulo: "Progresso", href: "/admin/alunos/ranking" },
-      { rotulo: "Formados e certificados", href: "/admin/alunos/formados", tambem: ["/admin/certificados"] },
+      { rotulo: "Formados", href: "/admin/alunos/formados" },
+      { rotulo: "Certificados emitidos", href: "/admin/certificados" },
       { rotulo: "Cadastrar aluno", href: "/admin/alunos/novo" },
     ],
   },

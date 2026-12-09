@@ -21,7 +21,7 @@ export function TabelaVendas({ vendas, taxas }: { vendas: Cobranca[]; taxas?: Ta
   return (
     <Recolhivel total={vendas.length}><div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
       <table className={`w-full text-left text-sm ${taxas ? "min-w-[1180px]" : "min-w-[860px]"}`}>
-        <thead className="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500">
+        <thead className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
           <tr>
             {!taxas && <th className="px-5 py-3 font-semibold">Data</th>}
             <th className="whitespace-nowrap px-5 py-3 font-semibold">Pago em</th>

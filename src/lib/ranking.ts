@@ -1,6 +1,6 @@
 import "server-only";
 import { getCursos, quantasAulas } from "./cursos";
-import { listarAlunos, listarCertificados, progressoPorAlunoCurso } from "./dados";
+import { lembrarPainel, listarAlunos, listarCertificados, progressoPorAlunoCurso } from "./dados";
 import { diasDesde } from "./dias";
 
 /**
@@ -56,7 +56,11 @@ export const FILTROS: { id: Filtro; rotulo: string; dica: string }[] = [
 
 const PESO: Record<SituacaoCurso, number> = { quase: 0, concluido_sem_certificado: 1, andamento: 2, concluido_com_certificado: 3 };
 
-export async function calcularProgresso(): Promise<ProgressoAluno[]> {
+export function calcularProgresso(): Promise<ProgressoAluno[]> {
+  return lembrarPainel("progressoAlunos", calcularProgressoAgora);
+}
+
+async function calcularProgressoAgora(): Promise<ProgressoAluno[]> {
   const [porCurso, alunos, certificados, catalogo] = await Promise.all([
     progressoPorAlunoCurso(),
     listarAlunos(50_000),
