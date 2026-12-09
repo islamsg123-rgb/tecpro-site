@@ -5,6 +5,9 @@ import { formatarPreco } from "@/lib/formatar";
 import { cobrancasParaRelatorio, nomeMes } from "@/lib/painel-resumo";
 import { listarVendasRegistradas } from "@/lib/dados/avisos-venda";
 import { listarRetiradas, type Retirada } from "@/lib/dados/retiradas";
+import { localidadesDosAlunos } from "@/lib/dados/painel";
+import { MapaBrasil } from "@/components/admin/MapaBrasil";
+import { Medidor } from "@/components/admin/Medidor";
 import { detalheOrigem } from "@/lib/origem";
 import { financasDaVenda, obterTaxas } from "@/lib/taxas";
 import { nomeForma } from "@/components/admin/EtiquetaSituacao";
@@ -39,11 +42,12 @@ export default async function Hoje({ searchParams }: Props) {
   const qtdDias = diasEntre(p.de, p.ate);
   const { antDe, antAte, nomeAnterior } = p;
 
-  const [cobrancas, taxas, registros, retiradas] = await Promise.all([
+  const [cobrancas, taxas, registros, retiradas, locais] = await Promise.all([
     cobrancasParaRelatorio().catch(() => [] as Cobranca[]),
     obterTaxas(),
     listarVendasRegistradas(new Date(`${somaDias(p.de, -1)}T00:00:00-03:00`).toISOString()).catch(() => []),
     listarRetiradas(p.de, p.ate).catch(() => [] as Retirada[]),
+    localidadesDosAlunos().catch(() => new Map<string, { cidade: string | null; estado: string | null }>()),
   ]);
   const registro = new Map(registros.map((r) => [r.cobrancaId, r]));
   const pagas = cobrancas.filter((c) => c.situacao === "pago");
@@ -71,6 +75,28 @@ export default async function Hoje({ searchParams }: Props) {
   const anuncios = somaRet("anuncio");
   const despesas = somaRet("despesa");
   const lucro = liquido - anuncios - despesas;
+
+  // Vendas por estado: o estado do cadastro do aluno (do certificado ou de quem comprou).
+  const porEstado: Record<string, number> = {};
+  let semEstado = 0;
+  for (const c of vendas) {
+    const email = (c.produto?.tipo === "certificado" ? c.produto.email : c.clienteEmail) ?? c.clienteEmail ?? "";
+    const uf = (locais.get(email.toLowerCase())?.estado ?? locais.get((c.clienteEmail ?? "").toLowerCase())?.estado ?? "").toUpperCase();
+    if (uf) porEstado[uf] = (porEstado[uf] ?? 0) + c.valorCentavos;
+    else semEstado += c.valorCentavos;
+  }
+
+  // Conversão: dos pagamentos gerados no período (Pix, boleto, cartão), quantos foram pagos.
+  const gerados = cobrancas.filter((c) => {
+    const d = String(c.criadoEm ?? "").slice(0, 10);
+    return d >= p.de && d <= p.ate;
+  });
+  const geradosPagos = gerados.filter((c) => c.situacao === "pago" || c.situacao === "estornado").length;
+  const conversao = gerados.length ? Math.round((geradosPagos / gerados.length) * 100) : null;
+  const variacaoQtd = (() => {
+    const ant = entre(antDe, antAte).length;
+    return ant ? Math.round(((vendas.length - ant) / ant) * 100) : null;
+  })();
 
   // O que foi vendido no período.
   const certificados = vendas.reduce((s, c) => s + qtdCertificados(c), 0);
@@ -120,23 +146,45 @@ export default async function Hoje({ searchParams }: Props) {
   }
   const proximos = [...aCair].sort(([a], [b]) => a.localeCompare(b)).slice(0, 8);
 
+  const serieValor = pontos.map((x) => x.centavos);
+  const serieQtd = pontos.map((x) => x.qtd);
+  const textoAnt = p.periodo === "hoje" ? "vs ontem" : p.periodo === "ontem" ? "vs anteontem" : p.periodo === "mes" ? "vs mês passado" : p.periodo === "mespassado" ? "vs mês anterior" : "vs período anterior";
+
   return (
     <>
       <Titulo
         acao={<BotaoExportar tipo="vendas" />}
-        descricao="Quanto entrou, quanto fica para a Tecpro, o lucro e cada venda com o horário e de onde a pessoa veio. Escolha o período logo abaixo. O aviso com som avisa quando entrar venda nova."
+        descricao="Quanto entrou, quanto fica para a Tecpro, o lucro e cada venda com o horário e de onde a pessoa veio. O aviso com som avisa quando entrar venda nova."
       >
-        {p.titulo}
+        Vendas · {p.titulo}
       </Titulo>
 
       <EscolhaPeriodo caminho="/admin/financeiro/hoje" p={p} opcoes={OPCOES_FINANCEIRO} hoje={hoje} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Numero rotulo={`Vendido ${p.nome}`} valor={formatarPreco(total)} detalhe={qtdVendas(vendas.length)} cor="verde" dica={`Soma dos pagamentos confirmados ${p.nome} (cartão aprovado, Pix e boletos pagos).`} />
+        <Numero
+          rotulo={`Faturamento ${p.nome}`}
+          valor={formatarPreco(total)}
+          cor="verde"
+          variacao={variacao}
+          textoVariacao={textoAnt}
+          serie={serieValor}
+          dica={`Soma dos pagamentos confirmados ${p.nome} (cartão aprovado, Pix e boletos pagos). A etiqueta compara com ${nomeAnterior}.`}
+        />
+        <Numero
+          rotulo="Vendas aprovadas"
+          valor={String(vendas.length)}
+          cor="marca"
+          variacao={variacaoQtd}
+          textoVariacao={textoAnt}
+          serie={serieQtd}
+          dica="Quantos pagamentos foram confirmados no período."
+        />
         <Numero
           rotulo="Fica para a Tecpro"
           valor={formatarPreco(liquido)}
           detalhe={`taxas: ${formatarPreco(total - liquido)}${algumEstimado ? " (estimadas)" : ""}`}
+          cor="marca"
           dica="O que sobra depois das taxas do Mercado Pago. Quando o Mercado Pago ainda não informou a taxa exata, usamos a estimativa de Financeiro > Taxas e prazos."
         />
         <Numero
@@ -147,13 +195,6 @@ export default async function Hoje({ searchParams }: Props) {
           cor={lucro < 0 ? "vermelho" : "verde"}
           dica="O que fica para a Tecpro, menos o que foi gasto em anúncios e despesas da escola no mesmo período. Anúncios e despesas entram quando são lançados em Financeiro > Retiradas."
         />
-        <Numero
-          rotulo={`Comparado a ${nomeAnterior}`}
-          valor={variacao === null ? "—" : `${variacao >= 0 ? "+" : ""}${variacao}%`}
-          detalhe={`${nomeAnterior}: ${formatarPreco(totalAnterior)}`}
-          cor={variacao !== null && variacao < 0 ? "vermelho" : "laranja"}
-          dica={p.periodo === "hoje" ? "Diferença entre o que entrou hoje até agora e o dia de ontem inteiro." : p.periodo === "mes" ? "Diferença entre este mês até hoje e os mesmos dias do mês passado." : "Diferença entre o período escolhido e o período de mesmo tamanho logo antes dele."}
-        />
       </div>
       <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Numero
@@ -161,22 +202,48 @@ export default async function Hoje({ searchParams }: Props) {
           valor={String(certificados)}
           detalhe={`${qtdVendas(vendasCert)} (avulsos e pacotes)`}
           href="/admin/financeiro/produtos"
+          cor="laranja"
           dica="Quantos certificados foram pagos no período. Um pacote de 3 conta como 3. Toque para ver o que mais vende."
         />
-        <Numero rotulo="Cursos pagos vendidos" valor={String(cursosPagos)} detalhe="matrículas em cursos pagos" href="/admin/financeiro/produtos" dica="Quantas matrículas em cursos pagos foram pagas no período." />
+        <Numero rotulo="Cursos pagos vendidos" valor={String(cursosPagos)} detalhe="matrículas em cursos pagos" href="/admin/financeiro/produtos" cor="laranja" dica="Quantas matrículas em cursos pagos foram pagas no período." />
         <Numero rotulo="Ticket médio" valor={formatarPreco(vendas.length ? Math.round(total / vendas.length) : 0)} detalhe="valor médio por venda" cor="cinza" dica="O valor médio de cada venda no período (total dividido pela quantidade de vendas)." />
         <Numero
           rotulo="Pix e boletos esperando"
           valor={formatarPreco(soma(pendentes))}
           detalhe={`${pendentes.length} gerados ${p.nome}, ainda no prazo`}
-          href="/admin/financeiro/recebimentos?situacao=aguardando"
+          href="/admin/financeiro/recebimentos?aba=pendentes"
           cor="cinza"
           dica="Pessoas que geraram Pix ou boleto no período e ainda não pagaram (e ainda estão no prazo). Se passar do prazo, aparecem em Recuperar vendas."
         />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <Caixa titulo={p.periodo === "hoje" ? "Vendas de hoje" : p.periodo === "ontem" ? "Vendas de ontem" : "Vendas do período"} className="lg:col-span-2" acao={<Link href="/admin/financeiro/recebimentos" className="text-sm font-semibold text-marca-700 hover:underline">Extrato completo →</Link>}>
+        <Caixa titulo="Receita" subtitulo={tituloGrafico} className="lg:col-span-2">
+          <p className="-mt-2 mb-2 text-2xl font-bold text-marca-900">{formatarPreco(total)} <span className="text-xs font-normal text-slate-500">no período</span></p>
+          <GraficoTempo
+            rotulo={`Vendas: ${tituloGrafico}`}
+            cor="verde"
+            corDestaque="verde"
+            altura="h-56"
+            pontos={pontos.map((x) => ({ chave: x.chave, rotulo: x.rotulo, valor: x.centavos, balao: `${formatarPreco(x.centavos)} · ${qtdVendas(x.qtd)}`, destaque: x.destaque }))}
+          />
+        </Caixa>
+        <div className="space-y-6">
+          <Caixa titulo="Conversão" subtitulo="pagamentos gerados que foram pagos">
+            <Medidor pct={conversao} rotulo="Conversão geral" detalhe={`${geradosPagos} de ${gerados.length} ${gerados.length === 1 ? "pagamento gerado" : "pagamentos gerados"} ${p.nome}`} />
+          </Caixa>
+          <Caixa titulo="Método de pagamento">
+            <PorForma porForma={porForma} />
+          </Caixa>
+        </div>
+      </div>
+
+      <Caixa titulo="Vendas por estado" subtitulo="pelo estado do cadastro do aluno" className="mt-6">
+        <MapaBrasil valores={porEstado} formatar={formatarPreco} semEstado={semEstado} rotuloSemEstado="de vendas de alunos sem estado no cadastro" />
+      </Caixa>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        <Caixa titulo={p.periodo === "hoje" ? "Vendas de hoje" : p.periodo === "ontem" ? "Vendas de ontem" : "Vendas do período"} className="lg:col-span-2" acao={<Link href="/admin/financeiro/recebimentos" className="text-sm font-semibold text-marca-700 hover:underline">Ver todas →</Link>}>
           {!vendas.length ? (
             <Vazio>{p.periodo === "hoje" ? "Nenhuma venda hoje ainda. Assim que entrar uma, ela aparece aqui (e o painel toca o aviso)." : `Nenhuma venda ${p.nome}.`}</Vazio>
           ) : (
@@ -210,21 +277,7 @@ export default async function Hoje({ searchParams }: Props) {
           )}
         </Caixa>
 
-        <div className="space-y-6">
-          <Caixa titulo={tituloGrafico}>
-            <GraficoTempo
-              rotulo={`Vendas: ${tituloGrafico}`}
-              cor="verde"
-              corDestaque="verde"
-              pontos={pontos.map((s) => ({ chave: s.chave, rotulo: s.rotulo, valor: s.centavos, balao: `${formatarPreco(s.centavos)} · ${qtdVendas(s.qtd)}`, destaque: s.destaque }))}
-            />
-          </Caixa>
-
-          <Caixa titulo={`Formas de pagamento (${p.titulo.toLowerCase() === "hoje" ? "hoje" : p.titulo})`}>
-            <PorForma porForma={porForma} />
-          </Caixa>
-
-          <Caixa titulo="Vai cair na conta">
+        <Caixa titulo="Vai cair na conta">
             {!proximos.length ? (
               <p className="text-sm text-slate-500">Nada pendente: o dinheiro das vendas já está disponível no Mercado Pago (ou ainda não houve vendas no cartão).</p>
             ) : (
@@ -240,12 +293,11 @@ export default async function Hoje({ searchParams }: Props) {
             <p className="mt-3 text-xs text-slate-500">
               O prazo depende do plano escolhido no Mercado Pago. Ajuste em <Link href="/admin/financeiro/taxas" className="underline">Taxas e prazos</Link>.
             </p>
-          </Caixa>
-        </div>
+        </Caixa>
       </div>
 
-      <Caixa titulo="Mês a mês" className="mt-6" acao={<span className="text-xs text-slate-500">mês atual em destaque</span>}>
-        <GraficoTempo rotulo="Vendas mês a mês" cor="verde" corDestaque="verde" altura="h-40" pontos={mensal} />
+      <Caixa titulo="Mês a mês" subtitulo="faturamento de cada mês" className="mt-6">
+        <GraficoTempo rotulo="Vendas mês a mês" cor="verde" corDestaque="verde" altura="h-44" pontos={mensal} />
       </Caixa>
     </>
   );

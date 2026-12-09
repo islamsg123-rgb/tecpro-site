@@ -8,6 +8,7 @@ import { Caixa, Numero, Vazio } from "@/components/admin/Blocos";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
 import { Dica } from "@/components/admin/Dica";
 import { GraficoTempo } from "@/components/admin/GraficoTempo";
+import { EscolhaPeriodo } from "@/components/admin/EscolhaPeriodo";
 
 /**
  * Painel rápido > Matrículas por período: alunos novos e inscrições em cursos
@@ -60,7 +61,6 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
   const tituloGrafico = umDia ? (p.ate === hoje ? "Alunos novos nos últimos 7 dias" : `Alunos novos: 7 dias até ${dataCurtaDia(p.ate)}`) : porMes ? "Alunos novos mês a mês" : "Alunos novos dia a dia";
 
   const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
-  const link = (id: string) => (id === "hoje" ? "/admin#matriculas" : `/admin?periodo=${id}#matriculas`);
   const ficha = (email: string) => `/admin/alunos/ficha?email=${encodeURIComponent(email)}`;
   const cursosDoAluno = new Map<string, string[]>();
   for (const i of insc) cursosDoAluno.set(i.email, [...(cursosDoAluno.get(i.email) ?? []), nomeCurso(i.cursoId)]);
@@ -68,50 +68,23 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
   return (
     <section id="matriculas" className="mb-8 scroll-mt-24">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <h2 className="text-xl font-extrabold text-marca-900">Matrículas: {p.titulo.toLowerCase() === "hoje" ? "hoje" : p.titulo}</h2>
+        <h2 className="text-lg font-bold text-marca-900">Matrículas: {p.titulo.toLowerCase() === "hoje" ? "hoje" : p.titulo}</h2>
       </div>
-      <div className="mb-4 flex flex-wrap items-start gap-2 text-sm">
-        {OPCOES_PERIODO.map((o) => (
-          <Link
-            key={o.id}
-            href={link(o.id)}
-            scroll={false}
-            aria-current={p.periodo === o.id ? "page" : undefined}
-            className={`rounded-full border px-4 py-2 font-semibold ${p.periodo === o.id ? "border-marca-900 bg-marca-900 text-white" : "border-slate-300 bg-white text-marca-900 hover:border-marca-900"}`}
-          >
-            {o.rotulo}
-          </Link>
-        ))}
-        <details open={p.periodo === "personalizado"} className="group basis-full sm:basis-auto">
-          <summary className={`inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full border px-4 py-2 font-semibold [&::-webkit-details-marker]:hidden ${p.periodo === "personalizado" ? "border-marca-900 bg-marca-900 text-white" : "border-slate-300 bg-white text-marca-900 hover:border-marca-900"}`}>
-            Escolher datas
-            <span aria-hidden className="inline-block transition-transform group-open:rotate-180">▾</span>
-          </summary>
-          <form action="/admin#matriculas" className="mt-2 flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-            <input type="hidden" name="periodo" value="personalizado" />
-            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-600">
-              De
-              <input type="date" name="de" required max={hoje} defaultValue={p.de} className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-marca-900" />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-600">
-              Até
-              <input type="date" name="ate" required max={hoje} defaultValue={p.ate} className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-marca-900" />
-            </label>
-            <button className="rounded-full bg-laranja-500 px-5 py-2 text-sm font-semibold text-white hover:bg-laranja-600">Ver período</button>
-          </form>
-        </details>
-      </div>
+      <EscolhaPeriodo caminho="/admin" p={p} opcoes={OPCOES_PERIODO} hoje={hoje} ancora="matriculas" className="mb-4" />
 
       {!dados && (
         <p className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">Não deu para ler as matrículas agora. Atualize a página em instantes.</p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Numero
           rotulo={`Alunos novos ${p.nome}`}
           valor={String(novos.length)}
           detalhe={umDia ? "pessoas que entraram pela 1ª vez" : `média de ${(novos.length / qtdDias).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} por dia`}
           cor="laranja"
+          variacao={variacao}
+          textoVariacao={p.periodo === "hoje" ? "vs ontem" : p.periodo === "ontem" ? "vs anteontem" : "vs período anterior"}
+          serie={barras.map((b) => b.n)}
           dica={`Pessoas que viraram aluno ${p.nome}: fizeram a primeira matrícula (curso grátis ou pago) ou foram cadastradas pelo painel.`}
         />
         <Numero
@@ -119,13 +92,6 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
           valor={String(insc.length)}
           detalhe={`${gratis} em cursos grátis · ${insc.length - gratis} em pagos`}
           dica={`Cada curso em que alguém se inscreveu pelo site ${p.nome}. Conta também aluno antigo que entrou em mais um curso, por isso pode ser maior que o número de alunos novos.`}
-        />
-        <Numero
-          rotulo={`Comparado a ${p.nomeAnterior}`}
-          valor={variacao === null ? "—" : `${variacao >= 0 ? "+" : ""}${variacao}%`}
-          detalhe={`${p.nomeAnterior}: ${novosAntes} ${novosAntes === 1 ? "aluno novo" : "alunos novos"}`}
-          cor={variacao !== null && variacao < 0 ? "vermelho" : "verde"}
-          dica={p.periodo === "hoje" ? "Diferença entre os alunos novos de hoje até agora e o dia de ontem inteiro." : "Diferença entre os alunos novos do período escolhido e o mesmo número de dias logo antes dele."}
         />
         <Numero
           rotulo="Curso mais procurado"

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -187,10 +188,30 @@ function ativo(pathname: string, itens: Item[]) {
 const Bolinha = ({ n, className = "" }: { n?: number; className?: string }) =>
   n ? <span className={`grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-none text-white ${className}`} aria-label={`${n} novas`}>{n > 99 ? "99+" : n}</span> : null;
 
-export function MenuLateral({ secoes, email, sair, contadores = {} }: { secoes: Secao[]; email: string; sair: React.ReactNode; contadores?: Contadores }) {
+export const EVENTO_ABRIR_MENU = "painel-abrir-menu";
+const CHAVE_RECOLHIDO = "painel-menu-recolhido";
+
+/**
+ * Menu lateral claro (estilo dos painéis de vendas modernos): sempre aberto no computador, com o nome de cada seção,
+ * o item atual num fundo cinza e as sub-seções logo abaixo. A setinha recolhe o menu só para ícones (fica guardado).
+ * No celular, o botão de menu da barra de cima abre a mesma lista por cima da página.
+ */
+export function MenuLateral({ secoes, email, sair, contadores = {}, rodape }: { secoes: Secao[]; email: string; sair: React.ReactNode; contadores?: Contadores; rodape?: React.ReactNode }) {
   const pathname = usePathname();
   const [aberto, setAberto] = useState(false);
+  const [recolhido, setRecolhido] = useState(false);
+  const [expandidos, setExpandidos] = useState<Record<string, boolean>>({});
   useEffect(() => setAberto(false), [pathname]);
+  useEffect(() => {
+    try {
+      setRecolhido(localStorage.getItem(CHAVE_RECOLHIDO) === "1");
+    } catch {
+      /* sem armazenamento */
+    }
+    const abrir = () => setAberto(true);
+    window.addEventListener(EVENTO_ABRIR_MENU, abrir);
+    return () => window.removeEventListener(EVENTO_ABRIR_MENU, abrir);
+  }, []);
   // Celular: a tecla Esc também fecha o menu
   useEffect(() => {
     if (!aberto) return;
@@ -198,42 +219,65 @@ export function MenuLateral({ secoes, email, sair, contadores = {} }: { secoes: 
     document.addEventListener("keydown", tecla);
     return () => document.removeEventListener("keydown", tecla);
   }, [aberto]);
+  const recolher = (v: boolean) => {
+    setRecolhido(v);
+    try {
+      localStorage.setItem(CHAVE_RECOLHIDO, v ? "1" : "0");
+    } catch {
+      /* ignora */
+    }
+  };
   const itens = itensDaArea(secoes, pathname);
   const fin = temDuasAreas(secoes) && areaDoCaminho(pathname) === "financeiro";
-  // Cor da área: laranja na Gestão, verde no Financeiro.
-  const corAtivo = fin ? "bg-emerald-400 text-neutral-950" : "bg-laranja-500 text-marca-900";
-  const corSubAtivo = fin ? "text-emerald-300" : "text-laranja-400";
+  // Cor da área no ícone do item atual: laranja na Gestão, verde no Financeiro.
+  const corIcone = fin ? "text-emerald-600" : "text-laranja-600";
   const atual = ativo(pathname, itens);
   const titulo = temDuasAreas(secoes) ? NOME_AREA[areaDoCaminho(pathname)] : secoes.some((s) => s !== "painel" && !NA_AREA_FINANCEIRO.includes(s)) ? NOME_AREA.gestao : "Painel Tecpro";
 
-  const lista = (expandido: boolean) => (
+  const lista = (curto: boolean) => (
     <ul className="space-y-1" onClick={(e) => (e.target as HTMLElement).closest("a") && setAberto(false)}>
       {itens.map((m) => {
         const eAtual = atual?.item === m;
         const total = m.sub ? m.sub.reduce((t, x) => t + (contadores[x.href] ?? 0), 0) : contadores[m.href] ?? 0;
+        const mostraSub = !curto && m.sub && m.sub.length > 1 && (expandidos[m.href] ?? eAtual);
         return (
           <li key={m.href}>
-            <Link
-              href={m.href}
-              title={m.rotulo}
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${eAtual ? corAtivo : "text-white/80 hover:bg-white/10 hover:text-white"}`}
-            >
-              <span className="relative">
-                {m.icone}
-                {!expandido && <Bolinha n={total} className="absolute -right-2 -top-2 group-hover:hidden" />}
-              </span>
-              <span className={`flex flex-1 items-center justify-between gap-2 whitespace-nowrap ${expandido ? "" : "opacity-0 transition-opacity duration-150 group-hover:opacity-100"}`}>
-                {m.rotulo}
-                <Bolinha n={total} />
-              </span>
-            </Link>
-            {m.sub && (
-              <ul className={`ml-12 mt-1 space-y-0.5 ${expandido ? "" : "hidden group-hover:block"}`}>
-                {m.sub.map((s) => (
+            <div className={`group flex items-center rounded-xl transition-colors ${eAtual ? "bg-slate-100" : "hover:bg-slate-50"}`}>
+              <Link
+                href={m.href}
+                title={m.rotulo}
+                className={`flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-sm ${curto ? "justify-center" : ""} ${eAtual ? "font-semibold text-marca-900" : "font-medium text-slate-600 hover:text-marca-900"}`}
+              >
+                <span className={`relative ${eAtual ? corIcone : "text-slate-500"}`}>
+                  {m.icone}
+                  {curto && <Bolinha n={total} className="absolute -right-2 -top-2" />}
+                </span>
+                {!curto && (
+                  <span className="flex flex-1 items-center justify-between gap-2 truncate">
+                    {m.rotulo}
+                    <Bolinha n={total} />
+                  </span>
+                )}
+              </Link>
+              {!curto && m.sub && m.sub.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setExpandidos((x) => ({ ...x, [m.href]: !mostraSub }))}
+                  aria-label={mostraSub ? `Recolher ${m.rotulo}` : `Abrir ${m.rotulo}`}
+                  aria-expanded={Boolean(mostraSub)}
+                  className="mr-1 grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:text-marca-900"
+                >
+                  <svg viewBox="0 0 24 24" className={`h-4 w-4 transition-transform ${mostraSub ? "rotate-90" : ""}`} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden><path d="m9 6 6 6-6 6" /></svg>
+                </button>
+              )}
+            </div>
+            {mostraSub && (
+              <ul className="ml-[22px] mt-1 space-y-0.5 border-l border-slate-200 pl-3">
+                {m.sub!.map((s) => (
                   <li key={s.href}>
                     <Link
                       href={s.href}
-                      className={`flex items-center justify-between gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-medium ${atual?.href === s.href ? corSubAtivo : "text-white/60 hover:text-white"}`}
+                      className={`flex items-center justify-between gap-2 truncate rounded-lg px-3 py-1.5 text-[13px] ${atual?.href === s.href ? "font-semibold text-marca-900" : "text-slate-500 hover:text-marca-900"}`}
                     >
                       {s.rotulo}
                       <Bolinha n={contadores[s.href]} />
@@ -248,44 +292,68 @@ export function MenuLateral({ secoes, email, sair, contadores = {} }: { secoes: 
     </ul>
   );
 
+  const logo = (curto: boolean) => (
+    <Link href="/admin" aria-label="Painel, início" className={`flex items-center gap-2 ${curto ? "justify-center" : ""}`}>
+      {curto ? (
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-marca-900 text-sm font-extrabold text-laranja-500">T</span>
+      ) : (
+        <span className="flex items-center rounded-xl bg-marca-900 px-2.5 py-1.5">
+          <Image src="/logo-tecpro.png" alt="Tecpro Multi Ensino" width={110} height={40} className="h-8 w-auto" priority />
+        </span>
+      )}
+    </Link>
+  );
+
+  const fimDoMenu = (curto: boolean) =>
+    curto ? null : (
+      <div className="mt-auto space-y-4 pt-6">
+        {rodape}
+        <div className="rounded-2xl border border-slate-200 bg-white p-3">
+          <p className="truncate text-xs text-slate-500" title={email}>{email}</p>
+          <div className="mt-2">{sair}</div>
+        </div>
+      </div>
+    );
+
   return (
     <>
-      {/* Computador: barra recolhida que abre ao passar o mouse */}
-      <aside className="sticky top-[59px] z-20 hidden h-[calc(100vh-59px)] w-[72px] shrink-0 md:block print:hidden">
-        <nav
-          aria-label="Menu do painel"
-          className="group absolute inset-y-0 left-0 flex w-[72px] flex-col overflow-y-auto overflow-x-hidden bg-neutral-950 px-3 py-4 transition-[width,box-shadow] duration-200 hover:w-72 hover:shadow-2xl focus-within:w-72"
+      {/* Computador: menu claro, sempre aberto (ou recolhido em ícones) */}
+      <div className="hidden shrink-0 border-r border-slate-200 bg-white md:block print:hidden">
+      <aside className={`sticky top-0 z-30 h-screen bg-white transition-[width] duration-200 ${recolhido ? "w-[76px]" : "w-64"}`}>
+        <button
+          type="button"
+          onClick={() => recolher(!recolhido)}
+          className="absolute -right-3 top-7 z-10 grid h-6 w-6 place-items-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm hover:text-marca-900"
+          aria-label={recolhido ? "Abrir o menu" : "Recolher o menu"}
+          title={recolhido ? "Abrir o menu" : "Recolher o menu"}
         >
-          <div className="mb-5 flex h-9 items-center gap-3 px-1">
-            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg text-sm font-extrabold ${fin ? "bg-emerald-400 text-neutral-950" : "bg-laranja-500 text-marca-900"}`}>{fin ? "R$" : "G"}</span>
-            <span className="whitespace-nowrap text-sm font-bold uppercase tracking-wider text-white opacity-0 transition-opacity group-hover:opacity-100">{titulo}</span>
+          <svg viewBox="0 0 24 24" className={`h-3.5 w-3.5 ${recolhido ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden><path d="m15 6-6 6 6 6" /></svg>
+        </button>
+        <nav aria-label="Menu do painel" className="flex h-full flex-col overflow-y-auto px-3 py-4">
+          <div className={`mb-2 flex items-center ${recolhido ? "justify-center" : "justify-between"} gap-2 px-1`}>
+            {logo(recolhido)}
           </div>
-          {lista(false)}
-          <div className="mt-auto pt-6 opacity-0 transition-opacity group-hover:opacity-100">
-            <p className="truncate px-3 text-xs text-white/50">{email}</p>
-            <div className="mt-2 px-3">{sair}</div>
-          </div>
+          {!recolhido && <p className="mb-2 mt-4 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">{titulo}</p>}
+          {recolhido && <div className="h-4" />}
+          {lista(recolhido)}
+          {fimDoMenu(recolhido)}
         </nav>
       </aside>
-
-      {/* Celular: botão que abre o menu */}
-      <div className="sticky top-[59px] z-20 flex items-center justify-between border-t border-white/10 bg-neutral-900 px-4 py-3 md:hidden print:hidden">
-        <span className={`flex items-center gap-2 text-sm font-bold uppercase tracking-wider ${fin ? "text-emerald-300" : "text-laranja-500"}`}>{titulo} <Bolinha n={Object.values(contadores).reduce((a, b) => a + b, 0)} /></span>
-        <button onClick={() => setAberto((v) => !v)} aria-expanded={aberto} className="rounded-lg border border-white/20 px-3 py-1.5 text-sm font-semibold text-white">
-          {aberto ? "Fechar" : "Menu"}
-        </button>
       </div>
+
+      {/* Celular: o botão de menu da barra de cima abre esta lista por cima da página */}
       {aberto && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-neutral-950 px-4 py-4 md:hidden">
-          <div className="mb-4 flex items-center justify-between">
-            <span className={`text-sm font-bold uppercase tracking-wider ${fin ? "text-emerald-300" : "text-laranja-500"}`}>{titulo}</span>
-            <button onClick={() => setAberto(false)} className="rounded-lg border border-white/20 px-3 py-1.5 text-sm font-semibold text-white">Fechar</button>
-          </div>
-          {lista(true)}
-          <div className="mt-6 border-t border-white/10 pt-4">
-            <p className="truncate px-3 text-xs text-white/50">{email}</p>
-            <div className="mt-2 px-3">{sair}</div>
-          </div>
+        <div className="fixed inset-0 z-50 md:hidden">
+          <button type="button" aria-label="Fechar o menu" onClick={() => setAberto(false)} className="absolute inset-0 bg-marca-950/40" />
+          <nav aria-label="Menu do painel" className="absolute inset-y-0 left-0 flex w-[86%] max-w-xs flex-col overflow-y-auto bg-white px-3 py-4 shadow-2xl">
+            <div className="mb-2 flex items-center justify-between gap-2 px-1">
+              {logo(false)}
+              <button onClick={() => setAberto(false)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-semibold text-marca-900">Fechar</button>
+            </div>
+            <p className="mb-2 mt-4 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">{titulo}</p>
+            {lista(false)}
+            {fimDoMenu(false)}
+          </nav>
         </div>
       )}
     </>
@@ -298,6 +366,7 @@ export function AbasSecao({ secoes, contadores = {} }: { secoes: Secao[]; contad
   const atual = ativo(pathname, menuDaPessoa(secoes));
   if (!atual?.item.sub || atual.item.sub.length < 2) return null;
   const sublinhado = temDuasAreas(secoes) && areaDoCaminho(pathname) === "financeiro" ? "border-emerald-500" : "border-laranja-500";
+  // Estilo das abas: sublinhado fino embaixo do nome, como nos painéis de vendas.
   return (
     <nav aria-label={atual.item.rotulo} className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200 print:hidden">
       {atual.item.sub.map((s) => (

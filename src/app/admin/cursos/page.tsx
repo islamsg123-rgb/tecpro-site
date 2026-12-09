@@ -25,7 +25,7 @@ export default async function CursosAdmin({ searchParams }: Props) {
 
   return (
     <>
-      <h1 className="text-3xl font-extrabold text-marca-900">Preço e vitrine</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-marca-900 sm:text-[28px]">Preço e vitrine</h1>
       <p className="mt-2 max-w-3xl text-sm text-slate-500">
         Nome, descrição e aulas vêm da Escola Avançada. Aqui você ajusta o que é da Tecpro: preço de venda, se o curso aparece no site,
         se fica em destaque e se é gratuito.

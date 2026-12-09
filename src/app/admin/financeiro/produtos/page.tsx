@@ -7,6 +7,7 @@ import { cobrancasParaRelatorio, listarFormados, type Formado } from "@/lib/pain
 import { Caixa, Numero, Titulo, Vazio } from "@/components/admin/Blocos";
 import { EscolhaPeriodo } from "@/components/admin/EscolhaPeriodo";
 import { Dica } from "@/components/admin/Dica";
+import { Medidor } from "@/components/admin/Medidor";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
 import type { Cobranca } from "@/lib/pagamentos/tipos";
 import { diaBR, lerPeriodo, OPCOES_FINANCEIRO } from "@/lib/periodo-painel";
@@ -151,6 +152,9 @@ export default async function OQueMaisVende({ searchParams }: Props) {
             </Dica>
           }
         >
+          <div className="mb-5">
+            <Medidor pct={totalConcluiram ? (totalCompraram / totalConcluiram) * 100 : null} rotulo="compraram o certificado" detalhe={`${totalCompraram} de ${totalConcluiram} conclusões`} />
+          </div>
           {!conversao.length ? (
             <Vazio>Ninguém concluiu um curso grátis ainda.</Vazio>
           ) : (

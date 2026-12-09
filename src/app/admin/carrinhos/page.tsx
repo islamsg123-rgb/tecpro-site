@@ -59,7 +59,7 @@ export default async function Carrinhos({ searchParams }: Props) {
 
   return (
     <>
-      <h1 className="text-3xl font-extrabold text-marca-900">Carrinhos abandonados</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-marca-900 sm:text-[28px]">Carrinhos abandonados</h1>
       <p className="mt-2 max-w-3xl text-sm text-slate-500">
         Quem começou a matrícula, preencheu nome e WhatsApp e não terminou (depois de {MINUTOS_ABANDONO} minutos). Escolha uma mensagem pronta e
         clique para chamar a pessoa no WhatsApp.

@@ -21,9 +21,9 @@ export function FunilAlunos({ cadastraram, comecaram, concluiram, certificado, v
   const pior = passagens.reduce((m, x) => (x.taxa < m.taxa ? x : m), passagens[0]);
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5">
+    <section className="h-full rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-6">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-xl font-extrabold text-marca-900">Caminho do aluno</h2>
+        <h2 className="text-base font-bold text-marca-900">Caminho do aluno</h2>
         <span className="text-xs text-slate-500">desde o começo do site</span>
       </div>
       <ol className="space-y-3">

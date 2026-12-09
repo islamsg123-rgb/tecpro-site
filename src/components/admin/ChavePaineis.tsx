@@ -24,7 +24,7 @@ export function ChavePaineis({ secoes, contadores = {} }: { secoes: Secao[]; con
         href={inicio(a)}
         aria-current={area === a ? "page" : undefined}
         className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-bold transition-colors sm:px-5 ${
-          area === a ? (a === "financeiro" ? "bg-emerald-400 text-neutral-950" : "bg-laranja-500 text-neutral-950") : "text-white/70 hover:bg-white/10 hover:text-white"
+          area === a ? (a === "financeiro" ? "bg-emerald-500 text-white shadow-sm" : "bg-laranja-500 text-marca-900 shadow-sm") : "text-slate-500 hover:text-marca-900"
         }`}
       >
         {rotulo}
@@ -34,7 +34,7 @@ export function ChavePaineis({ secoes, contadores = {} }: { secoes: Secao[]; con
   };
 
   return (
-    <nav aria-label="Trocar de painel" className="inline-flex rounded-full bg-white/10 p-1 ring-1 ring-white/15">
+    <nav aria-label="Trocar de painel" className="inline-flex rounded-full border border-slate-200 bg-white p-1 shadow-sm">
       {botao("gestao", "Gestão")}
       {botao("financeiro", "Financeiro")}
     </nav>

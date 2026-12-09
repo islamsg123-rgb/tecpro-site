@@ -6,6 +6,9 @@ import {
 import { diasDesde } from "@/lib/admin-relatorios";
 import { Caixa, LinkVerTudo, Numero, Vazio } from "@/components/admin/Blocos";
 import { FunilAlunos } from "@/components/admin/FunilAlunos";
+import { MapaBrasil } from "@/components/admin/MapaBrasil";
+import { Medidor } from "@/components/admin/Medidor";
+import { localidadesDosAlunos } from "@/lib/dados/painel";
 import { contarNovas } from "@/lib/dados/mensagens";
 import { Dica } from "@/components/admin/Dica";
 import { MatriculasPeriodo } from "@/components/admin/MatriculasPeriodo";
@@ -42,10 +45,11 @@ export default async function PainelRapido({ searchParams }: Props) {
   const semPermissao = Boolean(q["sem-permissao"]);
 
   const verMensagens = acesso.permissoes.includes("mensagens");
-  const [pessoas, formados, novas] = await Promise.all([
+  const [pessoas, formados, novas, locais] = await Promise.all([
     pessoasDoPainel(),
     listarFormados().catch(() => []),
     verMensagens ? contarNovas().catch(() => 0) : 0,
+    localidadesDosAlunos().catch(() => new Map<string, { cidade: string | null; estado: string | null }>()),
   ]);
   // Sem pagamentos e sem matrículas (as matrículas já aparecem em "Quem entrou"):
   // aqui ficam certificados emitidos, quem começou a pagar e as pesquisas respondidas.
@@ -58,6 +62,16 @@ export default async function PainelRapido({ searchParams }: Props) {
     const d = diasDesde(a.ultimaAtividade);
     return d !== null && d >= 7;
   }).length;
+  // Alunos por estado (cadastro).
+  const porEstado: Record<string, number> = {};
+  let semEstado = 0;
+  for (const a of alunos) {
+    const uf = (locais.get(a.email)?.estado ?? "").toUpperCase();
+    if (uf) porEstado[uf] = (porEstado[uf] ?? 0) + 1;
+    else semEstado += 1;
+  }
+  const concluiramGratis = formados.filter((f) => f.precoCertificadoCentavos !== null);
+  const compraram = concluiramGratis.filter((f) => !f.faltaPagarCertificado).length;
   const funil = {
     cadastraram: alunos.length,
     comecaram: alunos.filter((a) => a.situacao !== "interessado").length,
@@ -69,7 +83,7 @@ export default async function PainelRapido({ searchParams }: Props) {
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-extrabold text-marca-900">Painel rápido</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-marca-900 sm:text-[28px]">Painel rápido</h1>
           <p className="mt-1 text-sm text-slate-500">Como estão os alunos hoje. Valores em dinheiro ficam no Painel Financeiro.</p>
         </div>
       </div>
@@ -93,9 +107,23 @@ export default async function PainelRapido({ searchParams }: Props) {
 
       <MatriculasPeriodo q={q} verAlunos={verAlunos} />
 
-      <FunilAlunos {...funil} verAlunos={verAlunos} />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="lg:col-span-2"><FunilAlunos {...funil} verAlunos={verAlunos} /></div>
+        <Caixa titulo="Conversão do certificado" subtitulo="de quem concluiu um curso grátis">
+          <Medidor
+            pct={concluiramGratis.length ? (compraram / concluiramGratis.length) * 100 : null}
+            rotulo="emitiram o certificado"
+            detalhe={`${compraram} de ${concluiramGratis.length} conclusões de cursos grátis`}
+          />
+          <p className="mt-4 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">Os e-mails do certificado e o prazo de 30 dias trabalham para subir este número.</p>
+        </Caixa>
+      </div>
 
-      <h2 className="mb-3 mt-8 text-xl font-extrabold text-marca-900">Quem precisa de atenção</h2>
+      <Caixa titulo="Alunos por estado" subtitulo="pelo estado informado no cadastro" className="mt-6">
+        <MapaBrasil valores={porEstado} unidade="alunos" semEstado={semEstado} rotuloSemEstado="alunos sem estado no cadastro" />
+      </Caixa>
+
+      <h2 className="mb-3 mt-8 text-lg font-bold text-marca-900">Quem precisa de atenção</h2>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Numero rotulo="Estudando agora" valor={String(conta("ativo"))} detalhe="estudaram nos últimos 30 dias" href={verAlunos ? "/admin/alunos?filtro=ativo" : undefined} cor="verde" dica="Alunos que estudaram alguma aula nos últimos 30 dias." />
         <Numero rotulo="Parados há 7+ dias" valor={String(parados7)} detalhe="começaram e pararam" href={verAlunos ? "/admin/alunos?filtro=7" : undefined} cor="vermelho" dica="Alunos que já abriram aula, mas não estudam há 7 dias ou mais. Os lembretes automáticos de estudo cuidam deles." />

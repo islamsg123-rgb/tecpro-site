@@ -5,14 +5,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { ChavePaineis } from "./ChavePaineis";
-import { NOME_AREA, areaDoCaminho, temDuasAreas, type Contadores, type Secao } from "./MenuLateral";
+import { EVENTO_ABRIR_MENU, NOME_AREA, areaDoCaminho, temDuasAreas, type Contadores, type Secao } from "./MenuLateral";
 import { definirModoAluno } from "../VoltarAoPainel";
 import { CHAVE_EQUIPE } from "../SinalOnline";
 
 /**
- * Barra preta no topo do painel: deixa claro que você está no painel, não no site.
- * Tem a chave Gestão | Financeiro e o botão "Ver como aluno".
- * A linha colorida embaixo muda com a área: laranja na Gestão, verde no Financeiro.
+ * Barra clara no topo do painel (ao lado do menu lateral): chave Gestão | Financeiro e o botão "Ver como aluno".
+ * No celular, também tem o botão que abre o menu.
  */
 export function BarraPainel({ secoes, contadores }: { secoes: Secao[]; contadores: Contadores }) {
   const pathname = usePathname();
@@ -36,19 +35,28 @@ export function BarraPainel({ secoes, contadores }: { secoes: Secao[]; contadore
   }
 
   return (
-    <header className={`sticky top-0 z-40 border-b-[3px] bg-neutral-950 print:hidden ${area === "financeiro" && duas ? "border-emerald-400" : "border-laranja-500"}`}>
-      <div className="flex h-14 items-center gap-3 px-3 sm:px-4">
-        <Link href="/admin" className="flex shrink-0 items-center gap-3" aria-label="Painel, início">
-          <Image src="/logo-tecpro-transparente.png" alt="Tecpro" width={88} height={32} className="hidden h-8 w-auto sm:block" priority />
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-laranja-500 text-sm font-extrabold text-marca-900 sm:hidden">T</span>
-          <span className="hidden rounded-md border border-white/25 px-2 py-0.5 text-[11px] font-bold uppercase tracking-widest text-white/80 lg:inline">Painel</span>
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-[#f3f5f8]/90 backdrop-blur print:hidden">
+      <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
+        {/* Celular: botão do menu e a marca */}
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event(EVENTO_ABRIR_MENU))}
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-marca-900 md:hidden"
+          aria-label="Abrir o menu"
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>
+        <Link href="/admin" className="shrink-0 md:hidden" aria-label="Painel, início">
+          <span className="flex items-center rounded-lg bg-marca-900 px-2 py-1">
+            <Image src="/logo-tecpro.png" alt="Tecpro" width={80} height={29} className="h-6 w-auto" priority />
+          </span>
         </Link>
 
-        <div className="flex min-w-0 flex-1 justify-center">
+        <div className="flex min-w-0 flex-1 justify-center md:justify-start">
           {duas ? (
             <ChavePaineis secoes={secoes} contadores={contadores} />
           ) : (
-            <span className="truncate text-sm font-bold uppercase tracking-wider text-white">{NOME_AREA[area]}</span>
+            <span className="truncate text-sm font-bold uppercase tracking-wider text-marca-900">{NOME_AREA[area]}</span>
           )}
         </div>
 
@@ -57,7 +65,7 @@ export function BarraPainel({ secoes, contadores }: { secoes: Secao[]; contadore
             type="button"
             onClick={verComoAluno}
             title="Abre o site como um aluno vê, sem nada do painel. Um botão no canto traz você de volta."
-            className="flex items-center gap-2 rounded-full border border-white/25 px-3 py-2 text-sm font-semibold text-white hover:border-white hover:bg-white/10"
+            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-marca-900 shadow-sm hover:border-marca-900"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-5 w-5" aria-hidden>
               <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />

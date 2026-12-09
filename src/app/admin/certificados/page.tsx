@@ -28,7 +28,7 @@ export default async function Certificados({ searchParams }: Props) {
     <>
       <AbasFormados atual="certificados" />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold text-marca-900">Certificados emitidos</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-marca-900 sm:text-[28px]">Certificados emitidos</h1>
         <BotaoExportar tipo="certificados" />
       </div>
       <p className="mt-2 text-sm text-slate-500">
