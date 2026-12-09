@@ -7,7 +7,11 @@ const DIA = 86_400_000;
 
 /** "AAAA-MM-DD" do dia no horário de Brasília. */
 export function diaBR(d: Date | string | number = Date.now()): string {
-  return new Date(d).toLocaleDateString("sv-SE", { timeZone: FUSO });
+  // Brasília/Belém ficam em UTC-3 o ano todo (sem horário de verão desde 2019). Conta direta:
+  // toLocaleDateString com fuso é ~100x mais lento e o painel chama isto dezenas de milhares de vezes.
+  const t = d instanceof Date ? d.getTime() : new Date(d).getTime();
+  if (Number.isNaN(t)) return new Date(d).toLocaleDateString("sv-SE", { timeZone: FUSO });
+  return new Date(t - 3 * 3_600_000).toISOString().slice(0, 10);
 }
 
 function numeroDoDia(d: Date | string | number): number {

@@ -9,7 +9,6 @@ import { FunilAlunos } from "@/components/admin/FunilAlunos";
 import { MapaBrasil } from "@/components/admin/MapaBrasil";
 import { Medidor } from "@/components/admin/Medidor";
 import { localidadesDosAlunos } from "@/lib/dados/painel";
-import { contarNovas } from "@/lib/dados/mensagens";
 import { Dica } from "@/components/admin/Dica";
 import { MatriculasPeriodo } from "@/components/admin/MatriculasPeriodo";
 
@@ -44,11 +43,9 @@ export default async function PainelRapido({ searchParams }: Props) {
   const q = await searchParams;
   const semPermissao = Boolean(q["sem-permissao"]);
 
-  const verMensagens = acesso.permissoes.includes("mensagens");
-  const [pessoas, formados, novas, locais] = await Promise.all([
+  const [pessoas, formados, locais] = await Promise.all([
     pessoasDoPainel(),
     listarFormados().catch(() => []),
-    verMensagens ? contarNovas().catch(() => 0) : 0,
     localidadesDosAlunos().catch(() => new Map<string, { cidade: string | null; estado: string | null }>()),
   ]);
   // Sem pagamentos e sem matrículas (as matrículas já aparecem em "Quem entrou"):
@@ -92,17 +89,6 @@ export default async function PainelRapido({ searchParams }: Props) {
         </p>
       )}
 
-      {novas > 0 && (
-        <Link
-          href="/admin/mensagens"
-          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-laranja-500/50 bg-laranja-300/20 p-4 text-sm text-marca-900 hover:border-laranja-500"
-        >
-          <span>
-            <strong>{novas === 1 ? "1 mensagem nova" : `${novas} mensagens novas`}</strong> no botão de ajuda do site.
-          </span>
-          <span className="font-semibold underline">Ver mensagens</span>
-        </Link>
-      )}
 
       <MatriculasPeriodo q={q} verAlunos={verAlunos} />
 

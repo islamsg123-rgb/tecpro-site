@@ -1,3 +1,4 @@
+import { diaBR } from "@/lib/dias";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirAdmin } from "@/lib/admin";
@@ -26,7 +27,7 @@ const dataHora = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 const dataCurta = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 /** Dia (AAAA-MM-DD) no horário de Belém. */
-const diaBelem = (d: string | number) => new Date(d).toLocaleDateString("sv-SE", { timeZone: "America/Belem" });
+const diaBelem = (d: string | number) => diaBR(d);
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Belem", hour: "2-digit", minute: "2-digit" });
 
 const campoNum = "w-20 rounded-xl border border-slate-300 px-3 py-2 text-center text-marca-900";

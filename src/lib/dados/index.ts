@@ -57,18 +57,30 @@ export async function lerEmPaginas<R>(pagina: (de: number, ate: number, contar: 
 const memoPainel = ((globalThis as unknown as { __memoPainel?: Map<string, { em: number; p: Promise<unknown> }> }).__memoPainel ??= new Map());
 export const SEGUNDOS_MEMO_PAINEL = 60;
 
+/** Até quanto tempo uma conta "velha" ainda é mostrada na hora enquanto a nova é feita por trás. */
+const SEGUNDOS_MOSTRAR_VELHO = 15 * 60;
+const memoPronto = ((globalThis as unknown as { __memoPainelPronto?: Map<string, { em: number; v: unknown }> }).__memoPainelPronto ??= new Map());
+
 export function lembrarPainel<T>(chave: string, calcular: () => Promise<T>, segundos = SEGUNDOS_MEMO_PAINEL): Promise<T> {
+  const agora = Date.now();
   const guardado = memoPainel.get(chave);
-  if (guardado && Date.now() - guardado.em < segundos * 1000) return guardado.p as Promise<T>;
+  if (guardado && agora - guardado.em < segundos * 1000) return guardado.p as Promise<T>;
   const p = calcular();
-  memoPainel.set(chave, { em: Date.now(), p });
-  p.catch(() => memoPainel.delete(chave));
+  memoPainel.set(chave, { em: agora, p });
+  p.then((v) => memoPronto.set(chave, { em: Date.now(), v }), () => memoPainel.delete(chave));
+  // Já existe uma resposta recente (até 15 min): devolve ela na hora e a nova fica pronta para a próxima abertura.
+  const pronto = memoPronto.get(chave);
+  if (pronto && agora - pronto.em < SEGUNDOS_MOSTRAR_VELHO * 1000) {
+    p.catch(() => undefined);
+    return Promise.resolve(pronto.v as T);
+  }
   return p;
 }
 
 /** Esquece as contas guardadas (depois de excluir aluno, apagar progresso etc.). */
 export function esquecerContasDoPainel(): void {
   memoPainel.clear();
+  memoPronto.clear();
 }
 
 /** Chama uma função de resumo criada no Supabase (painel-rapido.sql). Se ela ainda não existir, devolve null. */
