@@ -160,7 +160,7 @@ export default async function OQueMaisVende({ searchParams }: Props) {
           ) : (
             <Recolhivel total={conversao.length}>
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500">
+                <thead className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="py-2 font-semibold">Curso</th>
                     <th className="py-2 text-right font-semibold">Concluíram</th>

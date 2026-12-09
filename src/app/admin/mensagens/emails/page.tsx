@@ -98,7 +98,7 @@ function ConfigCertificado({ cfg, erro }: { cfg: ConfigLembretes; erro?: string 
   const cores = ["", "", "border-slate-200 bg-white", "border-slate-200 bg-white", "border-slate-200 bg-white", "border-slate-200 bg-white",
     "border-orange-200 bg-orange-50/40", "border-red-200 bg-red-50/40", "border-red-200 bg-red-50/60"];
   return (
-    <form id="certificado" action={salvarEmailsCertificado} className="scroll-mt-24 space-y-4 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
+    <form id="certificado" action={salvarEmailsCertificado} className="scroll-mt-24 space-y-4 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-6 sm:p-8">
       <h2 className="text-lg font-bold text-marca-900">E-mails do certificado</h2>
       <p className="-mt-2 text-sm text-slate-500">
         Oito avisos para quem concluiu um curso gratuito e ainda não emitiu o certificado. Saem sozinhos no horário certo,
@@ -172,7 +172,7 @@ function EmailsCertificado({ lista }: { lista: RegistroEmailCertificado[] }) {
         <Recolhivel total={lista.length} className="mt-4">
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           <table className="w-full min-w-[820px] text-left text-sm">
-            <thead className="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500">
+            <thead className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="px-5 py-3 font-semibold">Sai / saiu em</th>
                 <th className="px-5 py-3 font-semibold">Pessoa</th>

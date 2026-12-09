@@ -13,6 +13,7 @@ import { dataHoraBR } from "@/lib/admin-relatorios";
 import { Dica } from "@/components/admin/Dica";
 import { nomeForma } from "@/components/admin/EtiquetaSituacao";
 import { Caixa, dataCurta, Numero, Titulo, Vazio } from "@/components/admin/Blocos";
+import { Iniciais } from "@/components/admin/Visual";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
 
 export const metadata: Metadata = { title: "Recuperar vendas" };
@@ -32,7 +33,8 @@ export default async function Devedores() {
   ]);
   const precos = { individual: loja.precoCertIndividual, essencial: loja.precoCertEssencial, profissional: loja.precoCertProfissional };
   const nomeAluno = (email: string) => alunos.find((a) => a.email === email)?.nome ?? email;
-  const devedores = agruparDevedores(cobrancasEmAtraso(cobrancas));
+  // Mais recentes primeiro: quem acabou de deixar o Pix vencer ainda está "quente" para fechar a compra.
+  const devedores = agruparDevedores(cobrancasEmAtraso(cobrancas)).sort((a, b) => String(b.vencidoDesde).localeCompare(String(a.vencidoDesde)));
   const total = devedores.reduce((s, d) => s + d.totalCentavos, 0);
   const pendentesCert = formados.filter((f) => f.faltaPagarCertificado);
   // Quem concluiu por último fica em cima. Quem já foi chamado no WhatsApp vai para a lista de baixo.
@@ -84,7 +86,7 @@ export default async function Devedores() {
         ) : (
           <Recolhivel total={devedores.length}><div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500">
+              <thead className="border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="py-2 pr-4 font-semibold">Pessoa</th>
                   <th className="py-2 pr-4 font-semibold">O que ia comprar</th>
@@ -100,10 +102,15 @@ export default async function Devedores() {
                   return (
                     <tr key={d.chave} className="align-top">
                       <td className="py-3 pr-4">
-                        {d.email ? (
-                          <Link href={`/admin/alunos/ficha?email=${encodeURIComponent(d.email)}`} className="font-semibold text-marca-900 underline decoration-laranja-500 underline-offset-4">{d.nome}</Link>
-                        ) : <span className="font-semibold text-marca-900">{d.nome}</span>}
-                        <span className="block text-xs text-slate-500">{d.email ?? ""}{fone ? ` · ${fone}` : ""}</span>
+                        <span className="flex items-center gap-3">
+                          <Iniciais nome={d.nome} />
+                          <span className="min-w-0">
+                            {d.email ? (
+                              <Link href={`/admin/alunos/ficha?email=${encodeURIComponent(d.email)}`} className="font-semibold text-marca-900 hover:underline">{d.nome}</Link>
+                            ) : <span className="font-semibold text-marca-900">{d.nome}</span>}
+                            <span className="block text-xs text-slate-500">{d.email ?? ""}{fone ? ` · ${fone}` : ""}</span>
+                          </span>
+                        </span>
                       </td>
                       <td className="py-3 pr-4 text-slate-600">
                         {d.cobrancas.map((c) => <span key={c.id} className="block">{c.descricao ?? c.id} ({nomeForma[c.forma] ?? c.forma})</span>)}
@@ -121,6 +128,7 @@ export default async function Devedores() {
                               WhatsApp
                             </a>
                           )}
+                          {!fone && <Dica texto="A pessoa não deixou celular no cadastro nem no checkout."><span className="whitespace-nowrap rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-400">sem celular</span></Dica>}
                           {fatura && <a href={fatura} target="_blank" rel="noreferrer" className="whitespace-nowrap rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-marca-900">Ver cobrança</a>}
                         </div>
                       </td>

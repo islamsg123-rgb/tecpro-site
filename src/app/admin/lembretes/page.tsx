@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Lembretes de estudo" };
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-type Props = { searchParams: Promise<{ salvo?: string; erro?: string; teste?: string; erroTeste?: string; rodou?: string; periodo?: string; de?: string; ate?: string; quem?: string; maisQuem?: string; parados?: string; nunca?: string }> };
+type Props = { searchParams: Promise<{ salvo?: string; erro?: string; teste?: string; erroTeste?: string; rodou?: string; periodo?: string; de?: string; ate?: string; quem?: string; maisQuem?: string; parados?: string; nunca?: string; config?: string }> };
 
 const dataHora = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
@@ -80,9 +80,7 @@ export default async function Lembretes({ searchParams }: Props) {
 
   return (
     <>
-      <Titulo
-        descricao={<>O site manda sozinho, todo dia às 10h, e-mails chamando de volta dois tipos de aluno: quem <strong>parou de estudar</strong> no meio do curso e quem se <strong>matriculou e nunca abriu uma aula</strong>. Cada tipo liga separado, tem a sua sequência de e-mails (6 para quem parou, 8 para quem nunca começou) e cada pessoa recebe no máximo um e-mail a cada 2 dias.</>}
-      >
+      <Titulo acao={<Link href="/admin/lembretes?config=1#config" scroll={false} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-marca-900 hover:border-marca-900">⚙ Configurar e-mails</Link>}>
         Lembretes de estudo
       </Titulo>
 
@@ -92,7 +90,7 @@ export default async function Lembretes({ searchParams }: Props) {
       {q.teste && <Aviso cor="verde">Mandamos os 3 modelos para <strong>{q.teste}</strong>. Confira a caixa de entrada (e o spam).</Aviso>}
       {q.erroTeste && <Aviso cor="vermelho">Não deu para mandar o teste: {q.erroTeste}</Aviso>}
 
-      <section className="mb-6 rounded-3xl border border-slate-200 bg-white p-6">
+      <section className="mb-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex flex-wrap items-center gap-3">
           <Dica texto={algumLigado ? "Os lembretes ligados saem sozinhos todo dia às 10h (horário de Brasília)." : "Nenhum lembrete é enviado. Ligue os tipos que quiser na Configuração abaixo e salve."}>
             <span className={`rounded-full px-3 py-1 text-sm font-bold ${algumLigado ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-600"}`}>
@@ -130,7 +128,6 @@ export default async function Lembretes({ searchParams }: Props) {
         <Numero rotulo="Não querem lembretes" valor={String(sairam.size)} cor="cinza" dica="Clicaram no link do fim do e-mail para não receber mais lembretes. O site respeita (LGPD)." />
       </div>
 
-      <Config cfg={cfg} erro={q.erro} />
 
       <Secao id="parados" titulo="Pararam de estudar" texto={<>Quem está há {cfg.dias[0]} dias ou mais sem estudar um curso que começou.</>} total={parados.length}
         verMais={<VerMais total={parados.length} caminho="/admin/lembretes" q={{ parados: q.parados, nunca: q.nunca }} chave="parados" ancora="parados" />}>
@@ -163,6 +160,15 @@ export default async function Lembretes({ searchParams }: Props) {
         historico={historico.lista} atividade={atividade} emails={emailsLembrete.lista} rastreioAtivo={emailsLembrete.rastreioAtivo} cfg={cfg}
         q={{ periodo: q.periodo, de: q.de, ate: q.ate, quem: q.quem, maisQuem: q.maisQuem }}
       />
+
+      <details id="config" open={Boolean(q.config || q.erro || q.salvo || q.teste || q.erroTeste)} className="group mt-12 scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5 [&::-webkit-details-marker]:hidden">
+          <span className="text-lg font-bold text-marca-900">⚙ Configuração dos e-mails</span>
+          <span className="text-sm font-semibold text-slate-500 group-open:hidden">Abrir ▾</span>
+          <span className="hidden text-sm font-semibold text-slate-500 group-open:inline">Fechar ▴</span>
+        </summary>
+        <div className="border-t border-slate-100"><Config cfg={cfg} erro={q.erro} /></div>
+      </details>
     </>
   );
 }
@@ -196,15 +202,14 @@ function Progresso({ pct, feitas, total }: { pct: number; feitas: number; total:
 function Secao({ id, titulo, texto, total, verMais, children }: { id: string; titulo: string; texto: React.ReactNode; total: number; verMais: React.ReactNode; children: React.ReactNode }) {
   return (
     <>
-      <h2 id={id} className="mt-12 scroll-mt-24 text-xl font-bold text-marca-900">{titulo} <span className="text-base font-normal text-slate-400">({total})</span></h2>
-      <p className="mt-1 text-sm text-slate-500">{texto} Use <strong>Chamar no WhatsApp</strong> para mandar a mensagem pronta (abre o seu WhatsApp com o texto preenchido).</p>
+      <h2 id={id} className="mt-10 scroll-mt-24 text-lg font-bold text-marca-900">{titulo} <span className="text-base font-normal text-slate-400">({total})</span></h2>
       {!total ? (
         <div className="mt-4"><Vazio>Ninguém aqui agora. 🎉</Vazio></div>
       ) : (
         <div className="mt-4">
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <table className="w-full min-w-[820px] text-left text-sm">
-            <thead className="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500">
+            <thead className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="px-5 py-3 font-semibold">Pessoa</th>
                 <th className="px-5 py-3 font-semibold">Curso</th>
@@ -329,9 +334,8 @@ function Grupo({ tipo, titulo, explica, ligado, nomeLigado, prefixo, dias, rotul
 
 function Config({ cfg, erro }: { cfg: ConfigLembretes; erro?: string }) {
   return (
-    <form id="config" action={salvarLembretes} className="scroll-mt-24 space-y-5 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
-      <h2 className="text-lg font-bold text-marca-900">Configuração</h2>
-      <p className="-mt-3 text-sm text-slate-500">Os e-mails do certificado agora ficam em <Link href="/admin/mensagens/emails" className="font-semibold text-marca-900 underline decoration-laranja-500 underline-offset-4">Mensagens &gt; E-mails</Link>.</p>
+    <form action={salvarLembretes} className="space-y-5 p-6 sm:p-8">
+      <p className="text-sm text-slate-500">Os e-mails do certificado agora ficam em <Link href="/admin/mensagens/emails" className="font-semibold text-marca-900 underline decoration-laranja-500 underline-offset-4">Mensagens &gt; E-mails</Link>.</p>
       {erro === "dias" && <p className="text-sm text-red-700">Os dias de cada tipo precisam ser crescentes (ex.: 1, 3, 5, 7, 9 e 25).</p>}
       <Grupo
         tipo="parado" titulo="Quem parou de estudar no meio do curso" explica="Começou o curso, não terminou e ficou sem estudar. São 6 e-mails, cada um com um motivo novo, a barra de progresso e o nome da próxima aula; o botão leva direto para a aula que falta. Se a pessoa voltar a estudar, os e-mails param, e recomeçam se ela parar de novo (o 1º não se repete em menos de 7 dias)."

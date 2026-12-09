@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { exigirAdmin } from "@/lib/admin";
 import Link from "next/link";
+import { FiltroAbas } from "@/components/admin/Visual";
+import { Numero } from "@/components/admin/Blocos";
 import { getCursos } from "@/lib/cursos";
 import { listarCarrinhos, listarCupons, mensagensProntas, type Carrinho, type EtapaCarrinho } from "@/lib/dados/carrinhos";
 import { formatarPreco } from "@/lib/formatar";
@@ -52,9 +54,9 @@ export default async function Carrinhos({ searchParams }: Props) {
     return s + (c.valorCentavos ?? (c.tipo === "curso" ? curso?.precoCentavos ?? 0 : 0));
   }, 0);
   const abas = [
-    { id: "abandonados", rotulo: `Abandonados (${abandonados.length})` },
-    { id: "concluidos", rotulo: "Concluídos" },
-    { id: "todos", rotulo: `Todos (${lista.length})` },
+    { id: "abandonados", rotulo: "Abandonados", conta: abandonados.length },
+    { id: "concluidos", rotulo: "Concluídos", conta: lista.filter((c) => c.etapa === "pago" || c.etapa === "matriculado").length },
+    { id: "todos", rotulo: "Todos", conta: lista.length },
   ];
 
   return (
@@ -74,20 +76,14 @@ export default async function Carrinhos({ searchParams }: Props) {
         <Cartao rotulo="Ainda não contatados" valor={String(abandonados.filter((c) => !c.contatadoEm).length)} dica="Abandonados que ainda não foram marcados como contatados." />
       </div>
 
-      <nav className="mt-8 flex flex-wrap gap-2">
-        {abas.map((a) => (
-          <Link key={a.id} href={`/admin/carrinhos?ver=${a.id}`} className={`rounded-full px-4 py-2 text-sm font-semibold ${ver === a.id ? "bg-marca-900 text-white" : "border border-slate-200 bg-white text-slate-600 hover:border-marca-900"}`}>
-            {a.rotulo}
-          </Link>
-        ))}
-      </nav>
+      <FiltroAbas className="mt-8" abas={abas.map((a) => ({ rotulo: a.rotulo, href: `/admin/carrinhos?ver=${a.id}`, ativo: ver === a.id, conta: a.conta }))} />
 
       {!filtrada.length ? (
         <p className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500">Nada por aqui.</p>
       ) : (
-        <Recolhivel total={filtrada.length} className="mt-4"><div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <Recolhivel total={filtrada.length} className="mt-4"><div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <table className="w-full min-w-[900px] text-left text-sm">
-            <thead className="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500">
+            <thead className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="px-5 py-3 font-semibold">Pessoa</th>
                 <th className="px-5 py-3 font-semibold">O que queria</th>
@@ -168,14 +164,7 @@ export default async function Carrinhos({ searchParams }: Props) {
 }
 
 function Cartao({ rotulo, valor, dica }: { rotulo: string; valor: string; dica: string }) {
-  return (
-    <Dica texto={dica} bloco>
-      <div className="h-full rounded-2xl border border-slate-200 bg-white p-5">
-        <p className="text-sm text-slate-500">{rotulo}</p>
-        <p className="mt-2 font-display text-3xl font-bold text-marca-900">{valor}</p>
-      </div>
-    </Dica>
-  );
+  return <Numero rotulo={rotulo} valor={valor} dica={dica} cor={rotulo.startsWith("Valor") ? "vermelho" : rotulo.startsWith("Ainda") ? "laranja" : "marca"} />;
 }
 
 function formatarTelefone(t: string | null) {

@@ -4,7 +4,8 @@ import { exigirAdmin } from "@/lib/admin";
 import { calcularTurmas, type Turma } from "@/lib/turmas";
 import { DIAS_PARADO } from "@/lib/ranking";
 import { CapaCurso } from "@/components/CapaCurso";
-import { Numero, Titulo, Vazio } from "@/components/admin/Blocos";
+import { Numero, Titulo } from "@/components/admin/Blocos";
+import { CLASSE_CAIXA, FiltroAbas } from "@/components/admin/Visual";
 import { Dica } from "@/components/admin/Dica";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
 
@@ -30,46 +31,61 @@ function montarLink(p: { tipo?: string; busca?: string; vazios?: string }) {
   return `/admin/cursos/alunos${s ? `?${s}` : ""}`;
 }
 
-function Mini({ n, rotulo, cor, dica }: { n: number; rotulo: string; cor: string; dica: string }) {
-  return (
-    <Dica texto={dica} className="rounded-xl">
-      <span className={`flex min-w-[76px] cursor-help flex-col items-center rounded-xl px-2 py-1.5 ${n ? cor : "bg-slate-50 text-slate-300"}`}>
-        <span className="font-display text-lg font-bold leading-none">{n}</span>
-        <span className="mt-1 text-[11px] font-semibold leading-tight">{rotulo}</span>
-      </span>
-    </Dica>
-  );
+const PARTES = [
+  { chave: "nunca", rotulo: "Não começou", cor: "bg-amber-400", dica: "Se inscreveram e ainda não abriram nenhuma aula." },
+  { chave: "andamento", rotulo: "Estudando", cor: "bg-marca-700", dica: "Já começaram e ainda não terminaram todas as aulas." },
+  { chave: "semCert", rotulo: "Concluiu sem certificado", cor: "bg-sky-400", dica: "Terminaram todas as aulas e ainda não emitiram o certificado." },
+  { chave: "certificados", rotulo: "Com certificado", cor: "bg-emerald-500", dica: "Terminaram e já emitiram o certificado deste curso." },
+] as const;
+
+function valores(t: Turma) {
+  return { nunca: t.nunca, andamento: t.andamento, semCert: Math.max(0, t.concluiram - t.certificados), certificados: t.certificados };
 }
 
-function LinhaTurma({ t }: { t: Turma }) {
+function LinhaTurma({ t, maior }: { t: Turma; maior: number }) {
   const href = `/admin/cursos/alunos/${encodeURIComponent(t.curso.id)}`;
+  const v = valores(t);
+  const soma = PARTES.reduce((s, p) => s + v[p.chave], 0) || 1;
   return (
-    <li className="rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-marca-700">
-      <div className="flex flex-wrap items-center gap-4">
-        <Link href={href} className="flex min-w-0 flex-1 items-center gap-4" style={{ minWidth: "min(100%, 260px)" }}>
-          <div className="w-20 shrink-0 overflow-hidden rounded-lg"><CapaCurso curso={t.curso} comTitulo={false} /></div>
-          <div className="min-w-0">
-            <p className="font-bold leading-snug text-marca-900 underline decoration-laranja-500 underline-offset-4">{t.curso.nome}</p>
-            <p className="mt-1 text-xs text-slate-500">
-              <span className={`mr-2 rounded-full px-2 py-0.5 font-semibold ${t.curso.gratuito ? "bg-green-100 text-green-800" : "bg-marca-50 text-marca-900"}`}>{t.curso.gratuito ? "Gratuito" : "Pago"}</span>
-              {t.curso.categoria} · código {t.curso.id}
-            </p>
-          </div>
-        </Link>
-        <div className="flex flex-wrap items-center gap-2">
-          <Dica texto="Total de alunos neste curso: quem se inscreveu e quem já abriu alguma aula." className="rounded-xl">
-            <Link href={href} className="flex min-w-[84px] flex-col items-center rounded-xl bg-marca-900 px-3 py-1.5 text-white">
-              <span className="font-display text-2xl font-bold leading-none">{t.total}</span>
-              <span className="mt-1 text-[11px] font-semibold">{t.total === 1 ? "aluno" : "alunos"}</span>
-            </Link>
-          </Dica>
-          <Mini n={t.nunca} rotulo="não começou" cor="bg-amber-50 text-amber-800" dica="Se inscreveram e ainda não abriram nenhuma aula." />
-          <Mini n={t.andamento} rotulo="estudando" cor="bg-slate-100 text-slate-700" dica="Já começaram e ainda não terminaram todas as aulas." />
-          <Mini n={t.concluiram} rotulo="concluíram" cor="bg-blue-50 text-blue-800" dica="Terminaram todas as aulas do curso (com ou sem certificado)." />
-          <Mini n={t.certificados} rotulo="certificado" cor="bg-green-50 text-green-800" dica="Terminaram e já emitiram o certificado deste curso." />
-          <Mini n={t.parados} rotulo={`parados ${DIAS_PARADO}+ dias`} cor="bg-red-50 text-red-700" dica={`Começaram, não terminaram e não estudam este curso há ${DIAS_PARADO} dias ou mais.`} />
-        </div>
-      </div>
+    <li>
+      <Link href={href} className="grid items-center gap-x-5 gap-y-3 px-5 py-4 transition-colors hover:bg-marca-50/40 sm:grid-cols-[minmax(0,1.2fr)_5rem_minmax(0,1.6fr)]">
+        <span className="flex min-w-0 items-center gap-4">
+          <span className="w-16 shrink-0 overflow-hidden rounded-lg"><CapaCurso curso={t.curso} comTitulo={false} /></span>
+          <span className="min-w-0">
+            <span className="block truncate font-semibold text-marca-900">{t.curso.nome}</span>
+            <span className="mt-0.5 block text-xs text-slate-500">
+              <span className={`mr-1.5 rounded-full px-2 py-0.5 font-semibold ${t.curso.gratuito ? "bg-green-100 text-green-800" : "bg-marca-50 text-marca-900"}`}>{t.curso.gratuito ? "Gratuito" : "Pago"}</span>
+              {t.curso.categoria}
+            </span>
+          </span>
+        </span>
+        <Dica texto="Total de alunos neste curso: quem se inscreveu e quem já abriu alguma aula.">
+          <span className="block">
+            <span className="block font-display text-2xl font-bold leading-none text-marca-900">{t.total}</span>
+            <span className="block text-[11px] font-semibold text-slate-500">{t.total === 1 ? "aluno" : "alunos"}</span>
+            <span className="mt-1 block h-1 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-marca-900" style={{ width: `${Math.round((t.total / (maior || 1)) * 100)}%` }} /></span>
+          </span>
+        </Dica>
+        <span className="block min-w-0">
+          <span className="flex h-3 overflow-hidden rounded-full bg-slate-100">
+            {PARTES.map((p) => v[p.chave] ? (
+              <span key={p.chave} className={`${p.cor} h-full border-r border-white last:border-r-0`} style={{ width: `${(v[p.chave] / soma) * 100}%` }} title={`${p.rotulo}: ${v[p.chave]}`} />
+            ) : null)}
+          </span>
+          <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500">
+            {PARTES.map((p) => (
+              <Dica key={p.chave} texto={p.dica}>
+                <span className="inline-flex cursor-help items-center gap-1"><span className={`h-2 w-2 rounded-full ${p.cor}`} /><span className="font-semibold tabular-nums text-marca-900">{v[p.chave]}</span> {p.rotulo.toLowerCase()}</span>
+              </Dica>
+            ))}
+            {t.parados > 0 && (
+              <Dica texto={`Começaram, não terminaram e não estudam este curso há ${DIAS_PARADO} dias ou mais.`}>
+                <span className="cursor-help rounded-full bg-red-50 px-1.5 font-semibold text-red-700">{t.parados} parados {DIAS_PARADO}+ dias</span>
+              </Dica>
+            )}
+          </span>
+        </span>
+      </Link>
     </li>
   );
 }
@@ -96,9 +112,7 @@ export default async function AlunosPorCurso({ searchParams }: Props) {
 
   return (
     <>
-      <Titulo
-        descricao={<>Cada curso funciona como uma turma: aqui você vê quantos alunos tem em cada um e em que pé estão. Os cursos com mais alunos aparecem primeiro. Clique no curso para ver a lista de alunos dele.</>}
-      >
+      <Titulo>
         Alunos por curso
       </Titulo>
 
@@ -116,35 +130,26 @@ export default async function AlunosPorCurso({ searchParams }: Props) {
         />
       </div>
 
-      <form className="mb-5 flex flex-wrap items-center gap-2" action="/admin/cursos/alunos">
-        {TIPOS.map((t) => (
-          <Link
-            key={t.id}
-            href={montarLink({ tipo: t.id, busca, vazios: mostrarVazios ? "1" : "" })}
-            className={`rounded-full px-4 py-2 text-sm font-semibold ${tipo === t.id ? "bg-marca-900 text-white" : "border border-slate-200 bg-white text-slate-600 hover:border-marca-900"}`}
-          >
-            {t.rotulo}
-          </Link>
-        ))}
+      <div className={CLASSE_CAIXA}>
+      <form className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4" action="/admin/cursos/alunos">
+        <FiltroAbas abas={TIPOS.map((t) => ({ rotulo: t.rotulo, href: montarLink({ tipo: t.id, busca, vazios: mostrarVazios ? "1" : "" }), ativo: tipo === t.id }))} />
         {tipo && <input type="hidden" name="tipo" value={tipo} />}
         {mostrarVazios && <input type="hidden" name="vazios" value="1" />}
-        <input
-          name="busca"
-          defaultValue={busca}
-          placeholder="Procurar curso pelo nome"
-          className="min-w-[200px] flex-1 rounded-full border border-slate-300 px-4 py-2 text-sm outline-none focus:border-marca-500 focus:ring-4 focus:ring-marca-100 sm:max-w-xs"
-        />
-        <button className="rounded-full bg-marca-900 px-4 py-2 text-sm font-bold text-white hover:bg-marca-800">Procurar</button>
+        <label className="relative ml-auto w-full sm:w-72">
+          <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input name="busca" defaultValue={busca} placeholder="Procurar curso pelo nome" className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm" />
+        </label>
         {busca && <Link href={montarLink({ tipo, vazios: mostrarVazios ? "1" : "" })} className="text-sm font-semibold text-slate-500 underline">limpar</Link>}
       </form>
 
       {!lista.length ? (
-        <Vazio>{busca ? `Nenhum curso com alunos encontrado para "${busca}".` : "Nenhum curso tem alunos ainda."}</Vazio>
+        <p className="p-10 text-center text-slate-500">{busca ? `Nenhum curso com alunos encontrado para "${busca}".` : "Nenhum curso tem alunos ainda."}</p>
       ) : (
-        <Recolhivel total={lista.length}>
-          <ul className="space-y-3"><Itens>{lista.map((t) => <LinhaTurma key={t.curso.id} t={t} />)}</Itens></ul>
+        <Recolhivel total={lista.length} className="pb-4">
+          <ul className="divide-y divide-slate-100"><Itens>{lista.map((t) => <LinhaTurma key={t.curso.id} t={t} maior={maior?.total ?? 0} />)}</Itens></ul>
         </Recolhivel>
       )}
+      </div>
 
       {vazios.length > 0 && (
         <p className="mt-5 text-center text-sm text-slate-500">
@@ -156,10 +161,6 @@ export default async function AlunosPorCurso({ searchParams }: Props) {
         </p>
       )}
 
-      <p className="mt-8 max-w-3xl text-xs text-slate-400">
-        Entra na conta quem se inscreveu no curso pelo site (grátis ou pago) ou já abriu alguma aula dele. Quem foi cadastrado só pelo painel aparece quando abrir a primeira aula.
-        Curso tirado do aluno na ficha não conta.
-      </p>
     </>
   );
 }

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { exigirAdmin } from "@/lib/admin";
 import { dataHoraBR } from "@/lib/admin-relatorios";
 import { calcularProgresso, filtrar, FILTROS, QUASE, type CursoDoAluno, type Filtro, type ProgressoAluno, type SituacaoCurso } from "@/lib/ranking";
-import { Titulo, Vazio } from "@/components/admin/Blocos";
+import { Numero, Titulo } from "@/components/admin/Blocos";
+import { CLASSE_CABECALHO_TABELA, CLASSE_CAIXA, FiltroAbas, Iniciais } from "@/components/admin/Visual";
 import { Dica } from "@/components/admin/Dica";
 import { cortarLista, quantosMostrar, VerMais } from "@/components/admin/ListaCurta";
 
@@ -13,7 +14,6 @@ export const dynamic = "force-dynamic";
 type Props = { searchParams: Promise<{ filtro?: string; lista?: string }> };
 
 const fichaDe = (email: string) => `/admin/alunos/ficha?email=${encodeURIComponent(email)}`;
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 function quandoEstudou(a: ProgressoAluno) {
   const d = a.diasSemEstudar;
@@ -30,57 +30,47 @@ const ETIQUETA: Record<SituacaoCurso, { texto: string; classe: string; barra: st
   andamento: { texto: "Em andamento", classe: "bg-slate-100 text-slate-600", barra: "bg-marca-700", dica: `Começou o curso e ainda está abaixo de ${QUASE}%.` },
 };
 
-function LinhaCurso({ c }: { c: CursoDoAluno }) {
+function CursoCompacto({ c }: { c: CursoDoAluno }) {
   const e = ETIQUETA[c.situacao];
   return (
-    <li className="py-2">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-700" title={c.nome}>{c.nome}</span>
-        <Dica texto={e.dica} className="rounded-full">
-          <span className={`cursor-help whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${e.classe}`}>{e.texto}</span>
-        </Dica>
-      </div>
-      <div className="mt-1.5 flex items-center gap-3">
-        <div className="h-3 flex-1 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={c.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${c.nome}: ${c.pct}%`}>
-          <div className={`h-full rounded-full ${e.barra}`} style={{ width: `${Math.max(c.pct, 2)}%` }} />
-        </div>
-        <Dica texto={`${c.feitas} de ${c.total} aulas concluídas. Última atividade neste curso: ${dataHoraBR(c.ultimaAtividade)}.`} className="rounded">
-          <span className="w-24 cursor-help text-right text-sm">
-            <span className="font-display text-base font-bold text-marca-900">{c.pct}%</span>
-            <span className="ml-1 text-xs text-slate-400">{c.feitas}/{c.total}</span>
-          </span>
-        </Dica>
-      </div>
+    <li className="grid grid-cols-[minmax(0,1fr)_7rem_3rem_auto] items-center gap-3 py-1">
+      <span className="truncate text-[13px] text-slate-700" title={c.nome}>{c.nome}</span>
+      <span className="h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={c.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${c.nome}: ${c.pct}%`}>
+        <span className={`block h-full rounded-full ${e.barra}`} style={{ width: `${Math.max(c.pct, 3)}%` }} />
+      </span>
+      <Dica texto={`${c.feitas} de ${c.total} aulas concluídas. Última atividade neste curso: ${dataHoraBR(c.ultimaAtividade)}.`} className="rounded">
+        <span className="cursor-help text-right text-[13px] font-semibold tabular-nums text-marca-900">{c.pct}%</span>
+      </Dica>
+      <Dica texto={e.dica} className="rounded-full">
+        <span className={`cursor-help whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${e.classe}`}>{e.texto}</span>
+      </Dica>
     </li>
   );
 }
 
-function CartaoAluno({ a, posicao }: { a: ProgressoAluno; posicao: number }) {
+function LinhaAluno({ a }: { a: ProgressoAluno }) {
   return (
-    <li className={`rounded-2xl border bg-white p-4 sm:p-5 ${a.parado ? "border-red-200" : "border-slate-200"}`}>
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-600" aria-label={`Posição ${posicao}`}>{posicao}</span>
-          <div className="min-w-0">
-            <Link href={fichaDe(a.email)} className="font-display text-lg font-bold text-marca-900 underline decoration-laranja-500 underline-offset-4 hover:text-marca-700">{a.nome}</Link>
+    <tr className="align-top hover:bg-marca-50/40">
+      <td className="px-5 py-3">
+        <Link href={fichaDe(a.email)} className="flex items-center gap-3">
+          <Iniciais nome={a.nome} />
+          <span className="min-w-0">
+            <span className="block truncate font-semibold text-marca-900 hover:underline">{a.nome}</span>
             {a.nome !== a.email && <span className="block truncate text-xs text-slate-500">{a.email}</span>}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Dica texto="Quantos cursos este aluno já começou (abriu pelo menos uma aula)." className="rounded-full">
-            <span className="cursor-help rounded-full bg-marca-50 px-3 py-1 font-semibold text-marca-900">{plural(a.cursos.length, "curso", "cursos")}</span>
-          </Dica>
-          <Dica texto={a.ultimaAtividade ? `Última vez que fez alguma coisa numa aula: ${dataHoraBR(a.ultimaAtividade)}.` : "Ainda não estudou."} className="rounded-full">
-            <span className={`cursor-help rounded-full px-3 py-1 font-semibold ${a.parado ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-600"}`}>
-              {a.parado ? "Parado · " : ""}estudou {quandoEstudou(a)}
-            </span>
-          </Dica>
-        </div>
-      </div>
-      <ul className="mt-3 divide-y divide-slate-100 sm:pl-11">
-        {a.cursos.map((c) => <LinhaCurso key={c.cursoId} c={c} />)}
-      </ul>
-    </li>
+          </span>
+        </Link>
+      </td>
+      <td className="px-5 py-3">
+        <ul>{a.cursos.map((c) => <CursoCompacto key={c.cursoId} c={c} />)}</ul>
+      </td>
+      <td className="whitespace-nowrap px-5 py-3">
+        <Dica texto={a.ultimaAtividade ? `Última vez que fez alguma coisa numa aula: ${dataHoraBR(a.ultimaAtividade)}.` : "Ainda não estudou."} className="rounded-full">
+          <span className={`cursor-help rounded-full px-2.5 py-1 text-xs font-semibold ${a.parado ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-600"}`}>
+            {quandoEstudou(a)}
+          </span>
+        </Dica>
+      </td>
+    </tr>
   );
 }
 
@@ -92,45 +82,49 @@ export default async function Progresso({ searchParams }: Props) {
   const lista = filtrar(todos, filtro);
   const atual = FILTROS.find((x) => x.id === filtro)!;
 
+  const caminho = (id: Filtro) => (id === "todos" ? "/admin/alunos/ranking" : `/admin/alunos/ranking?filtro=${id}`);
+  const n = (id: Filtro) => filtrar(todos, id).length;
+
   return (
     <>
-      <Titulo
-        descricao={<>Quem está mais perto de terminar aparece em cima. Cada barra é um curso: a porcentagem é quantas aulas o aluno já concluiu do total do curso. Use os filtros para achar quem está quase terminando, quem já terminou e ainda não tem certificado, e quem parou. Clique no nome para abrir a ficha.</>}
-      >
-        Progresso dos alunos
-      </Titulo>
+      <Titulo>Progresso dos alunos</Titulo>
 
-      <div className="mb-6 flex flex-wrap gap-2">
-        {FILTROS.map((x) => {
-          const n = filtrar(todos, x.id).length;
-          const ativo = filtro === x.id;
-          return (
-            <Dica key={x.id} texto={x.dica} className="rounded-full" temLink>
-              <Link
-                href={x.id === "todos" ? "/admin/alunos/ranking" : `/admin/alunos/ranking?filtro=${x.id}`}
-                className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${ativo ? "bg-marca-900 text-white" : "border border-slate-200 bg-white text-slate-600 hover:border-marca-900"}`}
-              >
-                {x.rotulo}
-                <span className={`rounded-full px-2 py-0.5 text-xs ${ativo ? "bg-white/20" : "bg-slate-100 text-slate-700"}`}>{n}</span>
-              </Link>
-            </Dica>
-          );
-        })}
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Numero rotulo="Quase terminando" valor={String(n("quase"))} detalhe={`algum curso entre ${QUASE}% e 99%`} cor="laranja" href={`${caminho("quase")}#lista`} dica={FILTROS[1].dica} />
+        <Numero rotulo="Em andamento" valor={String(n("andamento"))} detalhe={`abaixo de ${QUASE}%`} href={`${caminho("andamento")}#lista`} dica={FILTROS[2].dica} />
+        <Numero rotulo="Concluíram sem certificado" valor={String(n("sem-certificado"))} detalhe="prontos para comprar o certificado" cor="verde" href={`${caminho("sem-certificado")}#lista`} dica={FILTROS[3].dica} />
+        <Numero rotulo={FILTROS[4].rotulo} valor={String(n("parados"))} detalhe="precisam de um empurrão" cor="vermelho" href={`${caminho("parados")}#lista`} dica={FILTROS[4].dica} />
       </div>
 
-      {!lista.length ? (
-        <Vazio>{filtro === "todos" ? "Nenhum aluno abriu uma aula ainda." : `Nenhum aluno em "${atual.rotulo}" agora.`}</Vazio>
-      ) : (
-        <>
-          <p className="mb-3 text-sm text-slate-500">
-            {plural(lista.length, "aluno", "alunos")}{filtro === "todos" ? "" : ` em "${atual.rotulo}"`}, do mais adiantado para o menos adiantado.
-          </p>
-          <ol id="lista" className="scroll-mt-24 space-y-3">
-            {cortarLista(lista, quantosMostrar({ lista: verLista })).map((a, i) => <CartaoAluno key={a.email} a={a} posicao={i + 1} />)}
-          </ol>
-          <VerMais total={lista.length} caminho="/admin/alunos/ranking" q={{ filtro: filtro === "todos" ? undefined : filtro, lista: verLista }} ancora="lista" />
-        </>
-      )}
+      <div id="lista" className={`scroll-mt-24 ${CLASSE_CAIXA}`}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
+          <FiltroAbas abas={FILTROS.map((x) => ({ rotulo: x.rotulo, href: `${caminho(x.id)}#lista`, ativo: filtro === x.id, conta: n(x.id), dica: x.dica }))} />
+          <span className="text-xs text-slate-500">do mais adiantado para o menos adiantado</span>
+        </div>
+        {!lista.length ? (
+          <p className="p-10 text-center text-slate-500">{filtro === "todos" ? "Nenhum aluno abriu uma aula ainda." : `Nenhum aluno em "${atual.rotulo}" agora.`}</p>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[860px] text-left text-sm">
+                <thead className={CLASSE_CABECALHO_TABELA}>
+                  <tr>
+                    <th className="w-72 px-5 py-3 font-semibold">Aluno</th>
+                    <th className="px-5 py-3 font-semibold">Cursos e progresso</th>
+                    <th className="w-28 px-5 py-3 font-semibold">Estudou</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {cortarLista(lista, quantosMostrar({ lista: verLista })).map((a) => <LinhaAluno key={a.email} a={a} />)}
+                </tbody>
+              </table>
+            </div>
+            <div className="border-t border-slate-100 pb-4">
+              <VerMais total={lista.length} caminho="/admin/alunos/ranking" q={{ filtro: filtro === "todos" ? undefined : filtro, lista: verLista }} ancora="lista" />
+            </div>
+          </>
+        )}
+      </div>
     </>
   );
 }

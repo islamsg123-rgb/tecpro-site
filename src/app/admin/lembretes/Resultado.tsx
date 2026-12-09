@@ -106,24 +106,23 @@ export function ResultadoLembretes({ historico, atividade, emails, rastreioAtivo
 
   return (
     <section id="resultado" className="mt-12 scroll-mt-24">
-      <h2 className="text-xl font-bold text-marca-900">Resultado dos lembretes</h2>
-      <p className="mt-1 text-sm text-slate-500">Quantos e-mails saíram em cada etapa, quantos foram abertos e quantas pessoas voltaram a estudar depois. Toque no número de quem voltou para ver os nomes.</p>
+      <h2 className="text-lg font-bold text-marca-900">Resultado dos lembretes</h2>
 
-      <div className="mt-4 flex flex-wrap gap-2 text-sm">
+      <div className="mt-3 inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-xl border border-slate-200 bg-white p-1 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         {OPCOES_PERIODO.filter((o) => o.id !== "personalizado").map((o) => (
           <Link
             key={o.id}
             href={`${CAMINHO}?periodo=${o.id}#resultado`}
             scroll={false}
             aria-current={p.periodo === o.id ? "page" : undefined}
-            className={`rounded-full border px-4 py-2 font-semibold ${p.periodo === o.id ? "border-marca-900 bg-marca-900 text-white" : "border-slate-300 bg-white text-marca-900 hover:border-marca-900"}`}
+            className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] transition-colors ${p.periodo === o.id ? "bg-slate-100 font-semibold text-marca-900 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.06)]" : "font-medium text-slate-500 hover:text-marca-900"}`}
           >
             {o.rotulo}
           </Link>
         ))}
       </div>
 
-      <div className="mt-4 rounded-3xl border border-green-200 bg-green-50 p-5 text-green-900">
+      <div className="mt-4 rounded-2xl border border-green-200 bg-green-50 p-5 text-green-900">
         <p className="text-sm font-semibold">{p.titulo}</p>
         <p className="mt-1 text-lg">
           <strong>{ok.length}</strong> {ok.length === 1 ? "e-mail enviado" : "e-mails enviados"} para <strong>{pessoas.size}</strong> {pessoas.size === 1 ? "pessoa" : "pessoas"}.{" "}
@@ -156,7 +155,7 @@ export function ResultadoLembretes({ historico, atividade, emails, rastreioAtivo
       )}
 
       {quem.length > 0 || ["parado", "nunca", "todos"].includes(tipoQuem) ? (
-        <div id="quem-voltou" className="mt-6 scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-5">
+        <div id="quem-voltou" className="mt-6 scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-bold text-marca-900">{tituloQuem} <span className="font-normal text-slate-400">({quem.length})</span></h3>
             <Link href={`${CAMINHO}?periodo=${p.periodo}#resultado`} scroll={false} className="text-sm font-semibold text-slate-500 underline underline-offset-4 hover:text-marca-900">Fechar</Link>

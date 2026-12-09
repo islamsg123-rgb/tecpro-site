@@ -31,11 +31,11 @@ export default async function Configuracoes({ searchParams }: Props) {
   const vitalicio = loja.mesesDeAcesso === null;
 
   return (
-    <div className="max-w-3xl">
-      <Titulo descricao="Regras e informações que valem para o site inteiro.">Configurações da loja</Titulo>
+    <div>
+      <Titulo>Configurações da loja</Titulo>
 
-      <form action={salvarConfiguracoes} className="space-y-6">
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
+      <form action={salvarConfiguracoes} className="grid items-start gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <h2 className="text-lg font-bold text-marca-900">Prazo de acesso do aluno</h2>
           <p className="mt-1 text-sm text-slate-500">
             Por quanto tempo o aluno pode assistir ao curso depois da matrícula. Vale para quem se matricular a partir de agora;
@@ -57,7 +57,7 @@ export default async function Configuracoes({ searchParams }: Props) {
           {erro === "meses" && <p className="mt-3 text-sm text-red-700">Informe um número de meses entre 1 e 120.</p>}
         </section>
 
-        <section id="pagamentos" className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
+        <section id="pagamentos" className="scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <h2 className="text-lg font-bold text-marca-900">Sistema de pagamento</h2>
           <p className="mt-1 text-sm text-slate-500">
             Onde os novos pagamentos (cartão, Pix e boleto) são processados. Pagamentos já feitos continuam aparecendo no Financeiro.
@@ -84,7 +84,7 @@ export default async function Configuracoes({ searchParams }: Props) {
           )}
         </section>
 
-        <section id="certificados" className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
+        <section id="certificados" className="scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <h2 className="text-lg font-bold text-marca-900">Certificado dos cursos gratuitos</h2>
           <p className="mt-1 text-sm text-slate-500">
             O que o aluno paga para emitir o certificado ao concluir um curso gratuito. Nos pacotes, 1 certificado vai para o curso concluído
@@ -112,7 +112,7 @@ export default async function Configuracoes({ searchParams }: Props) {
           {erro === "video" && <p className="mt-3 text-sm text-red-700">Não reconheci esse link. Use /video/parabens.mp4, um link .mp4, do Panda (o de &quot;embed&quot;) ou do YouTube.</p>}
         </section>
 
-        <section id="site" className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
+        <section id="site" className="scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <h2 className="text-lg font-bold text-marca-900">O que aparece no site</h2>
           <div className="mt-5 space-y-3">
             <Chave nome="pesquisaNasAulas" ligado={loja.pesquisaNasAulas} titulo="Botão de pesquisa de satisfação nas aulas" texto="O aluno pode, se quiser, dar uma nota e deixar um comentário. As respostas aparecem em Vendas > Pesquisa de satisfação." />
@@ -126,7 +126,7 @@ export default async function Configuracoes({ searchParams }: Props) {
           {erro === "ga" && <p className="mt-3 text-sm text-red-700">Esse código não parece do Google Analytics. Ele começa com G- e tem letras e números, por exemplo G-AB12CD34EF.</p>}
         </section>
 
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <h2 className="text-lg font-bold text-marca-900">Contatos de atendimento</h2>
           <p className="mt-1 text-sm text-slate-500">Aparecem no rodapé do site. Deixe em branco o que não quiser mostrar.</p>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -143,8 +143,8 @@ export default async function Configuracoes({ searchParams }: Props) {
           {erro === "contato" && <p className="mt-3 text-sm text-red-700">Confira o WhatsApp (DDD + número) e o e-mail.</p>}
         </section>
 
-        <div className="flex items-center gap-4">
-          <button className="rounded-full bg-laranja-500 px-7 py-3 font-bold text-marca-900 hover:bg-laranja-400">Salvar</button>
+        <div className="sticky bottom-0 z-10 -mx-1 flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white/95 px-5 py-3 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur lg:col-span-2">
+          <button className="rounded-full bg-laranja-500 px-7 py-2.5 font-bold text-marca-900 hover:bg-laranja-400">Salvar alterações</button>
           {salvo && <p className="text-sm font-semibold text-green-700">Salvo!</p>}
         </div>
       </form>
