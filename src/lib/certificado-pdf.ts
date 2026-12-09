@@ -51,7 +51,61 @@ function quebrar(texto: string, font: PDFFont, size: number, largura: number): s
   return linhas;
 }
 
-export async function gerarPdfCertificado(c: Certificado & { cpf?: string | null }, urlValidacao: string): Promise<Uint8Array> {
+/** Uma aula do conteúdo programático já quebrada em linhas para a largura da coluna. */
+interface ItemVerso {
+  numero: string;
+  linhas: string[];
+}
+
+/**
+ * Escolhe colunas e tamanho de letra para a lista de aulas caber numa página só.
+ * Tenta da maior letra para a menor; cada título pode ocupar até 2 linhas.
+ */
+function montarColunas(titulos: string[], font: PDFFont, larguraUtil: number, alturaUtil: number) {
+  const n = titulos.length;
+  const opcoesColunas = n <= 12 ? [1, 2] : n <= 40 ? [2, 3] : [3];
+  for (let size = 11; size >= 5.5; size -= 0.25) {
+    for (const cols of opcoesColunas) {
+      const espaco = 18;
+      const larguraCol = (larguraUtil - espaco * (cols - 1)) / cols;
+      const larguraNumero = font.widthOfTextAtSize("00.", size) + 4;
+      const lh = size * 1.32;
+      const gap = size * 0.42;
+      const itens: ItemVerso[] = titulos.map((t, i) => {
+        let linhas = quebrar(t, font, size, larguraCol - larguraNumero);
+        if (linhas.length > 2) {
+          let seg = linhas.slice(1).join(" ");
+          while (seg && font.widthOfTextAtSize(`${seg}…`, size) > larguraCol - larguraNumero) seg = seg.slice(0, -1);
+          linhas = [linhas[0], `${seg.trimEnd()}…`];
+        }
+        return { numero: `${String(i + 1).padStart(2, "0")}.`, linhas };
+      });
+      const altura = (it: ItemVerso) => it.linhas.length * lh + gap;
+      const total = itens.reduce((s, it) => s + altura(it), 0);
+      // Divide em colunas equilibradas (mantém a ordem, coluna a coluna)
+      const alvo = total / cols;
+      const colunas: ItemVerso[][] = [[]];
+      let acumulado = 0;
+      for (const it of itens) {
+        const h = altura(it);
+        if (acumulado > 0 && acumulado + h / 2 > alvo && colunas.length < cols) {
+          colunas.push([]);
+          acumulado = 0;
+        }
+        colunas[colunas.length - 1].push(it);
+        acumulado += h;
+      }
+      const maisAlta = Math.max(...colunas.map((c) => c.reduce((s, it) => s + altura(it), 0)));
+      if (maisAlta <= alturaUtil) return { size, lh, gap, larguraCol, larguraNumero, espaco, colunas };
+    }
+  }
+  return null;
+}
+
+export async function gerarPdfCertificado(
+  c: Certificado & { cpf?: string | null; aulas?: string[] },
+  urlValidacao: string,
+): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   pdf.setTitle(`Certificado - ${c.cursoNome}`);
@@ -138,6 +192,55 @@ export async function gerarPdfCertificado(c: Certificado & { cpf?: string | null
     50, semi, 7.5, rgb(0.08, 0.08, 0.1),
   );
   centralizado(page, `Tecpro Multi Ensino  ·  CNPJ ${CNPJ_TECPRO}  ·  ${site}`, 36, regular, 8, CINZA);
+
+  // Verso: conteúdo programático (lista das aulas do curso)
+  const aulas = (c.aulas ?? []).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean);
+  if (aulas.length) {
+    const v = pdf.addPage([842, 595]);
+    v.drawRectangle({ x: 0, y: 0, width: W, height: H, color: rgb(1, 1, 1) });
+    v.drawRectangle({ x: 18, y: 18, width: W - 36, height: H - 36, borderColor: AZUL, borderWidth: 2 });
+    v.drawRectangle({ x: 26, y: 26, width: W - 52, height: H - 52, borderColor: LARANJA, borderWidth: 0.8 });
+
+    // Faixa azul mais baixa, com a logo à esquerda e o título à direita
+    v.drawRectangle({ x: 26, y: H - 92, width: W - 52, height: 66, color: AZUL });
+    v.drawRectangle({ x: 26, y: H - 96, width: W - 52, height: 4, color: LARANJA });
+    const la = 40;
+    const ll = (logoPng.width / logoPng.height) * la;
+    v.drawImage(logoPng, { x: 52, y: H - 79, width: ll, height: la });
+    const titulo = "CONTEÚDO PROGRAMÁTICO";
+    v.drawText(titulo, { x: W - 52 - semi.widthOfTextAtSize(titulo, 15), y: H - 65, size: 15, font: semi, color: LARANJA });
+
+    // Curso, carga horária e quantidade de aulas
+    const nomeCurso = quebrar(c.cursoNome, semi, 15, W - 140)[0];
+    v.drawText(nomeCurso, { x: 60, y: H - 128, size: 15, font: semi, color: AZUL });
+    const info = `Carga horária: ${c.cargaHoraria} horas   ·   ${aulas.length} ${aulas.length === 1 ? "aula" : "aulas"}   ·   Aluno(a): ${c.nomeAluno}`;
+    v.drawText(info, { x: 60, y: H - 146, size: 9, font: regular, color: CINZA });
+    v.drawLine({ start: { x: 60, y: H - 158 }, end: { x: W - 60, y: H - 158 }, thickness: 0.6, color: CINZA_CLARO });
+
+    const topo = H - 176;
+    const base = 78;
+    const layout = montarColunas(aulas, regular, W - 120, topo - base);
+    if (layout) {
+      const { size, lh, gap, larguraCol, larguraNumero, espaco, colunas } = layout;
+      colunas.forEach((col, ci) => {
+        const x = 60 + ci * (larguraCol + espaco);
+        let y = topo - size;
+        for (const it of col) {
+          v.drawText(it.numero, { x, y, size, font: semi, color: LARANJA });
+          it.linhas.forEach((linha, li) => {
+            v.drawText(linha, { x: x + larguraNumero, y: y - li * lh, size, font: regular, color: AZUL });
+          });
+          y -= it.linhas.length * lh + gap;
+        }
+      });
+    }
+
+    // Rodapé do verso: código para conferir
+    v.drawLine({ start: { x: 60, y: 62 }, end: { x: W - 60, y: 62 }, thickness: 0.6, color: CINZA_CLARO });
+    const urlV = urlValidacao.replace(/^https?:\/\//, "");
+    centralizado(v, `Código de verificação ${c.codigo}  ·  confira em ${urlV}`, 46, regular, 8, CINZA);
+    centralizado(v, `Tecpro Multi Ensino  ·  CNPJ ${CNPJ_TECPRO}  ·  ${site}`, 34, regular, 7.5, CINZA);
+  }
 
   return pdf.save();
 }
