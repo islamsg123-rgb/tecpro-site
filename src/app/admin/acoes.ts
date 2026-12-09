@@ -465,7 +465,7 @@ export async function acaoNoCursoAluno(f: FormData) {
   const motivo = String(f.get("motivo") ?? "").trim().slice(0, 300) || null;
   const voltar = (q: string): never => redirect(ficha(email, `${q}&curso=${cursoId}&acao=1#acoes`));
   if (tipo !== "pulo" && tipo !== "concluir" && tipo !== "certificar") voltar("erro=acao");
-  if (tipo === "certificar" && !quem.dono) voltar("erro=certificar-dono");
+  if (!quem.permissoes.includes("acoes_curso")) voltar("erro=sem-permissao-acoes");
   const c = (await cursosDoAluno(email).catch(() => [])).find((x) => x.curso.id === cursoId);
   if (!c || !c.total) return voltar("erro=acao");
 
