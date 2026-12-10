@@ -26,6 +26,8 @@ function dataPorExtenso(iso: string) {
   return `${partes.day} de ${MESES[Number(partes.month) - 1]} de ${partes.year}`;
 }
 
+const dataCurta = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+
 function formatarCpf(cpf?: string | null): string | null {
   const d = (cpf ?? "").replace(/\D/g, "");
   return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : null;
@@ -103,7 +105,7 @@ function montarColunas(titulos: string[], font: PDFFont, larguraUtil: number, al
 }
 
 export async function gerarPdfCertificado(
-  c: Certificado & { cpf?: string | null; aulas?: string[] },
+  c: Certificado & { cpf?: string | null; aulas?: string[]; inicioEm?: string | null; conclusaoEm?: string | null },
   urlValidacao: string,
 ): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
@@ -160,7 +162,10 @@ export async function gerarPdfCertificado(
   const yValor = 211;
   const colunas: [number, string, string][] = [
     [110, "Carga horária", `${c.cargaHoraria} horas`],
-    [290, "Conclusão", dataPorExtenso(c.emitidoEm)],
+    // Com data de início (corrigida pelo painel), mostra o período; sem ela, só a conclusão (padrão).
+    c.inicioEm
+      ? [290, "Período do curso", `${dataCurta(c.inicioEm)} a ${dataCurta(c.conclusaoEm ?? c.emitidoEm)}`]
+      : [290, "Conclusão", dataPorExtenso(c.conclusaoEm ?? c.emitidoEm)],
     [490, "Código de verificação", c.codigo],
   ];
   for (const [x, rotulo, valor] of colunas) {

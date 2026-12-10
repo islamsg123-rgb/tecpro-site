@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { certificadoPorCodigo } from "@/lib/dados";
 import { IconeCheck } from "@/components/Icones";
+import { comDatasDoCertificado } from "@/lib/datas-certificado";
 
 export const metadata: Metadata = { title: "Validação de certificado", robots: { index: false } };
 
@@ -22,7 +23,8 @@ export default async function Validacao({ params }: Props) {
     );
   }
 
-  const data = new Date(c.emitidoEm).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  const d = await comDatasDoCertificado(c);
+  const br = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
   return (
     <section className="mx-auto max-w-lg px-4 py-20">
       <div className="text-center">
@@ -35,7 +37,8 @@ export default async function Validacao({ params }: Props) {
           ["Aluno", c.nomeAluno],
           ["Curso", c.cursoNome],
           ["Carga horária", `${c.cargaHoraria} horas`],
-          ["Emitido em", data],
+          ...(d.inicioEm ? [["Início do curso", br(d.inicioEm)]] : []),
+          ["Conclusão", br(d.conclusaoEm)],
           ["Código", c.codigo],
         ].map(([k, v]) => (
           <div key={k} className="flex justify-between gap-4 py-4 text-sm">

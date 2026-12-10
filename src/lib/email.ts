@@ -823,7 +823,7 @@ ${miniCertificado(nomeCompleto, d.curso, d.horas, "Emitido ✓")}
 <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;background:#f4f7fe;border-radius:12px"><tr><td style="padding:12px 18px">
 <table width="100%" cellpadding="0" cellspacing="0">
 ${linha("Código", `<span style="font-family:'Courier New',monospace">${escapar(d.codigo)}</span>`)}
-${linha("Emitido em", data)}
+${linha("Conclusão", data)}
 ${d.horas ? linha("Carga horária", `${d.horas} horas`) : ""}
 </table></td></tr></table>
 <p style="margin:0 0 12px;text-align:center">${botaoLaranja(d.linkPdf, "Baixar certificado (PDF)")}</p>
@@ -836,7 +836,7 @@ ${d.horas ? linha("Carga horária", `${d.horas} horas`) : ""}
   const texto = [
     `Parabéns${primeiro ? `, ${primeiro}` : ""}! Seu certificado está aqui.`, ``,
     `O seu certificado de ${d.curso} foi emitido. O PDF está anexado a este e-mail: guarde esta mensagem.`, ``,
-    `Código: ${d.codigo}`, `Emitido em: ${data}`, ...(d.horas ? [`Carga horária: ${d.horas} horas`] : []), ``,
+    `Código: ${d.codigo}`, `Conclusão: ${data}`, ...(d.horas ? [`Carga horária: ${d.horas} horas`] : []), ``,
     `Baixar certificado (PDF): ${d.linkPdf}`,
     `Página de validação: ${d.linkValidar}`, ``,
     `Dica: no LinkedIn, vá em Licenças e certificados, use a organização Tecpro Multi Ensino, o código ${d.codigo} e o link de validação acima.`, ``,

@@ -20,7 +20,7 @@ import { ESTADOS } from "@/lib/estados";
 import { DIAS_PARA_INATIVO } from "@/lib/painel-resumo";
 import { TabelaVendas } from "@/components/admin/TabelaVendas";
 import { EtiquetaAluno } from "@/components/admin/Blocos";
-import { adicionarCursoAluno, corrigirNomeCertificadoAcao, removerCursoAluno, salvarDadosAlunoAcao, excluirAlunoAcao, acaoNoCursoAluno, desfazerAulaLiberada } from "../../acoes";
+import { adicionarCursoAluno, corrigirNomeCertificadoAcao, corrigirDatasCertificadoAcao, removerCursoAluno, salvarDadosAlunoAcao, excluirAlunoAcao, acaoNoCursoAluno, desfazerAulaLiberada } from "../../acoes";
 import { aulasDaLiberacao, aulasLiberadasDoAluno, type AulaLiberada } from "@/lib/dados/aulas-liberadas";
 import { AcoesNoCurso } from "@/components/admin/AcoesNoCurso";
 import { situacaoDaAula, type SituacaoAula } from "@/lib/regras-aula";
@@ -33,6 +33,7 @@ import { aceitesDoAluno } from "@/lib/dados/aceite-termos";
 import { versaoPorExtenso } from "@/lib/termos";
 import { situacaoSenha } from "@/lib/dados/senha-aluno";
 import { SITE_OFICIAL } from "@/lib/site";
+import { datasCorrigidas, isoParaDia } from "@/lib/datas-certificado";
 import { HistoricoEmails } from "@/components/admin/HistoricoEmails";
 import { emailsDoAluno, semearEmailsDemo } from "@/lib/dados/emails";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
@@ -50,6 +51,16 @@ const avisos: Record<string, [string, boolean]> = {
   "salvo:cert-erro": ["Os dados foram salvos, mas não deu para corrigir o nome no certificado agora. Tente de novo na seção Certificados emitidos.", false],
   "erro:cert-erro": ["Não deu para corrigir o nome no certificado agora. Tente de novo em instantes.", false],
   "erro:cert-sem-nome": ["Preencha o nome do aluno em Dados do aluno e salve antes.", false],
+  "salvo:datas": ["Datas corrigidas no certificado. O código de validação continua o mesmo; o PDF e a página de validação já mostram as datas novas.", true],
+  "salvo:datas-email": ["Datas corrigidas no certificado, e o PDF corrigido foi enviado para o e-mail do aluno.", true],
+  "salvo:datas-original": ["O certificado voltou às datas originais.", true],
+  "salvo:datas-original-email": ["O certificado voltou às datas originais, e o PDF foi enviado para o e-mail do aluno.", true],
+  "salvo:datas-sem-email": ["Datas salvas, mas o e-mail com o PDF não saiu. Use o botão Baixar PDF e mande pelo WhatsApp.", false],
+  "erro:datas-conclusao": ["Preencha a data de conclusão.", false],
+  "erro:datas-futuro": ["As datas não podem ser depois de hoje.", false],
+  "erro:datas-ordem": ["A data de início precisa ser antes da data de conclusão.", false],
+  "erro:datas-motivo": ["Escreva o motivo da correção (fica guardado na ficha).", false],
+  "erro:datas-erro": ["Não deu para corrigir as datas agora. Tente de novo em instantes.", false],
   "salvo:curso": ["Curso liberado para o aluno.", true],
   "salvo:removido": ["Curso removido. O aluno não vê mais esse curso (dá para devolver abaixo).", true],
   "salvo:devolvido": ["Curso devolvido ao aluno.", true],
@@ -119,7 +130,9 @@ export default async function Ficha({ searchParams }: Props) {
     cursosRetiradosPeloPrazo(email),
     aceitesDoAluno(email).catch(() => null),
   ]);
-  const emitidos = await certificadosDoEmail(email).catch(() => null);
+  const [emitidos, datasCert] = await Promise.all([certificadosDoEmail(email).catch(() => null), datasCorrigidas()]);
+  const hojeDia = isoParaDia(new Date().toISOString());
+  const diaIso = (d: string) => `${d}T12:00:00-03:00`;
   const pesquisas = pesquisasTodas.filter((p) => p.email === email);
   // Mais avançados primeiro; empate: o que teve atividade mais recente.
   const ultimaNo = (id: string) => atividades.find((x) => x.cursoId === id)?.quando ?? "";
@@ -147,7 +160,7 @@ export default async function Ficha({ searchParams }: Props) {
   const avisoBase = params.salvo ? avisos[`salvo:${params.salvo}`] : params.erro ? avisos[`erro:${params.erro}`] : null;
   const avisoGeral: [string, boolean] | null = params.salvo === "pulo" && params.n ? [`Pronto. O aluno já está na aula ${Number(params.n) || ""}.`, true] : avisoBase;
   // Aviso de liberar/desfazer aula aparece dentro do cartão do curso, não no topo.
-  const doCertificado = String(params.salvo ?? params.erro ?? "").startsWith("cert-");
+  const doCertificado = /^(cert-|datas)/.test(String(params.salvo ?? params.erro ?? ""));
   const aviso = params.curso || doCertificado ? null : avisoGeral;
   const avisoAcao = params.curso && params.acao ? avisoGeral : null;
   const avisoCurso = params.curso && !params.acao ? avisoGeral : null;
@@ -292,15 +305,54 @@ export default async function Ficha({ searchParams }: Props) {
             {emitidos.map((c) => {
               const nomeCadastro = (registro?.nome ?? "").replace(/\s+/g, " ").trim();
               const diferente = Boolean(nomeCadastro) && nomeCadastro.toLowerCase() !== c.nomeAluno.toLowerCase();
+              const dt = datasCert[c.codigo];
               return (
                 <li key={c.codigo} className="rounded-2xl border border-slate-200 bg-white p-4 text-sm">
                   <p className="font-bold text-marca-900">{c.cursoNome}</p>
                   <p className="mt-1 text-slate-500">Emitido em {dataBR(c.emitidoEm)} · <Link href={`/validar/${c.codigo}`} className="font-mono text-marca-700 underline">{c.codigo}</Link></p>
                   <p className="mt-3 text-xs text-slate-500">Nome que aparece no certificado</p>
                   <p className="font-semibold text-marca-900">{c.nomeAluno}</p>
+                  <p className="mt-3 text-xs text-slate-500">Datas que aparecem no certificado</p>
+                  <p className="font-semibold text-marca-900">
+                    {dt?.inicio ? `Início ${dataBR(diaIso(dt.inicio))} · ` : ""}Conclusão {dataBR(dt?.conclusao ? diaIso(dt.conclusao) : c.emitidoEm)}
+                  </p>
+                  {dt && (
+                    <p className="mt-1 text-xs text-slate-500">Corrigidas em {dataHoraBR(dt.quando)} por {dt.quem}{dt.motivo ? ` · Motivo: ${dt.motivo}` : ""}</p>
+                  )}
                   <div className="mt-3 flex flex-wrap gap-2">
                     <a href={`/certificados/${c.codigo}/pdf`} target="_blank" rel="noopener" className="rounded-full border border-slate-300 px-4 py-1.5 text-xs font-semibold text-marca-900 hover:bg-slate-50">Baixar PDF</a>
                   </div>
+                  <details className="group mt-3 rounded-xl border border-slate-200 text-xs">
+                    <summary className="cursor-pointer list-none px-3 py-2 font-semibold text-marca-700 hover:bg-slate-50">Corrigir datas do certificado</summary>
+                    <form action={corrigirDatasCertificadoAcao} className="space-y-3 border-t border-slate-200 p-3">
+                      <input type="hidden" name="email" value={email} />
+                      <input type="hidden" name="codigo" value={c.codigo} />
+                      <div className="grid grid-cols-2 gap-3">
+                        <label className="block">
+                          <span className="text-slate-500">Início do curso</span>
+                          <input type="date" name="inicio" defaultValue={dt?.inicio ?? ""} max={hojeDia} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
+                        </label>
+                        <label className="block">
+                          <span className="text-slate-500">Conclusão</span>
+                          <input type="date" name="conclusao" required defaultValue={dt?.conclusao ?? isoParaDia(c.emitidoEm)} max={hojeDia} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
+                        </label>
+                      </div>
+                      <label className="block">
+                        <span className="text-slate-500">Motivo</span>
+                        <input name="motivo" required maxLength={300} placeholder="Ex.: aluno pediu as datas reais do curso" defaultValue="" className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
+                      </label>
+                      <label className="flex items-start gap-2">
+                        <input type="checkbox" name="reenviar" defaultChecked className="mt-0.5 size-4 accent-laranja-500" />
+                        <span>Mandar o certificado corrigido (PDF) para o e-mail do aluno</span>
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <button className="rounded-full bg-laranja-500 px-4 py-1.5 font-semibold text-white hover:bg-laranja-600">Salvar datas</button>
+                        {dt && (
+                          <button name="original" value="1" formNoValidate className="rounded-full border border-slate-300 px-4 py-1.5 font-semibold text-marca-900 hover:bg-slate-50">Voltar às datas originais</button>
+                        )}
+                      </div>
+                    </form>
+                  </details>
                   {diferente && (
                     <form action={corrigirNomeCertificadoAcao} className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
                       <input type="hidden" name="email" value={email} />
