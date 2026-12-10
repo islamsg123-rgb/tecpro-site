@@ -16,18 +16,20 @@ import { apostilaDoCurso, conteudoDaAula } from "@/lib/conteudo-escola";
 import { provaDaAula } from "@/lib/provas";
 import { AulaInterativa } from "@/components/aluno/AulaInterativa";
 import { BotaoPesquisa } from "@/components/aluno/BotaoPesquisa";
+import { CelebracaoAula } from "@/components/aluno/CelebracaoAula";
+import { medalhaNova } from "@/components/aluno/Conquistas";
 import { obterConfigLoja } from "@/lib/dados";
 import { situacaoDaAula } from "@/lib/regras-aula";
 import { IconeCadeado, IconeCheck, IconeChevron, IconeSeta } from "@/components/Icones";
 
 export const metadata: Metadata = { title: "Aula", robots: { index: false } };
 
-type Props = { params: Promise<{ slug: string; aulaId: string }>; searchParams: Promise<{ trancada?: string }> };
+type Props = { params: Promise<{ slug: string; aulaId: string }>; searchParams: Promise<{ trancada?: string; feita?: string }> };
 
 export default async function Aula({ params, searchParams }: Props) {
   const aluno = await exigirAluno();
   const { slug, aulaId: bruto } = await params;
-  const { trancada: trancadaId } = await searchParams;
+  const { trancada: trancadaId, feita: feitaId } = await searchParams;
   const aulaId = decodeURIComponent(bruto);
   const c = await cursoDoAluno(aluno.email, slug);
   const i = c.aulas.findIndex((a) => a.id === aulaId);
@@ -60,6 +62,8 @@ export default async function Aula({ params, searchParams }: Props) {
   if (aguardandoPagamento) after(() => lembrarDeComprar(aluno.email, c.curso.id));
   // Prazo de 30 dias (aviso discreto no quadro "Curso concluído").
   const prazo = aguardandoPagamento ? await prazoDoCurso(aluno.email, c.curso.id).catch(() => null) : null;
+  // Acabou de concluir a aula anterior (veio do botão "Concluir e ir para a próxima"): comemora.
+  const celebrar = feitaId && anterior?.id === feitaId && c.concluidas.has(feitaId) && !concluido;
 
   return (
     <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_360px]">
@@ -70,6 +74,8 @@ export default async function Aula({ params, searchParams }: Props) {
 
         <p className="mt-6 text-sm font-semibold text-laranja-600">{aula.modulo} · Aula {i + 1} de {c.total}</p>
         <h1 className="mt-1 text-2xl font-extrabold text-marca-900 sm:text-3xl">{aula.titulo}</h1>
+
+        {celebrar && <CelebracaoAula numero={i} faltam={c.total - c.feitas} medalha={medalhaNova(c.feitas - 1, c.feitas, c.total)} />}
 
         {trancada && (
           <AvisoVisivel className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
@@ -134,14 +140,14 @@ export default async function Aula({ params, searchParams }: Props) {
 
         {loja.pesquisaNasAulas && <BotaoPesquisa slug={slug} aulaId={aula.id} />}
 
-        <div className="mt-8 flex gap-2">
+        <div className="mt-8 grid grid-cols-2 gap-2 sm:flex">
           {anterior && (
-            <Link href={link(anterior.id)} className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 hover:border-marca-900">
+            <Link href={link(anterior.id)} className="col-start-1 inline-flex items-center justify-center gap-1 rounded-full border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-600 hover:border-marca-900">
               <IconeChevron className="h-4 w-4 rotate-90" /> Anterior
             </Link>
           )}
           {proxima && feita && (
-            <Link href={link(proxima.id)} className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 hover:border-marca-900">
+            <Link href={link(proxima.id)} className="col-start-2 inline-flex items-center justify-center gap-1 rounded-full border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-600 hover:border-marca-900">
               Próxima <IconeSeta className="h-4 w-4" />
             </Link>
           )}

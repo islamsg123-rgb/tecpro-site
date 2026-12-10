@@ -566,6 +566,31 @@ export async function contagens(): Promise<{ alunos: number; certificados: numbe
   return { alunos: a.count ?? 0, certificados: c.count ?? 0 };
 }
 
+/**
+ * Número REAL de alunos para a página inicial (o dono não quer mostrar certificados emitidos).
+ * Contado no banco no máximo 1 vez a cada 6 horas por servidor (1 contagem rápida), para não gastar.
+ * Se o banco falhar, devolve null e a página simplesmente não mostra o número.
+ */
+const gNumeros = globalThis as unknown as { __numerosVitrine?: { em: number; v: Promise<{ alunos: number } | null> } };
+export function numerosDaVitrine(): Promise<{ alunos: number } | null> {
+  const atual = gNumeros.__numerosVitrine;
+  if (atual && Date.now() - atual.em < 6 * 60 * 60 * 1000) return atual.v;
+  const v = contarAlunos().catch((e) => {
+    console.error("[dados] numerosDaVitrine", e instanceof Error ? e.message : e);
+    gNumeros.__numerosVitrine = undefined;
+    return null;
+  });
+  gNumeros.__numerosVitrine = { em: Date.now(), v };
+  return v;
+}
+
+async function contarAlunos(): Promise<{ alunos: number }> {
+  if (bancoEmDemonstracao) return { alunos: mem.alunos.size };
+  const { count, error } = await db().from("alunos").select("*", { count: "exact", head: true });
+  if (error) throw error;
+  return { alunos: count ?? 0 };
+}
+
 /* ---------- Cursos gratuitos ----------
  * Guardados em configuracoes_loja (chave "cursos_gratuitos"), assim não é preciso mudar o banco. */
 

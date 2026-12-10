@@ -36,7 +36,8 @@ export async function alternarAula(f: FormData) {
     await definirAulaConcluida(aluno.email, c.curso.id, aulaId, true);
     revalidatePath("/minha-conta", "layout");
   }
-  if (irPara && c.aulas[i + 1]?.id === irPara) redirect(`/minha-conta/cursos/${slug}/aulas/${encodeURIComponent(irPara)}`);
+  // ?feita= mostra na próxima aula a faixa "Aula concluída!" com a medalha (CelebracaoAula).
+  if (irPara && c.aulas[i + 1]?.id === irPara) redirect(`/minha-conta/cursos/${slug}/aulas/${encodeURIComponent(irPara)}?feita=${encodeURIComponent(aulaId)}`);
 }
 
 /** Marca quando o aluno abriu a aula (usado para conferir o tempo mínimo). */

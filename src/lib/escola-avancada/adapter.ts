@@ -1,5 +1,6 @@
 import type { EAAulaRaw, EACursoRaw } from "./types";
 import type { Aula, Curso } from "../types";
+import { areaDoCurso } from "../areas";
 
 export function slugify(texto: string): string {
   return texto
@@ -67,6 +68,7 @@ export function adaptarCurso(raw: EACursoRaw): Curso | null {
   if (status && status !== "ATIVO") return null;
   const descricao = campo(raw, "descricao", "description", "resumo", "sobre", "obs");
   const valor = campo(raw, "valor", "preco", "price", "valor_venda");
+  const categoria = tituloCategoria(campo(raw, "categoria_loja", "categoria", "categoria_interna", "category", "area"));
   return {
     id,
     // O id no fim garante que o link é único mesmo se dois cursos tiverem o mesmo nome.
@@ -81,7 +83,8 @@ export function adaptarCurso(raw: EACursoRaw): Curso | null {
     gratuito: false,
     capaUrl: capa || null,
     cargaHoraria: parseInt(campo(raw, "carga_horaria", "cargahoraria", "carga", "horas", "duracao"), 10) || 0,
-    categoria: tituloCategoria(campo(raw, "categoria_loja", "categoria", "categoria_interna", "category", "area")),
+    categoria,
+    area: areaDoCurso(nome, categoria),
   };
 }
 

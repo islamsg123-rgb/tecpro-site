@@ -5,11 +5,12 @@ import { getCursosPublicos } from "@/lib/cursos";
 import { formatarPreco } from "@/lib/formatar";
 import { CartaoCurso } from "@/components/CartaoCurso";
 import { Duvidas } from "@/components/Duvidas";
-import { obterConfigLoja } from "@/lib/dados";
+import { numerosDaVitrine, obterConfigLoja } from "@/lib/dados";
+import { AREAS } from "@/lib/areas";
 import { listarDepoimentos } from "@/lib/dados/painel";
 import {
   IconeBusca, IconeCadeado, IconeCategoria, IconeCelular, IconeCertificado, IconeChapeu,
-  IconeCheck, IconeCarrinho, IconePix, IconePlay, IconeSeta,
+  IconeCheck, IconeCarrinho, IconeMedalha, IconePix, IconePlay, IconeSeta, IconeUsuarios,
 } from "@/components/Icones";
 
 const passos = [
@@ -28,15 +29,22 @@ const perguntas = [
 ];
 
 export default async function Inicio() {
-  const [cursos, loja, { lista: depoimentos }] = await Promise.all([
+  const [cursos, loja, { lista: depoimentos }, numeros] = await Promise.all([
     getCursosPublicos(),
     obterConfigLoja(),
     listarDepoimentos(true).catch(() => ({ lista: [] })),
+    numerosDaVitrine(),
   ]);
   const destaques = cursos.slice(0, 6);
   const gratuitos = cursos.filter((c) => c.gratuito);
   const pagos = cursos.filter((c) => !c.gratuito);
-  const categorias = Array.from(new Set(cursos.map((c) => c.categoria)));
+  const areas = AREAS.map((a) => ({ area: a, qtd: cursos.filter((c) => c.area === a).length })).filter((a) => a.qtd > 0);
+  // Números de verdade, contados no banco. Só aparecem quando já são expressivos.
+  const destaquesNumeros = [
+    numeros && numeros.alunos >= 100 && { icone: IconeUsuarios, valor: contagemAmigavel(numeros.alunos), texto: "alunos matriculados" },
+    { icone: IconePlay, valor: String(cursos.length), texto: "cursos online" },
+    { icone: IconeMedalha, valor: String(areas.length), texto: "áreas para escolher" },
+  ].filter(Boolean) as { icone: typeof IconePlay; valor: string; texto: string }[];
   const vitrine = cursos[0];
 
   return (
@@ -125,27 +133,43 @@ export default async function Inicio() {
         </div>
       </section>
 
-      {/* ===== ÁREAS ===== */}
+      {/* ===== NÚMEROS REAIS ===== */}
       <section className="relative z-10 mx-auto -mt-10 max-w-7xl px-4 sm:px-6">
-        <div className="grid gap-3 rounded-3xl border border-slate-200 bg-white p-3 shadow-xl shadow-marca-900/5 sm:grid-cols-2 lg:grid-cols-4">
-          {categorias.slice(0, 4).map((cat) => {
-            const qtd = cursos.filter((c) => c.categoria === cat).length;
-            return (
-              <Link
-                key={cat}
-                href={`/cursos?categoria=${encodeURIComponent(cat)}`}
-                className="group flex items-center gap-4 rounded-2xl p-4 transition hover:bg-marca-50"
-              >
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-marca-900 text-laranja-500 transition group-hover:bg-laranja-500 group-hover:text-marca-900">
-                  <IconeCategoria categoria={cat} />
-                </span>
-                <span>
-                  <span className="block font-semibold text-marca-900">{cat}</span>
-                  <span className="text-xs text-slate-500">{qtd} {qtd === 1 ? "curso" : "cursos"}</span>
-                </span>
-              </Link>
-            );
-          })}
+        <ul className={`grid grid-cols-2 gap-px overflow-hidden max-sm:[&>li:last-child:nth-child(odd)]:col-span-2 rounded-3xl border border-slate-200 bg-slate-200 shadow-xl shadow-marca-900/5 ${destaquesNumeros.length === 3 ? "sm:grid-cols-3" : ""}`}>
+          {destaquesNumeros.map(({ icone: I, valor, texto }) => (
+            <li key={texto} className="flex items-center gap-3 bg-white p-4 sm:gap-4 sm:p-6">
+              <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-laranja-500/15 text-laranja-600 sm:flex">
+                <I />
+              </span>
+              <span>
+                <span className="block font-display text-2xl font-extrabold leading-none text-marca-900 sm:text-3xl">{valor}</span>
+                <span className="mt-1 block text-xs text-slate-500 sm:text-sm">{texto}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* ===== ÁREAS ===== */}
+      <section id="areas" className="mx-auto max-w-7xl scroll-mt-20 px-4 pt-20 sm:px-6">
+        <p className="text-sm font-bold uppercase tracking-widest text-laranja-600">Áreas</p>
+        <h2 className="mt-2 text-3xl font-extrabold text-marca-900 sm:text-4xl">Escolha sua área</h2>
+        <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {areas.map(({ area, qtd }) => (
+            <Link
+              key={area}
+              href={`/cursos?categoria=${encodeURIComponent(area)}`}
+              className="group flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-4 transition hover:-translate-y-1 hover:border-laranja-500/50 hover:shadow-xl hover:shadow-marca-900/10 sm:flex-row sm:items-center sm:gap-4 sm:p-5"
+            >
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-marca-900 text-laranja-500 transition group-hover:bg-laranja-500 group-hover:text-marca-900">
+                <IconeCategoria categoria={area} />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-semibold leading-snug text-marca-900">{area}</span>
+                <span className="text-sm text-slate-500">{qtd} {qtd === 1 ? "curso" : "cursos"}</span>
+              </span>
+            </Link>
+          ))}
         </div>
       </section>
 
@@ -235,29 +259,40 @@ export default async function Inicio() {
               <p className="text-sm font-bold uppercase tracking-widest text-laranja-500">Certificado</p>
               <h2 className="mt-2 text-3xl font-extrabold sm:text-4xl">Concluiu? Seu certificado sai na hora.</h2>
               <p className="mt-5 max-w-lg text-lg text-slate-300">
-                Acompanhe seu progresso aula a aula. Quando terminar, o certificado com seu nome, o curso e a carga horária fica disponível na sua área do aluno.
+                Quando terminar, o certificado com seu nome, o curso e a carga horária fica disponível na sua área do aluno.
               </p>
+              <ul className="mt-6 space-y-2 text-slate-200">
+                {["Código de verificação e QR Code", "Conteúdo programático no verso", "PDF para baixar e imprimir"].map((t) => (
+                  <li key={t} className="flex items-center gap-2"><IconeCheck className="h-5 w-5 text-laranja-500" /> {t}</li>
+                ))}
+              </ul>
               <Link href="/cursos" className="mt-8 inline-flex items-center gap-2 rounded-full bg-laranja-500 px-7 py-3.5 font-bold text-marca-900 transition hover:bg-laranja-400">
                 Escolher meu curso <IconeSeta className="h-5 w-5" />
               </Link>
             </div>
-            {/* Prévia ilustrativa do certificado */}
-            <div className="mx-auto w-full max-w-md -rotate-2 rounded-2xl bg-white p-2 text-marca-900 shadow-2xl">
-              <div className="rounded-xl border-2 border-laranja-500/60 p-7 text-center">
-                <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-laranja-600">Certificado de conclusão</p>
-                <p className="mt-5 text-xs text-slate-500">Certificamos que</p>
-                <p className="mt-1 font-display text-2xl font-bold">Seu Nome Aqui</p>
-                <p className="mt-3 text-xs leading-relaxed text-slate-500">
-                  concluiu o curso <strong className="text-marca-900">{vitrine?.nome ?? "Curso Tecpro"}</strong>, com carga horária de {vitrine?.cargaHoraria ?? 40} horas.
-                </p>
-                <div className="mt-6 flex items-end justify-between border-t border-slate-200 pt-4 text-left">
-                  <div className="rounded-md bg-marca-900 px-2 py-1.5">
-                    <Image src="/logo-tecpro-transparente.png" alt="" width={88} height={32} />
-                  </div>
-                  <p className="text-[10px] text-slate-400">Código de validação<br /><span className="font-mono text-marca-900">TP-XXXX-XXXX</span></p>
-                </div>
+            {/* Certificado de verdade (gerado pelo próprio site), frente e verso, com nome de exemplo */}
+            <figure className="relative mx-auto w-full max-w-lg">
+              <div className="relative pb-[14%] pr-[16%]">
+              <Image
+                src="/certificado-exemplo-verso.jpg"
+                alt="Verso do certificado com o conteúdo programático do curso"
+                width={1287}
+                height={910}
+                className="absolute bottom-0 right-0 w-[84%] rotate-3 rounded-xl shadow-2xl ring-1 ring-white/20"
+              />
+              <Image
+                src="/certificado-exemplo-frente.jpg"
+                alt="Frente do certificado Tecpro com nome, curso, carga horária e código de verificação"
+                width={1287}
+                height={910}
+                className="relative w-full -rotate-2 rounded-xl shadow-2xl ring-1 ring-white/20"
+              />
               </div>
-            </div>
+              <figcaption className="mt-6 flex flex-wrap justify-center gap-2 text-xs font-semibold">
+                <span className="rounded-full bg-white px-3 py-1.5 text-marca-900">Frente: seus dados e QR Code</span>
+                <span className="rounded-full bg-laranja-500 px-3 py-1.5 text-marca-900">Verso: conteúdo do curso</span>
+              </figcaption>
+            </figure>
           </div>
         </div>
       </section>
@@ -344,4 +379,11 @@ function VitrineCursos({
       </div>
     </section>
   );
+}
+
+/** 593 -> "593"; 12.480 -> "+12 mil" (sempre para baixo: nunca aumenta o número real). */
+function contagemAmigavel(n: number): string {
+  if (n < 1000) return String(n);
+  const mil = Math.floor(n / 1000);
+  return `${n > mil * 1000 ? "+" : ""}${mil.toLocaleString("pt-BR")} mil`;
 }

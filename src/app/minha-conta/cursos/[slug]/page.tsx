@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { lembrarDeComprar } from "@/lib/lembrete-certificado";
 import { cursoDoAluno, exigirAluno } from "@/lib/area-aluno";
 import { AnelProgresso } from "@/components/aluno/Progresso";
+import { Conquistas } from "@/components/aluno/Conquistas";
 import { CartaoCertificado } from "@/components/aluno/CartaoCertificado";
 import { situacaoCertificado } from "@/lib/certificados";
 import { prazoDoCurso } from "@/lib/prazo-certificado";
@@ -40,13 +41,19 @@ export default async function MeuCurso({ params, searchParams }: Props) {
             </Link>
             <h1 className="mt-3 text-3xl font-extrabold sm:text-4xl">{c.curso.nome}</h1>
             <p className="mt-2 text-slate-300">{c.feitas} de {c.total} aulas concluídas · {c.curso.cargaHoraria} horas</p>
+            {/* No celular, barra de progresso no lugar do anel */}
+            <div className="mt-4 flex items-center gap-3 md:hidden">
+              <div className="h-3 flex-1 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-laranja-500" style={{ width: `${c.pct}%` }} /></div>
+              <span className="font-display font-bold">{c.pct}%</span>
+            </div>
             {c.proxima && (
-              <Link href={link(c.proxima.id)} className="mt-6 inline-flex items-center gap-2 rounded-full bg-laranja-500 px-7 py-3.5 font-bold text-marca-900 hover:bg-laranja-400">
-                <IconePlay className="h-5 w-5" /> {c.feitas === 0 ? "Começar curso" : c.pct === 100 ? "Rever aulas" : "Continuar"}
+              <Link href={link(c.proxima.id)} className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-laranja-500 px-7 py-4 text-lg font-bold text-marca-900 shadow-lg shadow-laranja-500/30 hover:bg-laranja-400 sm:inline-flex sm:w-auto sm:py-3.5 sm:text-base">
+                <IconePlay className="h-6 w-6" /> {c.feitas === 0 ? "Começar curso" : c.pct === 100 ? "Rever aulas" : `Continuar: aula ${c.aulas.indexOf(c.proxima) + 1}`}
               </Link>
             )}
+            <div className="mt-7"><Conquistas feitas={c.feitas} pct={c.pct} claro /></div>
           </div>
-          <AnelProgresso pct={c.pct} />
+          <div className="hidden md:block"><AnelProgresso pct={c.pct} tamanho={140} /></div>
         </div>
       </section>
 
@@ -68,7 +75,7 @@ export default async function MeuCurso({ params, searchParams }: Props) {
                       return (
                         <li key={a.id}>
                           {/* Tocar numa aula trancada leva à aula atual com o aviso do que falta (antes não fazia nada). */}
-                          <Link href={link(a.id)} prefetch={false} className="flex items-center gap-3 px-6 py-3.5 text-sm text-slate-400" title="Conclua as aulas anteriores para liberar">
+                          <Link href={link(a.id)} prefetch={false} className="flex items-center gap-3 px-5 py-4 text-[15px] text-slate-400 sm:px-6 sm:py-3.5 sm:text-sm" title="Conclua as aulas anteriores para liberar">
                             <IconeCadeado className="h-6 w-6 shrink-0" />
                             <span>{a.titulo}</span>
                           </Link>
@@ -76,7 +83,7 @@ export default async function MeuCurso({ params, searchParams }: Props) {
                       );
                     return (
                       <li key={a.id}>
-                        <Link href={link(a.id)} className="flex items-center gap-3 px-6 py-3.5 text-sm hover:bg-marca-50">
+                        <Link href={link(a.id)} className="flex items-center gap-3 px-5 py-4 text-[15px] hover:bg-marca-50 sm:px-6 sm:py-3.5 sm:text-sm">
                           <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${ok ? "bg-green-500 text-white" : "border-2 border-slate-200"}`}>
                             {ok && <IconeCheck className="h-4 w-4" />}
                           </span>

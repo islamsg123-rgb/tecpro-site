@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { precoDoCurso, getCursoPublicoPorSlug, getCursosPublicos, getModulos } from "@/lib/cursos";
@@ -6,7 +7,7 @@ import { CapaCurso } from "@/components/CapaCurso";
 import { CartaoCurso } from "@/components/CartaoCurso";
 import { Duvidas } from "@/components/Duvidas";
 import {
-  IconeCadeado, IconeCelular, IconeCertificado, IconeCheck, IconeChevron, IconePlay, IconeRelogio,
+  IconeCadeado, IconeCategoria, IconeCelular, IconeCertificado, IconeCheck, IconeChevron, IconePlay, IconeRelogio,
 } from "@/components/Icones";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
 
@@ -40,18 +41,26 @@ export default async function PaginaCurso({ params }: Props) {
   }
   const [modulos, todos] = await Promise.all([getModulos(curso.id), getCursosPublicos()]);
   const totalAulas = modulos.reduce((n, m) => n + m.aulas.length, 0);
-  const relacionados = todos.filter((c) => c.id !== curso.id && c.categoria === curso.categoria).concat(
-    todos.filter((c) => c.id !== curso.id && c.categoria !== curso.categoria),
+  const relacionados = todos.filter((c) => c.id !== curso.id && c.area === curso.area).concat(
+    todos.filter((c) => c.id !== curso.id && c.area !== curso.area),
   ).slice(0, 3);
   const preco = precoDoCurso(curso);
   const gratis = curso.gratuito;
 
-  const itens = [
-    { i: IconeRelogio, t: `${curso.cargaHoraria} horas de carga horária` },
-    { i: IconePlay, t: `${totalAulas} aulas em vídeo` },
-    { i: IconeCelular, t: "Acesso pelo celular e computador" },
-    { i: IconeCertificado, t: "Certificado de conclusão" },
+  // Resumo do curso em 4 quadros. Curso grátis não fala de certificado aqui (pedido do dono, PR #96).
+  const resumo = [
+    { i: IconeRelogio, v: `${curso.cargaHoraria}h`, t: "de carga horária" },
+    { i: IconePlay, v: String(totalAulas), t: totalAulas === 1 ? "aula em vídeo" : "aulas em vídeo" },
+    { i: IconeCheck, v: "Do zero", t: "sem pré-requisito" },
+    gratis
+      ? { i: IconeCelular, v: "100%", t: "online, no celular" }
+      : { i: IconeCertificado, v: "Incluso", t: "certificado ao concluir" },
   ];
+  // "O que você vai aprender": os títulos reais das primeiras aulas.
+  // Pega aulas espalhadas pelo curso todo (não só as primeiras, que já aparecem em "Conteúdo do curso").
+  const titulos = Array.from(new Set(modulos.flatMap((m) => m.aulas.map((a) => a.titulo.trim())).filter((t) => t.length > 3)));
+  const passo = Math.max(1, titulos.length / 8);
+  const aprender = Array.from(new Set(Array.from({ length: Math.min(8, titulos.length) }, (_, k) => titulos[Math.floor(k * passo)])));
 
   return (
     <>
@@ -62,25 +71,53 @@ export default async function PaginaCurso({ params }: Props) {
           <nav className="flex items-center gap-2 text-sm text-slate-400">
             <Link href="/cursos" className="hover:text-white">Cursos</Link>
             <IconeChevron className="h-4 w-4 -rotate-90" />
-            <Link href={`/cursos?categoria=${encodeURIComponent(curso.categoria)}`} className="hover:text-white">{curso.categoria}</Link>
+            <Link href={`/cursos?categoria=${encodeURIComponent(curso.area)}`} className="flex items-center gap-1.5 hover:text-white">
+              <IconeCategoria categoria={curso.area} className="h-4 w-4 text-laranja-500" /> {curso.area}
+            </Link>
           </nav>
           <div className="lg:max-w-[calc(100%-420px)]">
-            <h1 className="mt-6 text-4xl font-extrabold leading-tight sm:text-5xl">{curso.nome}</h1>
-            <p className="mt-5 text-lg leading-relaxed text-slate-300">{curso.resumo}</p>
-            <ul className="mt-8 flex flex-wrap gap-3 text-sm">
-              {itens.map(({ i: I, t }) => (
-                <li key={t} className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-slate-200">
-                  <I className="h-4 w-4 text-laranja-500" /> {t}
+            {/* No celular a capa aparece logo no topo (no computador ela fica no cartão ao lado). */}
+            <div className="mt-5 overflow-hidden rounded-2xl shadow-2xl shadow-black/30 lg:hidden">
+              <CapaCurso curso={curso} />
+            </div>
+            <h1 className="mt-6 text-3xl font-extrabold leading-tight sm:text-5xl">{curso.nome}</h1>
+            <p className="mt-4 text-base leading-relaxed text-slate-300 sm:text-lg">{curso.resumo}</p>
+            <ul className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {resumo.map(({ i: I, v, t }) => (
+                <li key={t} className="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
+                  <I className="h-5 w-5 text-laranja-500" />
+                  <p className="mt-2 font-display text-xl font-bold leading-none">{v}</p>
+                  <p className="mt-1 text-xs text-slate-300">{t}</p>
                 </li>
               ))}
             </ul>
+            <Link
+              href={`/checkout/${curso.slug}`}
+              className="mt-7 flex w-full items-center justify-center gap-2 rounded-full bg-laranja-500 py-4 font-bold text-marca-900 shadow-lg shadow-laranja-500/30 lg:hidden"
+            >
+              {gratis ? "Matricular grátis" : `Quero me matricular · ${preco}`}
+            </Link>
           </div>
         </div>
       </section>
 
       <div className="mx-auto grid max-w-7xl gap-12 px-4 pb-32 pt-10 sm:px-6 lg:grid-cols-[1fr_380px] lg:pb-24">
         <div className="min-w-0">
-          <section className="rounded-3xl border border-slate-200 bg-white p-7 sm:p-9">
+          {aprender.length >= 3 && (
+            <section className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-9">
+              <h2 className="text-2xl font-bold text-marca-900">O que você vai aprender</h2>
+              <ul className="mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+                {aprender.map((t) => (
+                  <li key={t} className="flex items-start gap-3 text-slate-700">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-laranja-500/15 text-laranja-600"><IconeCheck className="h-4 w-4" /></span>
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 sm:p-9">
             <h2 className="text-2xl font-bold text-marca-900">Sobre o curso</h2>
             <div
               className="conteudo-html mt-4 leading-relaxed text-slate-600"
@@ -92,7 +129,7 @@ export default async function PaginaCurso({ params }: Props) {
           <section className="mt-8">
             <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
               <h2 className="text-2xl font-bold text-marca-900">Conteúdo do curso</h2>
-              <p className="text-sm text-slate-500">{modulos.length} módulos · {totalAulas} aulas</p>
+              <p className="text-sm text-slate-500">{modulos.length} {modulos.length === 1 ? "módulo" : "módulos"} · {totalAulas} aulas</p>
             </div>
             <div className="mt-5 space-y-3">
               {modulos.map((m, i) => (
@@ -120,6 +157,18 @@ export default async function PaginaCurso({ params }: Props) {
             </div>
           </section>
 
+          {!gratis && (
+            <section className="mt-12 overflow-hidden rounded-3xl bg-marca-900 p-6 text-white sm:p-9">
+              <p className="text-sm font-bold uppercase tracking-widest text-laranja-500">Certificado incluído</p>
+              <h2 className="mt-1 text-2xl font-bold">Seu certificado de {curso.cargaHoraria} horas</h2>
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <Image src="/certificado-exemplo-frente.jpg" alt="Exemplo da frente do certificado" width={1287} height={910} className="rounded-xl ring-1 ring-white/20" />
+                <Image src="/certificado-exemplo-verso.jpg" alt="Exemplo do verso do certificado, com o conteúdo do curso" width={1287} height={910} className="rounded-xl ring-1 ring-white/20" />
+              </div>
+              <p className="mt-4 text-sm text-slate-300">Frente com seu nome e código de verificação; verso com o conteúdo programático. Imagem de exemplo.</p>
+            </section>
+          )}
+
           <section className="mt-12">
             <h2 className="text-2xl font-bold text-marca-900">Dúvidas sobre o curso</h2>
             <div className="mt-5">
@@ -145,7 +194,7 @@ export default async function PaginaCurso({ params }: Props) {
         </div>
 
         {/* Cartão de compra */}
-        <aside className="lg:-mt-72">
+        <aside className="hidden lg:-mt-72 lg:block">
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-marca-900/10 lg:sticky lg:top-24">
             <CapaCurso curso={curso} />
             <div className="p-7">
@@ -187,7 +236,7 @@ export default async function PaginaCurso({ params }: Props) {
       {/* Barra de compra fixa no celular */}
       <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-4 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
         <div>
-          <p className="text-xs text-slate-500">{curso.cargaHoraria}h · Certificado</p>
+          <p className="text-xs text-slate-500">{curso.cargaHoraria}h · {gratis ? `${totalAulas} aulas` : "Certificado incluso"}</p>
           <p className="font-display text-xl font-bold text-marca-900">{preco}</p>
         </div>
         <Link href={`/checkout/${curso.slug}`} className="rounded-full bg-laranja-500 px-6 py-3 text-sm font-bold text-marca-900">

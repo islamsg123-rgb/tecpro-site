@@ -206,7 +206,7 @@ export function AulaInterativa(p: Props) {
       {/* Sem prova: o botão fica logo abaixo do vídeo. Com prova: fica depois da prova, onde o aluno termina. */}
       {p.perguntas.length === 0 && children(p, pronto, pendencias, aviso, trechoQueFalta)}
       {p.perguntas.length > 0 && !p.feita && (
-        <p className="mt-4 text-sm text-slate-600">Depois do vídeo, responda a prova abaixo. O botão para ir à próxima aula fica no fim da página.</p>
+        <p className="mt-4 text-sm text-slate-600">Depois do vídeo, faça a prova logo abaixo.</p>
       )}
 
       {p.perguntas.length > 0 && (
@@ -233,13 +233,13 @@ function children(p: Props, pronto: boolean, pendencias: string[], aviso: string
           <IconeCheck className="h-5 w-5" /> Aula concluída
         </span>
       ) : (
-        <form action={alternarAula}>
+        <form action={alternarAula} className="w-full sm:w-auto">
           <input type="hidden" name="slug" value={p.slug} />
           <input type="hidden" name="aulaId" value={p.aulaId} />
           {p.proximaId && <input type="hidden" name="irPara" value={p.proximaId} />}
           <button
             disabled={!pronto}
-            className="inline-flex items-center gap-2 rounded-full bg-laranja-500 px-6 py-3 font-bold text-marca-900 transition hover:bg-laranja-400 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-laranja-500 px-6 py-4 text-lg font-bold text-marca-900 shadow-lg shadow-laranja-500/20 transition disabled:shadow-none sm:inline-flex sm:w-auto sm:py-3 sm:text-base hover:bg-laranja-400 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
           >
             {pronto ? <IconeCheck className="h-5 w-5" /> : <IconeCadeado className="h-5 w-5" />}
             {p.proximaId ? "Concluir e ir para a próxima" : "Concluir aula"}
@@ -247,7 +247,7 @@ function children(p: Props, pronto: boolean, pendencias: string[], aviso: string
         </form>
       )}
       {p.apostila && (
-        <a href={p.apostila} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full border-2 border-marca-900 px-5 py-2.5 text-sm font-bold text-marca-900 hover:bg-marca-50">
+        <a href={p.apostila} target="_blank" rel="noopener noreferrer" className="inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-marca-900 px-5 py-3 sm:w-auto sm:py-2.5 text-sm font-bold text-marca-900 hover:bg-marca-50">
           Baixar apostila (PDF)
         </a>
       )}

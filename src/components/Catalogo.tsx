@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import type { Curso } from "@/lib/types";
 import { CartaoCurso } from "./CartaoCurso";
-import { IconeBusca } from "./Icones";
+import { IconeBusca, IconeCategoria } from "./Icones";
+import { AREAS } from "@/lib/areas";
 
 function normalizar(t: string) {
   return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -26,14 +27,15 @@ export function Catalogo({
   const [ordem, setOrdem] = useState("relevancia");
 
   const categorias = useMemo(
-    () => ["Todas", ...Array.from(new Set(cursos.map((c) => c.categoria))).sort()],
+    // Áreas da loja na ordem de lib/areas.ts (só as que têm curso).
+    () => ["Todas", ...AREAS.filter((a) => cursos.some((c) => c.area === a))],
     [cursos],
   );
 
   const termo = normalizar(busca.trim());
   const filtrados = cursos
     .filter((c) => tipo === "todos" || (tipo === "gratuitos" ? c.gratuito : !c.gratuito))
-    .filter((c) => (categoria === "Todas" || c.categoria === categoria) && (!termo || normalizar(`${c.nome} ${c.resumo}`).includes(termo)))
+    .filter((c) => (categoria === "Todas" || c.area === categoria || c.categoria === categoria) && (!termo || normalizar(`${c.nome} ${c.resumo}`).includes(termo)))
     .sort((a, b) =>
       ordem === "menor" ? a.precoCentavos - b.precoCentavos : ordem === "maior" ? b.precoCentavos - a.precoCentavos : ordem === "nome" ? a.nome.localeCompare(b.nome) : 0,
     );
@@ -85,16 +87,18 @@ export function Catalogo({
         ))}
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      {/* No celular as áreas ficam numa linha só, de passar com o dedo. */}
+      <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
         {categorias.map((cat) => (
           <button
             key={cat}
             type="button"
             onClick={() => setCategoria(cat)}
-            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+            className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition ${
               categoria === cat ? "bg-marca-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-marca-900"
             }`}
           >
+            {cat !== "Todas" && <IconeCategoria categoria={cat} className="h-4 w-4" />}
             {cat}
           </button>
         ))}

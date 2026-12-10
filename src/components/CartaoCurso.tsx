@@ -14,10 +14,7 @@ export function CartaoCurso({ curso }: { curso: Curso }) {
         <CapaCurso curso={curso} comTitulo={false} className="transition duration-500 group-hover:scale-105" />
       </div>
       <div className="flex flex-1 flex-col p-6">
-        <span className="w-fit rounded-full bg-marca-50 px-3 py-1 text-xs font-semibold text-marca-700">
-          {curso.categoria}
-        </span>
-        <h3 className="mt-3 text-lg font-bold leading-snug text-marca-900">{curso.nome}</h3>
+        <h3 className="text-lg font-bold leading-snug text-marca-900">{curso.nome}</h3>
         <p className="mt-2 line-clamp-2 flex-1 text-sm leading-relaxed text-slate-500">{curso.resumo}</p>
         <div className="mt-4 flex gap-4 text-xs font-medium text-slate-500">
           <span className="flex items-center gap-1.5"><IconeRelogio className="h-4 w-4" /> {curso.cargaHoraria}h</span>
