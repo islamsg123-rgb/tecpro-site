@@ -56,11 +56,6 @@ export default async function PaginaCurso({ params }: Props) {
       ? { i: IconeCelular, v: "100%", t: "online, no celular" }
       : { i: IconeCertificado, v: "Incluso", t: "certificado ao concluir" },
   ];
-  // "O que você vai aprender": os títulos reais das primeiras aulas.
-  // Pega aulas espalhadas pelo curso todo (não só as primeiras, que já aparecem em "Conteúdo do curso").
-  const titulos = Array.from(new Set(modulos.flatMap((m) => m.aulas.map((a) => a.titulo.trim())).filter((t) => t.length > 3)));
-  const passo = Math.max(1, titulos.length / 8);
-  const aprender = Array.from(new Set(Array.from({ length: Math.min(8, titulos.length) }, (_, k) => titulos[Math.floor(k * passo)])));
 
   return (
     <>
@@ -103,21 +98,7 @@ export default async function PaginaCurso({ params }: Props) {
 
       <div className="mx-auto grid max-w-7xl gap-12 px-4 pb-32 pt-10 sm:px-6 lg:grid-cols-[1fr_380px] lg:pb-24">
         <div className="min-w-0">
-          {aprender.length >= 3 && (
-            <section className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-9">
-              <h2 className="text-2xl font-bold text-marca-900">O que você vai aprender</h2>
-              <ul className="mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-                {aprender.map((t) => (
-                  <li key={t} className="flex items-start gap-3 text-slate-700">
-                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-laranja-500/15 text-laranja-600"><IconeCheck className="h-4 w-4" /></span>
-                    {t}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          <section className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 sm:p-9">
+          <section className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-9">
             <h2 className="text-2xl font-bold text-marca-900">Sobre o curso</h2>
             <div
               className="conteudo-html mt-4 leading-relaxed text-slate-600"
