@@ -10,6 +10,7 @@ import {
   IconeCadeado, IconeCategoria, IconeCelular, IconeCertificado, IconeCheck, IconeChevron, IconePlay, IconeRelogio,
 } from "@/components/Icones";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
+import resumos from "@/data/resumos-cursos.json";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -45,6 +46,10 @@ export default async function PaginaCurso({ params }: Props) {
     todos.filter((c) => c.id !== curso.id && c.area !== curso.area),
   ).slice(0, 3);
   const preco = precoDoCurso(curso);
+  // Texto "O que você vai aprender", escrito a partir das aulas reais de cada curso (src/data/resumos-cursos.json).
+  const aprender = (resumos as Record<string, string>)[curso.id] ?? null;
+  // "Sobre o curso" só aparece quando a descrição da Escola Avançada diz mais do que o resumo do topo.
+  const descricaoLonga = curso.descricao.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().length > curso.resumo.length + 5;
   const gratis = curso.gratuito;
 
   // Resumo do curso em 4 quadros. Curso grátis não fala de certificado aqui (pedido do dono, PR #96).
@@ -98,14 +103,23 @@ export default async function PaginaCurso({ params }: Props) {
 
       <div className="mx-auto grid max-w-7xl gap-12 px-4 pb-32 pt-10 sm:px-6 lg:grid-cols-[1fr_380px] lg:pb-24">
         <div className="min-w-0">
-          <section className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-9">
-            <h2 className="text-2xl font-bold text-marca-900">Sobre o curso</h2>
-            <div
-              className="conteudo-html mt-4 leading-relaxed text-slate-600"
-              // A descrição vem da plataforma parceira em HTML.
-              dangerouslySetInnerHTML={{ __html: curso.descricao }}
-            />
-          </section>
+          {aprender && (
+            <section className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-9">
+              <h2 className="text-2xl font-bold text-marca-900">O que você vai aprender</h2>
+              <p className="mt-4 text-lg leading-relaxed text-slate-700">{aprender}</p>
+            </section>
+          )}
+
+          {(descricaoLonga || !aprender) && (
+            <section className={`rounded-3xl border border-slate-200 bg-white p-6 sm:p-9 ${aprender ? "mt-8" : ""}`}>
+              <h2 className="text-2xl font-bold text-marca-900">Sobre o curso</h2>
+              <div
+                className="conteudo-html mt-4 leading-relaxed text-slate-600"
+                // A descrição vem da plataforma parceira em HTML.
+                dangerouslySetInnerHTML={{ __html: curso.descricao }}
+              />
+            </section>
+          )}
 
           <section className="mt-8">
             <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
