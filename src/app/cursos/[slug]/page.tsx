@@ -47,7 +47,14 @@ export default async function PaginaCurso({ params }: Props) {
   ).slice(0, 3);
   const preco = precoDoCurso(curso);
   // Texto "O que você vai aprender", escrito a partir das aulas reais de cada curso (src/data/resumos-cursos.json).
-  const aprender = (resumos as Record<string, string>)[curso.id] ?? null;
+  // A 1ª frase diz para quem é o curso; o resto, o que a pessoa aprende.
+  const textoResumo = (resumos as Record<string, string>)[curso.id] ?? null;
+  const corte = textoResumo ? textoResumo.indexOf(". ") : -1;
+  const aprender = textoResumo
+    ? corte > 0
+      ? { paraQuem: semPara(textoResumo.slice(0, corte + 1)), oQue: textoResumo.slice(corte + 2) }
+      : { paraQuem: semPara(textoResumo), oQue: "" }
+    : null;
   // "Sobre o curso" só aparece quando a descrição da Escola Avançada diz mais do que o resumo do topo.
   const descricaoLonga = curso.descricao.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().length > curso.resumo.length + 5;
   const gratis = curso.gratuito;
@@ -105,8 +112,14 @@ export default async function PaginaCurso({ params }: Props) {
         <div className="min-w-0">
           {aprender && (
             <section className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-9">
-              <h2 className="text-2xl font-bold text-marca-900">O que você vai aprender</h2>
-              <p className="mt-4 text-lg leading-relaxed text-slate-700">{aprender}</p>
+              <h2 className="text-2xl font-bold text-marca-900">Para quem é este curso</h2>
+              <p className="mt-3 text-lg leading-relaxed text-slate-700">{aprender.paraQuem}</p>
+              {aprender.oQue && (
+                <>
+                  <h2 className="mt-7 text-2xl font-bold text-marca-900">O que você vai aprender</h2>
+                  <p className="mt-3 text-lg leading-relaxed text-slate-700">{aprender.oQue}</p>
+                </>
+              )}
             </section>
           )}
 
@@ -240,4 +253,10 @@ export default async function PaginaCurso({ params }: Props) {
       </div>
     </>
   );
+}
+
+/** "Para quem quer..." vira "Quem quer..." (o título da seção já diz "Para quem é este curso"). */
+function semPara(frase: string): string {
+  const t = frase.replace(/^Para\s+/, "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
