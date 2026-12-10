@@ -11,10 +11,11 @@ import {
   salvarDepoimento, salvarFuncionario, type Secao, dadosExtrasAluno, definirCursoRemovido, salvarDadosAluno, obterFuncionario,
 } from "@/lib/dados/painel";
 import { excluirAluno } from "@/lib/dados/excluir-aluno";
-import { certificadoDoAluno, corrigirNomeCertificados, definirAulaConcluida, esquecerContasDoPainel, obterAluno } from "@/lib/dados";
+import { certificadoDoAluno, certificadosDoEmail, corrigirNomeCertificados, definirAulaConcluida, esquecerContasDoPainel, obterAluno } from "@/lib/dados";
 import { cursosDoAluno } from "@/lib/area-aluno";
 import { emitirCertificadoPeloPainel, limparNome, situacaoCertificado } from "@/lib/certificados";
 import { enviarCertificadoPorEmail, lembrarDeComprar } from "@/lib/lembrete-certificado";
+import { salvarDatasCertificado } from "@/lib/datas-certificado";
 import { aulasDaLiberacao, aulasLiberadasDoAluno, registrarAulaLiberada, registrarLiberacaoDesfeita } from "@/lib/dados/aulas-liberadas";
 import { clientePorEmail, cobrancaParaLiberacao, pagamentoEmSimulacao } from "@/lib/pagamentos";
 import { liberarAcesso } from "@/lib/pagamentos/liberacao";
@@ -346,6 +347,55 @@ export async function corrigirNomeCertificadoAcao(f: FormData) {
   const r = await atualizarNomeNosCertificados(email, nome, Boolean(f.get("reenviar")), quem.email, codigo ? [codigo] : undefined);
   revalidatePath("/admin/alunos");
   redirect(ficha(email, `${r === "cert-erro" ? "erro" : "salvo"}=${r}#certificados`));
+}
+
+/** Seção "Certificados emitidos": corrige a data de início e/ou de conclusão impressas no certificado. */
+export async function corrigirDatasCertificadoAcao(f: FormData) {
+  const quem = await exigirAdmin("alunos");
+  const email = String(f.get("email") ?? "").trim().toLowerCase();
+  const codigo = String(f.get("codigo") ?? "");
+  const voltar = (q: string): never => redirect(ficha(email, `${q}#certificados`));
+  const dia = (k: string) => {
+    const v = String(f.get(k) ?? "").trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+  };
+  const cert = (await certificadosDoEmail(email).catch(() => [])).find((c) => c.codigo === codigo);
+  if (!cert) voltar("erro=datas-erro");
+  const original = f.get("original") === "1";
+  const inicio = original ? null : dia("inicio");
+  const conclusao = original ? null : dia("conclusao");
+  const motivo = String(f.get("motivo") ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+  if (!original) {
+    if (!conclusao) voltar("erro=datas-conclusao");
+    const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+    if (conclusao! > hoje || (inicio && inicio > hoje)) voltar("erro=datas-futuro");
+    if (inicio && inicio > conclusao!) voltar("erro=datas-ordem");
+    if ((inicio ?? conclusao!) < "2000-01-01") voltar("erro=datas-ordem");
+    if (!motivo) voltar("erro=datas-motivo");
+  }
+  try {
+    await salvarDatasCertificado(codigo, inicio, conclusao, motivo, quem.email);
+  } catch {
+    voltar("erro=datas-erro");
+  }
+  const br = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
+  await registrarEventoMatricula(
+    "datas no certificado", true,
+    original
+      ? `${codigo}: datas voltaram ao original por ${quem.email}`
+      : `${codigo}: início ${br(inicio)}, conclusão ${br(conclusao)} por ${quem.email}. Motivo: ${motivo}`,
+  ).catch(() => undefined);
+  let r = original ? "datas-original" : "datas";
+  if (f.get("reenviar")) {
+    try {
+      await enviarCertificadoPorEmail(cert!, true);
+      r += "-email";
+    } catch {
+      r = "datas-sem-email";
+    }
+  }
+  revalidatePath("/admin/alunos");
+  voltar(`salvo=${r}`);
 }
 
 /** Libera um curso para o aluno (cria na Escola Avançada, se for o caso, e vincula). */

@@ -6,6 +6,7 @@ import { titulosLocais } from "./conteudo-escola";
 import { getModulos } from "./cursos";
 import { slugify } from "./escola-avancada/adapter";
 import { SITE_OFICIAL } from "./site";
+import { comDatasDoCertificado } from "./datas-certificado";
 
 /** Link permanente do PDF e da página de validação (sempre no endereço oficial). */
 export const linkPdfCertificado = (codigo: string) => `${SITE_OFICIAL}/certificados/${codigo}/pdf`;
@@ -15,7 +16,8 @@ export const nomeArquivoCertificado = (cert: Certificado) => `certificado-${slug
 /** PDF do certificado. CPF vem do cadastro; se não tiver, o certificado sai sem ele. */
 export async function pdfDoCertificado(cert: Certificado): Promise<Uint8Array> {
   const cpf = await dadosExtrasAluno(cert.email).then((d) => d.cpf).catch(() => null);
-  return gerarPdfCertificado({ ...cert, cpf, aulas: await aulasDoCurso(cert.cursoId) }, linkValidarCertificado(cert.codigo));
+  const comDatas = await comDatasDoCertificado(cert);
+  return gerarPdfCertificado({ ...comDatas, cpf, aulas: await aulasDoCurso(cert.cursoId) }, linkValidarCertificado(cert.codigo));
 }
 
 /** Títulos das aulas para o verso (conteúdo programático). Sem lista, o PDF sai só com a frente. */

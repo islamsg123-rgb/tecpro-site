@@ -13,6 +13,7 @@ import { linkPdfCertificado, linkValidarCertificado, nomeArquivoCertificado, pdf
 import { descadastrados, DIAS_EMAILS_CERTIFICADO, EMAIL_DO_DESCONTO, linkDescadastro, obterConfigLembretes, type ConfigCertificado } from "./lembretes";
 import { titulosLocais } from "./conteudo-escola";
 import { linkEmitirCertificado } from "./whatsapp-certificado";
+import { comDatasDoCertificado } from "./datas-certificado";
 
 /**
  * E-mails do certificado (sequência de 8, pedido do dono em 2026-12-03; textos em email.ts, emailSequenciaCertificado):
@@ -452,8 +453,9 @@ export async function certificadoLiberado(email: string, cursoId: string) {
 export async function enviarCertificadoPorEmail(cert: Certificado, forcar = false): Promise<void> {
   const email = norm(cert.email);
   const pdf = await pdfDoCertificado(cert);
+  const { conclusaoEm } = await comDatasDoCertificado(cert);
   const e = emailCertificadoEmitido({
-    nome: cert.nomeAluno, curso: cert.cursoNome, horas: cert.cargaHoraria, codigo: cert.codigo, emitidoEm: cert.emitidoEm,
+    nome: cert.nomeAluno, curso: cert.cursoNome, horas: cert.cargaHoraria, codigo: cert.codigo, emitidoEm: conclusaoEm,
     linkPdf: linkPdfCertificado(cert.codigo), linkValidar: linkValidarCertificado(cert.codigo),
   });
   const id = await reservar("entrega", email, cert.cursoId, cert.cursoNome, cert.nomeAluno);
