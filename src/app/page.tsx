@@ -41,9 +41,8 @@ export default async function Inicio() {
   const areas = AREAS.map((a) => ({ area: a, qtd: cursos.filter((c) => c.area === a).length })).filter((a) => a.qtd > 0);
   // Números de verdade, contados no banco. Só aparecem quando já são expressivos.
   const destaquesNumeros = [
-    numeros && numeros.alunos >= 100 && { icone: IconeUsuarios, valor: contagemAmigavel(numeros.alunos), texto: "alunos cadastrados" },
+    numeros && numeros.alunos >= 100 && { icone: IconeUsuarios, valor: contagemAmigavel(numeros.alunos), texto: "alunos matriculados" },
     { icone: IconePlay, valor: String(cursos.length), texto: "cursos online" },
-    numeros && numeros.certificados >= 20 && { icone: IconeCertificado, valor: contagemAmigavel(numeros.certificados), texto: "certificados emitidos" },
     { icone: IconeMedalha, valor: String(areas.length), texto: "áreas para escolher" },
   ].filter(Boolean) as { icone: typeof IconePlay; valor: string; texto: string }[];
   const vitrine = cursos[0];
@@ -136,7 +135,7 @@ export default async function Inicio() {
 
       {/* ===== NÚMEROS REAIS ===== */}
       <section className="relative z-10 mx-auto -mt-10 max-w-7xl px-4 sm:px-6">
-        <ul className={`grid grid-cols-2 gap-px overflow-hidden max-sm:[&>li:last-child:nth-child(odd)]:col-span-2 rounded-3xl border border-slate-200 bg-slate-200 shadow-xl shadow-marca-900/5 ${destaquesNumeros.length === 4 ? "lg:grid-cols-4" : destaquesNumeros.length === 3 ? "sm:grid-cols-3" : ""}`}>
+        <ul className={`grid grid-cols-2 gap-px overflow-hidden max-sm:[&>li:last-child:nth-child(odd)]:col-span-2 rounded-3xl border border-slate-200 bg-slate-200 shadow-xl shadow-marca-900/5 ${destaquesNumeros.length === 3 ? "sm:grid-cols-3" : ""}`}>
           {destaquesNumeros.map(({ icone: I, valor, texto }) => (
             <li key={texto} className="flex items-center gap-3 bg-white p-4 sm:gap-4 sm:p-6">
               <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-laranja-500/15 text-laranja-600 sm:flex">
