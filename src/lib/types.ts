@@ -20,6 +20,8 @@ export interface Curso {
   capaUrl: string | null;
   cargaHoraria: number;
   categoria: string;
+  /** Área da loja (Saúde, Beleza, Indústria...), calculada pelo site em lib/areas.ts */
+  area: string;
 }
 
 export interface Aula {

@@ -33,11 +33,27 @@ export const IconeEmail = base(<><rect x="3" y="5" width="18" height="14" rx="2"
 export const IconeMenu = base(<path d="M4 7h16M4 12h16M4 17h16" />);
 export const IconeWhatsapp = base(<><path d="M4 20l1.3-3.8A8 8 0 1 1 8 19z" /><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1c-1-.5-1.5-1-2-2l1-1-1-2z" /></>);
 
+export const IconeSaude = base(<><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /><path d="M9 11h6M12 8v6" /></>);
+export const IconeCapacete = base(<><path d="M4 16a8 8 0 0 1 16 0" /><path d="M3 16h18v2H3z" /><path d="M10 8V5h4v3" /></>);
+export const IconeLivro = base(<><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" /><path d="M4 19V5M8 7h7" /></>);
+export const IconeBalao = base(<><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></>);
+export const IconeMedalha = base(<><circle cx="12" cy="15" r="5" /><path d="m9 10.5-3-7.5h4l2 4 2-4h4l-3 7.5" /><path d="m12 13 .9 1.6 1.7.3-1.3 1.2.3 1.7-1.6-.8-1.6.8.3-1.7-1.3-1.2 1.7-.3z" /></>);
+export const IconeUsuarios = base(<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6" /></>);
+
 const porCategoria: Record<string, ReturnType<typeof base>> = {
   Informática: IconeComputador,
   Negócios: IconeGrafico,
   Design: IconePincel,
   Tecnologia: IconeCodigo,
+  // Áreas da loja (src/lib/areas.ts)
+  Saúde: IconeSaude,
+  "Beleza e Estética": IconePincel,
+  "Indústria e Segurança": IconeCapacete,
+  "Administração e Negócios": IconeGrafico,
+  "Informática e Tecnologia": IconeComputador,
+  Educação: IconeChapeu,
+  "ENEM e Preparatórios": IconeLivro,
+  Idiomas: IconeBalao,
 };
 export function IconeCategoria({ categoria, className }: { categoria: string; className?: string }) {
   const I = porCategoria[categoria] ?? IconePasta;

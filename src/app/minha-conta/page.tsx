@@ -3,7 +3,8 @@ import Link from "next/link";
 import { cursosDoAluno, exigirAluno } from "@/lib/area-aluno";
 import { CapaCurso } from "@/components/CapaCurso";
 import { BarraProgresso } from "@/components/aluno/Progresso";
-import { IconeCertificado, IconePlay, IconeSeta } from "@/components/Icones";
+import { IconeCertificado, IconeMedalha, IconePlay } from "@/components/Icones";
+import { MEDALHAS, medalhasGanhas } from "@/components/aluno/Conquistas";
 
 export const metadata: Metadata = { title: "Meus cursos", robots: { index: false } };
 
@@ -29,34 +30,48 @@ export default async function MeusCursos() {
           {emAndamento?.proxima && (
             <Link
               href={`/minha-conta/cursos/${emAndamento.curso.slug}/aulas/${encodeURIComponent(emAndamento.proxima.id)}`}
-              className="group relative mt-8 flex flex-col gap-6 overflow-hidden rounded-3xl bg-marca-900 p-7 text-white sm:flex-row sm:items-center sm:p-9"
+              className="group relative mt-6 block overflow-hidden rounded-3xl bg-marca-900 text-white shadow-2xl shadow-marca-900/20 sm:mt-8"
             >
               <div className="fundo-grade absolute inset-0" />
-              <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-laranja-500/25 blur-3xl" />
-              <span className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-laranja-500 text-marca-900 transition group-hover:scale-105">
-                <IconePlay className="h-8 w-8" />
-              </span>
-              <div className="relative min-w-0 flex-1">
-                <p className="text-sm font-semibold text-laranja-500">Continue de onde parou</p>
-                <p className="mt-1 font-display text-xl font-bold sm:text-2xl">{emAndamento.proxima.titulo}</p>
-                <p className="mt-1 text-sm text-slate-300">{emAndamento.curso.nome}</p>
-                <div className="mt-4 flex items-center gap-3">
-                  <div className="max-w-xs flex-1"><BarraProgresso pct={emAndamento.pct} claro /></div>
-                  <span className="text-sm font-semibold">{emAndamento.pct}%</span>
+              <div className="absolute -right-16 -top-16 h-72 w-72 rounded-full bg-laranja-500/25 blur-3xl" />
+              <div className="relative grid gap-6 p-5 sm:p-8 md:grid-cols-[300px_1fr] md:items-center">
+                <div className="overflow-hidden rounded-2xl ring-1 ring-white/10">
+                  <CapaCurso curso={emAndamento.curso} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold uppercase tracking-widest text-laranja-500">
+                    {emAndamento.feitas === 0 ? "Comece por aqui" : "Continuar de onde parei"}
+                  </p>
+                  <p className="mt-2 font-display text-2xl font-bold leading-tight sm:text-3xl">{emAndamento.proxima.titulo}</p>
+                  <p className="mt-1 text-slate-300">
+                    Aula {emAndamento.aulas.indexOf(emAndamento.proxima) + 1} de {emAndamento.total} · {emAndamento.curso.nome}
+                  </p>
+                  <div className="mt-5 flex items-center gap-3">
+                    <div className="h-3 flex-1 overflow-hidden rounded-full bg-white/15">
+                      <div className="h-full rounded-full bg-laranja-500" style={{ width: `${emAndamento.pct}%` }} />
+                    </div>
+                    <span className="font-display text-lg font-bold">{emAndamento.pct}%</span>
+                  </div>
+                  <p className="mt-2 text-sm text-slate-300">
+                    {emAndamento.total - emAndamento.feitas === 1 ? "Falta só 1 aula" : `Faltam ${emAndamento.total - emAndamento.feitas} aulas`} · {medalhasGanhas(emAndamento.feitas, emAndamento.pct)} de {MEDALHAS.length} medalhas
+                  </p>
+                  <span className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-laranja-500 px-8 py-4 text-lg font-bold text-marca-900 shadow-lg shadow-laranja-500/30 transition group-hover:bg-laranja-400 sm:w-fit">
+                    <IconePlay className="h-6 w-6" /> {emAndamento.feitas === 0 ? "Começar agora" : "Continuar aula"}
+                  </span>
                 </div>
               </div>
-              <IconeSeta className="relative hidden h-7 w-7 text-white/60 sm:block" />
             </Link>
           )}
 
-          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <h2 className="mt-12 text-xl font-bold text-marca-900">Todos os meus cursos</h2>
+          <div className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {cursos.map((c) => (
               <Link
                 key={c.curso.id}
                 href={`/minha-conta/cursos/${c.curso.slug}`}
                 className="group flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white transition hover:-translate-y-1 hover:shadow-xl"
               >
-                <CapaCurso curso={c.curso} comTitulo={false} />
+                <CapaCurso curso={c.curso} />
                 <div className="flex flex-1 flex-col p-6">
                   <h2 className="text-lg font-bold leading-snug text-marca-900">{c.curso.nome}</h2>
                   <p className="mt-1 text-sm text-slate-500">{c.feitas} de {c.total} aulas concluídas</p>
@@ -65,9 +80,13 @@ export default async function MeusCursos() {
                       <BarraProgresso pct={c.pct} />
                       <span className="w-10 text-right text-sm font-bold text-marca-900">{c.pct}%</span>
                     </div>
-                    {c.pct === 100 && (
+                    {c.pct === 100 ? (
                       <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-green-700">
                         <IconeCertificado className="h-5 w-5" /> Curso concluído
+                      </p>
+                    ) : (
+                      <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-laranja-600">
+                        <IconeMedalha className="h-5 w-5" /> {medalhasGanhas(c.feitas, c.pct)} de {MEDALHAS.length} medalhas
                       </p>
                     )}
                   </div>
