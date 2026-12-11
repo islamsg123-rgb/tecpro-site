@@ -6,5 +6,10 @@ import { usePathname } from "next/navigation";
 export function ForaDoPainel({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   if (pathname.startsWith("/admin")) return null;
-  return <>{children}</>;
+  // data-site-tecpro: some na página do Forma Brasil (ver globals.css), que tem cabeçalho e rodapé próprios.
+  return (
+    <div className="contents" data-site-tecpro>
+      {children}
+    </div>
+  );
 }

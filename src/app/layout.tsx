@@ -36,7 +36,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ForaDoPainel>
           <Rodape />
         </ForaDoPainel>
-        <BotaoAjuda />
+        {/* data-site-tecpro: o botão de ajuda da Tecpro não aparece na página do Forma Brasil. */}
+        <div className="contents" data-site-tecpro>
+          <BotaoAjuda />
+        </div>
         <VoltarAoPainel />
         <RegistraOrigem />
         <SinalOnline />
