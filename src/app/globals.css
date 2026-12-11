@@ -16,6 +16,15 @@
   --color-laranja-400: #ffb52e;
   --color-laranja-500: #ffa500; /* PRO da logo */
   --color-laranja-600: #e69200;
+  /* Programa Forma Brasil (cores tiradas do logo do programa) */
+  --color-fb-950: #012a04;
+  --color-fb-900: #023d06;
+  --color-fb-800: #035209;
+  --color-fb-700: #036109; /* verde do logo */
+  --color-fb-100: #e6f3e7;
+  --color-fb-50: #f3f9f3;
+  --color-fbamarelo-500: #fcca01; /* amarelo do logo */
+  --color-fbamarelo-400: #ffd83a;
   --font-sans: var(--fonte-texto), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--fonte-titulo), ui-sans-serif, system-ui, sans-serif;
 }
@@ -118,4 +127,9 @@ button[data-salvando]::after {
 .medalha-pula { animation: medalha-pula 0.7s cubic-bezier(.2,.9,.3,1.4) 0.1s both; }
 @media (prefers-reduced-motion: reduce) {
   .celebrar, .medalha-pula { animation: none; }
+}
+
+/* Página do Programa Forma Brasil (formabrasil.tecpromultiensino.com.br): tem cabeçalho e rodapé próprios. */
+body:has([data-forma-brasil]) [data-site-tecpro] {
+  display: none;
 }
