@@ -10,6 +10,7 @@ import {
   IconeCadeado, IconeCategoria, IconeCelular, IconeCertificado, IconeCheck, IconeChevron, IconePlay, IconeRelogio,
 } from "@/components/Icones";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
+import resumos from "@/data/resumos-cursos.json";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -45,6 +46,17 @@ export default async function PaginaCurso({ params }: Props) {
     todos.filter((c) => c.id !== curso.id && c.area !== curso.area),
   ).slice(0, 3);
   const preco = precoDoCurso(curso);
+  // Texto "O que você vai aprender", escrito a partir das aulas reais de cada curso (src/data/resumos-cursos.json).
+  // A 1ª frase diz para quem é o curso; o resto, o que a pessoa aprende.
+  const textoResumo = (resumos as Record<string, string>)[curso.id] ?? null;
+  const corte = textoResumo ? textoResumo.indexOf(". ") : -1;
+  const aprender = textoResumo
+    ? corte > 0
+      ? { paraQuem: semPara(textoResumo.slice(0, corte + 1)), oQue: textoResumo.slice(corte + 2) }
+      : { paraQuem: semPara(textoResumo), oQue: "" }
+    : null;
+  // "Sobre o curso" só aparece quando a descrição da Escola Avançada diz mais do que o resumo do topo.
+  const descricaoLonga = curso.descricao.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().length > curso.resumo.length + 5;
   const gratis = curso.gratuito;
 
   // Resumo do curso em 4 quadros. Curso grátis não fala de certificado aqui (pedido do dono, PR #96).
@@ -56,11 +68,6 @@ export default async function PaginaCurso({ params }: Props) {
       ? { i: IconeCelular, v: "100%", t: "online, no celular" }
       : { i: IconeCertificado, v: "Incluso", t: "certificado ao concluir" },
   ];
-  // "O que você vai aprender": os títulos reais das primeiras aulas.
-  // Pega aulas espalhadas pelo curso todo (não só as primeiras, que já aparecem em "Conteúdo do curso").
-  const titulos = Array.from(new Set(modulos.flatMap((m) => m.aulas.map((a) => a.titulo.trim())).filter((t) => t.length > 3)));
-  const passo = Math.max(1, titulos.length / 8);
-  const aprender = Array.from(new Set(Array.from({ length: Math.min(8, titulos.length) }, (_, k) => titulos[Math.floor(k * passo)])));
 
   return (
     <>
@@ -103,28 +110,29 @@ export default async function PaginaCurso({ params }: Props) {
 
       <div className="mx-auto grid max-w-7xl gap-12 px-4 pb-32 pt-10 sm:px-6 lg:grid-cols-[1fr_380px] lg:pb-24">
         <div className="min-w-0">
-          {aprender.length >= 3 && (
+          {aprender && (
             <section className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-9">
-              <h2 className="text-2xl font-bold text-marca-900">O que você vai aprender</h2>
-              <ul className="mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-                {aprender.map((t) => (
-                  <li key={t} className="flex items-start gap-3 text-slate-700">
-                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-laranja-500/15 text-laranja-600"><IconeCheck className="h-4 w-4" /></span>
-                    {t}
-                  </li>
-                ))}
-              </ul>
+              <h2 className="text-2xl font-bold text-marca-900">Para quem é este curso</h2>
+              <p className="mt-3 text-lg leading-relaxed text-slate-700">{aprender.paraQuem}</p>
+              {aprender.oQue && (
+                <>
+                  <h2 className="mt-7 text-2xl font-bold text-marca-900">O que você vai aprender</h2>
+                  <p className="mt-3 text-lg leading-relaxed text-slate-700">{aprender.oQue}</p>
+                </>
+              )}
             </section>
           )}
 
-          <section className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 sm:p-9">
-            <h2 className="text-2xl font-bold text-marca-900">Sobre o curso</h2>
-            <div
-              className="conteudo-html mt-4 leading-relaxed text-slate-600"
-              // A descrição vem da plataforma parceira em HTML.
-              dangerouslySetInnerHTML={{ __html: curso.descricao }}
-            />
-          </section>
+          {(descricaoLonga || !aprender) && (
+            <section className={`rounded-3xl border border-slate-200 bg-white p-6 sm:p-9 ${aprender ? "mt-8" : ""}`}>
+              <h2 className="text-2xl font-bold text-marca-900">Sobre o curso</h2>
+              <div
+                className="conteudo-html mt-4 leading-relaxed text-slate-600"
+                // A descrição vem da plataforma parceira em HTML.
+                dangerouslySetInnerHTML={{ __html: curso.descricao }}
+              />
+            </section>
+          )}
 
           <section className="mt-8">
             <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
@@ -245,4 +253,10 @@ export default async function PaginaCurso({ params }: Props) {
       </div>
     </>
   );
+}
+
+/** "Para quem quer..." vira "Quem quer..." (o título da seção já diz "Para quem é este curso"). */
+function semPara(frase: string): string {
+  const t = frase.replace(/^Para\s+/, "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
