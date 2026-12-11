@@ -267,7 +267,7 @@ async function lerCursosVinculados(usuarioId: string): Promise<string[]> {
 /**
  * Garante que o aluno existe e tem o curso liberado na Escola Avançada.
  * Seguro para chamar mais de uma vez: só cria o aluno se ainda não tiver o código dele,
- * e só vincula (e dispara o e-mail de acesso) se o curso ainda não estiver vinculado.
+ * e só vincula se o curso ainda não estiver vinculado.
  * SUPOSIÇÃO: nomes dos campos e formato das respostas. Conferir com a API real.
  */
 export async function matricularAluno(
@@ -324,15 +324,12 @@ export async function matricularAluno(
     vinculados.includes(cursoId) ||
     (cursoNome ? vinculados.some((v) => v.startsWith("nome:") && semAcento(v.slice(5)) === semAcento(cursoNome)) : false);
   if (jaTem) return { usuarioId, novoVinculo: false };
-  // Campos confirmados no manual: vinculocurso {aluno, idcurso}; envioemail {aluno}.
+  // Campos confirmados no manual: vinculocurso {aluno, idcurso}.
   const vinculo = await chamarComLog("usuarios/vinculocurso", { aluno: usuarioId, idcurso: cursoId });
   const falhaVinculo = mensagemDeFalha(vinculo);
   if (falhaVinculo) throw new ErroEscolaAvancada(`Curso ${cursoId} não foi vinculado: ${falhaVinculo}`);
-  const email = await chamarComLog("usuarios/envioemail", { aluno: usuarioId });
-  const falhaEmail = mensagemDeFalha(email);
-  if (falhaEmail) {
-    // O curso já está liberado; só o e-mail da Escola Avançada falhou. Registramos sem bloquear.
-    await registrarEventoMatricula("usuarios/envioemail", false, `Curso liberado, mas o e-mail de acesso falhou: ${falhaEmail}`);
-  }
+  // Não chamamos mais usuarios/envioemail: pela API ele sempre responde "E-mail não enviado" e,
+  // quando funcionava, mandava o login da plataforma da Escola Avançada, que o aluno não usa.
+  // O aluno recebe o e-mail de boas-vindas do próprio site (Resend), em liberacao.ts.
   return { usuarioId, novoVinculo: true };
 }

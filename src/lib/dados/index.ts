@@ -532,7 +532,8 @@ export async function eventosMatricula(): Promise<EventoMatricula[]> {
   const { data } = await db().from("configuracoes_loja").select("valor").eq("chave", "eventos_matricula").maybeSingle();
   const lista = Array.isArray(data?.valor) ? (data.valor as EventoMatricula[]) : [];
   // Eventos antigos podem ter a senha devolvida por usuarios/novo: escondemos na leitura.
-  return lista.map((e) => ({ ...e, detalhe: String(e.detalhe).replace(/("senha"\s*:\s*)("[^"]*"|[^,}\s]+)/gi, '$1"***"') }));
+  // O e-mail da Escola Avançada (usuarios/envioemail) não é mais usado: o aviso antigo de falha some da lista.
+  return lista.filter((e) => e.etapa !== "usuarios/envioemail").map((e) => ({ ...e, detalhe: String(e.detalhe).replace(/("senha"\s*:\s*)("[^"]*"|[^,}\s]+)/gi, '$1"***"') }));
 }
 
 export interface AlunoListado extends RegistroAluno {
