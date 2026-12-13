@@ -36,6 +36,7 @@ export function ProvaAula({
   // Mesma regra do servidor (src/lib/provas.ts): mais de 10 perguntas passa com 70%.
   const minimo = perguntas.length > 10 ? Math.ceil(0.7 * perguntas.length) : perguntas.length;
   const regra = minimo === perguntas.length ? "acertar todas" : `acertar pelo menos ${minimo} de ${perguntas.length} (70%)`;
+  const regraCurta = minimo === perguntas.length ? "acerte todas" : `acerte pelo menos ${minimo}`;
   const marcadas = r?.respostas ?? falha?.respostas;
   // Depois de corrigir, as alternativas ficam travadas. Muitos alunos tentavam marcar de novo e achavam que a prova
   // estava com defeito: agora o botão Refazer aparece no próprio quadro do resultado, e tocar numa alternativa recomeça.
@@ -48,8 +49,8 @@ export function ProvaAula({
     <section className="mt-10 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
       <h2 className="text-xl font-extrabold text-marca-900">Prova da aula</h2>
       <p className="mt-1 text-sm text-slate-500">
-        {perguntas.length === 1 ? "1 pergunta" : `${perguntas.length} perguntas`}. Escolha uma alternativa em cada uma e clique em Corrigir.
-        {jaAprovado ? " Você já foi aprovado nesta prova." : ` Para liberar a próxima aula, é preciso ${regra}.`}
+        {perguntas.length === 1 ? "1 pergunta" : `${perguntas.length} perguntas`}
+        {jaAprovado ? " · você já foi aprovado" : ` · ${regraCurta} para liberar a próxima aula`}
       </p>
 
       {falha && (
