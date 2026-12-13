@@ -177,7 +177,7 @@ export function EsqueletoCheckout() {
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[1fr_380px]">
       <div>
-        <AvisoCarregando texto="Preparando pagamento..." />
+        <AvisoCarregando texto="Preparando sua matrícula..." />
         <Bloco className="mt-5 h-9 w-64" />
         <div className="mt-6 space-y-4 rounded-3xl border border-slate-200 bg-white p-7">
           {[0, 1, 2, 3].map((i) => <Bloco key={i} className="h-12" />)}

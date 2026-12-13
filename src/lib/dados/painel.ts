@@ -293,14 +293,21 @@ export async function salvarContatoAluno(email: string, cpf: string | null, tele
   if (error) throw new Error("colunas");
 }
 
-/** Guarda cidade e estado do aluno. Sem o SQL 0008, dá erro "colunas". */
-export async function salvarLocalidadeAluno(email: string, cidade: string | null, estado: string | null): Promise<void> {
+/**
+ * Guarda cidade e estado do aluno. Sem o SQL 0008, dá erro "colunas".
+ * soSeVazio: só grava se o aluno ainda não tiver cidade (a localização aproximada não apaga a que o aluno digitou).
+ */
+export async function salvarLocalidadeAluno(email: string, cidade: string | null, estado: string | null, soSeVazio = false): Promise<void> {
   const e = norm(email);
   if (bancoEmDemonstracao) {
-    mem().extras.set(e, { telefone: null, cpf: null, observacoes: null, ...mem().extras.get(e), cidade, estado });
+    const atual = mem().extras.get(e);
+    if (soSeVazio && atual?.cidade) return;
+    mem().extras.set(e, { telefone: null, cpf: null, observacoes: null, ...atual, cidade, estado });
     return;
   }
-  const { error } = await db().from("alunos").update({ cidade, estado }).eq("email", e);
+  let q = db().from("alunos").update({ cidade, estado }).eq("email", e);
+  if (soSeVazio) q = q.or("cidade.is.null,cidade.eq.");
+  const { error } = await q;
   if (error) throw new Error("colunas");
 }
 

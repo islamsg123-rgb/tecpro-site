@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Curso } from "@/lib/types";
 import { CartaoCurso } from "./CartaoCurso";
+import { MaisProcurados } from "./MaisProcurados";
 import { IconeBusca, IconeCategoria } from "./Icones";
 import { AREAS } from "@/lib/areas";
 
@@ -15,11 +16,14 @@ export function Catalogo({
   buscaInicial = "",
   categoriaInicial = "Todas",
   tipoInicial = "todos",
+  maisProcurados = [],
 }: {
   cursos: Curso[];
   buscaInicial?: string;
   categoriaInicial?: string;
   tipoInicial?: string;
+  /** Cursos grátis mais procurados: aparecem em lista compacta na aba "Gratuitos", antes da lista completa. */
+  maisProcurados?: Curso[];
 }) {
   const [tipo, setTipo] = useState(["gratuitos", "pagos"].includes(tipoInicial) ? tipoInicial : "todos");
   const [busca, setBusca] = useState(buscaInicial);
@@ -86,6 +90,8 @@ export function Catalogo({
           </button>
         ))}
       </div>
+
+      {tipo === "gratuitos" && categoria === "Todas" && !termo && <MaisProcurados cursos={maisProcurados} />}
 
       {/* No celular as áreas ficam numa linha só, de passar com o dedo. */}
       <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
