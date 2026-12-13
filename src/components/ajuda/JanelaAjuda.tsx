@@ -113,6 +113,8 @@ export function JanelaAjuda() {
   // Na página do curso, no celular, existe uma barra fixa de compra embaixo: a bolinha sobe um pouco.
   const temBarraEmbaixo = /^\/cursos\/[^/]+$/.test(pathname);
   const naAreaDoAluno = pathname.startsWith("/minha-conta");
+  // Na aula, no celular, a bolinha fica menor e mais no canto para não cobrir a prova.
+  const naAula = /^\/minha-conta\/cursos\/[^/]+\/aulas\//.test(pathname);
   const dica = TIPOS.find((t) => t.id === tipo)?.dica ?? "Escolha o assunto acima e conte o que aconteceu.";
 
   function novaMensagem() {
@@ -123,7 +125,7 @@ export function JanelaAjuda() {
   }
 
   return (
-    <div className={`fixed right-4 z-40 print:hidden sm:right-6 ${temBarraEmbaixo ? "bottom-24 lg:bottom-6" : "bottom-4 sm:bottom-6"}`}>
+    <div className={`fixed right-4 z-40 print:hidden sm:right-6 ${temBarraEmbaixo ? "bottom-24 lg:bottom-6" : naAula ? "bottom-3 max-sm:right-3 sm:bottom-6" : "bottom-4 sm:bottom-6"}`}>
       {aberto && (
         <>
           {/* Fundo escuro no celular: tocar fora fecha */}
@@ -259,7 +261,7 @@ export function JanelaAjuda() {
       {/* Balãozinho que sai da bolinha */}
       <div
         aria-hidden={!balao}
-        className={`absolute bottom-2 right-[68px] flex origin-right items-center gap-1 whitespace-nowrap rounded-2xl rounded-br-md bg-white py-2 pl-4 pr-2 text-sm font-semibold text-marca-900 shadow-lg ring-1 ring-slate-200 transition-all duration-500 ease-out ${balao && !aberto ? "translate-x-0 scale-100 opacity-100" : "pointer-events-none translate-x-3 scale-75 opacity-0"}`}
+        className={`absolute ${naAula ? "bottom-0.5 right-14 sm:bottom-2 sm:right-[68px]" : "bottom-2 right-[68px]"} flex origin-right items-center gap-1 whitespace-nowrap rounded-2xl rounded-br-md bg-white py-2 pl-4 pr-2 text-sm font-semibold text-marca-900 shadow-lg ring-1 ring-slate-200 transition-all duration-500 ease-out ${balao && !aberto ? "translate-x-0 scale-100 opacity-100" : "pointer-events-none translate-x-3 scale-75 opacity-0"}`}
       >
         <button type="button" tabIndex={balao ? 0 : -1} onClick={() => { dispensar(); setAberto(true); }} className="hover:underline">
           Precisa de ajuda? <span aria-hidden>👋</span>
@@ -277,7 +279,7 @@ export function JanelaAjuda() {
         aria-expanded={aberto}
         aria-label={aberto ? "Fechar ajuda" : "Precisa de ajuda? Fale com a gente"}
         title="Precisa de ajuda?"
-        className={`relative grid h-14 w-14 place-items-center rounded-full shadow-lg ring-4 ring-white/70 transition-transform hover:scale-105 ${aberto ? "bg-marca-900 text-white" : "bg-laranja-500 text-marca-900"} ${aberto ? "max-sm:hidden" : ""}`}
+        className={`relative grid place-items-center ${naAula ? "h-11 w-11 sm:h-14 sm:w-14" : "h-14 w-14"} rounded-full shadow-lg ring-4 ring-white/70 transition-transform hover:scale-105 ${aberto ? "bg-marca-900 text-white" : "bg-laranja-500 text-marca-900"} ${aberto ? "max-sm:hidden" : ""}`}
       >
         <Icone aberto={aberto} />
       </button>

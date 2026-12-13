@@ -75,6 +75,13 @@ export default async function Aula({ params, searchParams }: Props) {
         <p className="mt-6 text-sm font-semibold text-laranja-600">{aula.modulo} · Aula {i + 1} de {c.total}</p>
         <h1 className="mt-1 text-2xl font-extrabold text-marca-900 sm:text-3xl">{aula.titulo}</h1>
 
+        {/* No celular a lista de aulas fica no fim da página: mostra o progresso aqui em cima, com atalho para a lista. */}
+        <div className="mt-3 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 lg:hidden">
+          <BarraProgresso pct={c.pct} />
+          <span className="shrink-0 text-sm font-bold text-marca-900">{c.pct}% do curso</span>
+          <a href="#aulas" className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-marca-900 hover:border-marca-900">Ver aulas</a>
+        </div>
+
         {celebrar && <CelebracaoAula numero={i} faltam={c.total - c.feitas} medalha={medalhaNova(c.feitas - 1, c.feitas, c.total)} />}
 
         {trancada && (
@@ -154,7 +161,7 @@ export default async function Aula({ params, searchParams }: Props) {
         </div>
       </div>
 
-      <aside className="h-fit overflow-hidden rounded-3xl border border-slate-200 bg-white lg:sticky lg:top-24">
+      <aside id="aulas" className="scroll-mt-24 h-fit overflow-hidden rounded-3xl border border-slate-200 bg-white lg:sticky lg:top-24">
         <div className="border-b border-slate-100 p-5">
           <p className="text-sm font-semibold text-marca-900">Seu progresso</p>
           <div className="mt-2 flex items-center gap-3"><BarraProgresso pct={c.pct} /><span className="text-sm font-bold text-marca-900">{c.pct}%</span></div>
