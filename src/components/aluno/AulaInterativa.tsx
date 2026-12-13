@@ -162,10 +162,8 @@ export function AulaInterativa(p: Props) {
     ? () => { video.irParaTrechoQueFalta(); player.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }
     : null;
   const pendencias: string[] = [];
-  if (!p.feita && !videoOk) {
-    if (p.tipo === "panda") pendencias.push(video.pct === null ? "Assista a pelo menos 80% do vídeo" : `Assista a pelo menos 80% do vídeo (você já viu ${video.pct}%)`);
-    if (p.tipo === "outro") pendencias.push(`Acompanhe o conteúdo da aula (libera em ${Math.floor(faltam / 60)}:${String(faltam % 60).padStart(2, "0")})`);
-  }
+  // O aviso completo do vídeo (com a porcentagem) fica logo abaixo do vídeo; aqui embaixo só o lembrete curto.
+  if (!p.feita && !videoOk && p.tipo !== "nenhum") pendencias.push("Falta assistir o vídeo (veja acima)");
   if (!p.feita && !provaOk) pendencias.push("Acerte todas as questões da prova");
 
   return (
@@ -203,8 +201,12 @@ export function AulaInterativa(p: Props) {
         </div>
       )}
 
+      {!p.feita && p.embed && !parado && p.tipo !== "nenhum" && (
+        <AvisoVideo tipo={p.tipo} ok={videoOk} pct={video.pct} faltam={faltam} trechoQueFalta={trechoQueFalta} />
+      )}
+
       {/* Sem prova: o botão fica logo abaixo do vídeo. Com prova: fica depois da prova, onde o aluno termina. */}
-      {p.perguntas.length === 0 && children(p, pronto, pendencias, aviso, trechoQueFalta)}
+      {p.perguntas.length === 0 && children(p, pronto, pendencias, aviso)}
       {p.perguntas.length > 0 && !p.feita && (
         <p className="mt-4 text-sm text-slate-600">Depois do vídeo, faça a prova logo abaixo.</p>
       )}
@@ -220,12 +222,12 @@ export function AulaInterativa(p: Props) {
           faltaVideo={!p.feita && !videoOk}
         />
       )}
-      {p.perguntas.length > 0 && children(p, pronto, pendencias, aviso, trechoQueFalta)}
+      {p.perguntas.length > 0 && children(p, pronto, pendencias, aviso)}
     </>
   );
 }
 
-function children(p: Props, pronto: boolean, pendencias: string[], aviso: string | null, trechoQueFalta: (() => void) | null) {
+function children(p: Props, pronto: boolean, pendencias: string[], aviso: string | null) {
   return (
     <div className="mt-6 flex flex-wrap items-center gap-3">
       {p.feita ? (
@@ -258,12 +260,47 @@ function children(p: Props, pronto: boolean, pendencias: string[], aviso: string
           ))}
         </ul>
       )}
+      {aviso && <p className="w-full text-sm text-amber-700">{aviso}</p>}
+    </div>
+  );
+}
+
+/** Aviso logo abaixo do vídeo: quanto falta para liberar a aula (80% do vídeo) e o atalho para o trecho não visto. */
+function AvisoVideo({ tipo, ok, pct, faltam, trechoQueFalta }: { tipo: Tipo; ok: boolean; pct: number | null; faltam: number; trechoQueFalta: (() => void) | null }) {
+  if (ok) {
+    return (
+      <div className="mt-3 flex items-center gap-2 rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-green-800">
+        <IconeCheck className="h-5 w-5 shrink-0" /> Vídeo assistido
+      </div>
+    );
+  }
+  if (tipo === "outro") {
+    return (
+      <div className="mt-3 flex items-center gap-2 rounded-2xl border border-laranja-500/40 bg-laranja-500/10 px-4 py-3 text-sm font-semibold text-marca-900">
+        <IconeCadeado className="h-5 w-5 shrink-0 text-laranja-600" />
+        Acompanhe a aula: libera em {Math.floor(faltam / 60)}:{String(faltam % 60).padStart(2, "0")}
+      </div>
+    );
+  }
+  const visto = pct ?? 0;
+  return (
+    <div className="mt-3 rounded-2xl border border-laranja-500/40 bg-laranja-500/10 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p className="flex flex-1 items-center gap-2 text-sm font-semibold text-marca-900">
+          <IconeCadeado className="h-5 w-5 shrink-0 text-laranja-600" />
+          Assista a pelo menos 80% do vídeo, sem pular
+        </p>
+        <span className="text-sm font-bold text-marca-900">Você já viu {visto}%</span>
+      </div>
+      <div className="relative mt-2 h-2.5 overflow-hidden rounded-full bg-white">
+        <div className="h-full rounded-full bg-laranja-500 transition-all" style={{ width: `${visto}%` }} />
+        <div className="absolute inset-y-0 left-[80%] w-0.5 bg-marca-900/60" title="80%" />
+      </div>
       {trechoQueFalta && (
-        <button type="button" onClick={trechoQueFalta} className="inline-flex items-center gap-2 rounded-full border-2 border-laranja-500 px-5 py-2.5 text-sm font-bold text-marca-900 hover:bg-laranja-500/10">
+        <button type="button" onClick={trechoQueFalta} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-laranja-500 bg-white px-5 py-2.5 text-sm font-bold text-marca-900 hover:bg-laranja-500/10 sm:w-auto">
           <IconePlay className="h-4 w-4" /> Assistir o trecho que falta
         </button>
       )}
-      {aviso && <p className="w-full text-sm text-amber-700">{aviso}</p>}
     </div>
   );
 }
