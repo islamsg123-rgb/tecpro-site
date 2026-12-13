@@ -249,6 +249,17 @@ export interface EstadoGratis {
   pedirCpf?: boolean;
 }
 
+/** Cidade e estado aproximados pelo IP (cabeçalhos da Vercel). Só para conexões do Brasil. */
+async function localidadeDaConexao(): Promise<{ cidade: string | null; estado: string | null }> {
+  const h = await headers();
+  if (h.get("x-vercel-ip-country") !== "BR") return { cidade: null, estado: null };
+  const uf = (h.get("x-vercel-ip-country-region") ?? "").toUpperCase();
+  let cidade = h.get("x-vercel-ip-city") ?? "";
+  try { cidade = decodeURIComponent(cidade); } catch { /* fica como veio */ }
+  cidade = cidade.replace(/\s+/g, " ").trim().slice(0, 80);
+  return { cidade: cidade.length >= 2 ? cidade : null, estado: estadoValido(uf) ? uf : null };
+}
+
 /** Matrícula em curso gratuito: cria o aluno e libera o curso na Escola Avançada, sem cobrança. */
 export async function matricularGratis(_anterior: EstadoGratis, f: FormData): Promise<EstadoGratis> {
   const curso = (await getCursos()).find((c) => c.id === texto(f, "cursoId"));
@@ -257,10 +268,14 @@ export async function matricularGratis(_anterior: EstadoGratis, f: FormData): Pr
 
   // O CPF não é pedido no cadastro grátis (só no pagamento). Só aparece se a Escola Avançada recusar sem ele.
   const { comprador, campos } = lerComprador(f, true);
-  const estado = texto(f, "estado").toUpperCase();
-  const cidade = texto(f, "cidade").replace(/\s+/g, " ").slice(0, 80);
-  if (!estadoValido(estado)) campos.estado = "Escolha o seu estado.";
-  if (cidade.length < 2) campos.cidade = "Informe a sua cidade.";
+  // Cidade e estado não são mais pedidos no formulário grátis: vêm da localização aproximada
+  // da conexão (a Vercel informa pelo IP). Se vierem no formulário, valem esses.
+  const local = await localidadeDaConexao();
+  const estadoDigitado = texto(f, "estado").toUpperCase();
+  const cidadeDigitada = texto(f, "cidade").replace(/\s+/g, " ").slice(0, 80);
+  const digitou = estadoValido(estadoDigitado) && cidadeDigitada.length >= 2;
+  const estado = digitou ? estadoDigitado : local.estado;
+  const cidade = digitou ? cidadeDigitada : local.cidade;
   if (f.get("termos") !== "on") campos.termos = MSG_TERMOS;
   if (Object.keys(campos).length) return { erro: "Confira os campos destacados.", campos };
   await guardarAceite(f, comprador.email, curso.id, "matricula-gratis");
@@ -274,7 +289,9 @@ export async function matricularGratis(_anterior: EstadoGratis, f: FormData): Pr
     await voltarCursoRetirado(comprador.email, curso.id);
     // Sem o SQL da cidade/estado, a matrícula segue normalmente.
     await salvarContatoAluno(comprador.email, comprador.cpf || null, comprador.telefone).catch((e) => console.warn("[matricula-gratis] cpf/celular", e));
-    await salvarLocalidadeAluno(comprador.email, cidade, estado).catch((e) => console.warn("[matricula-gratis] cidade/estado", e));
+    if (cidade && estado) {
+      await salvarLocalidadeAluno(comprador.email, cidade, estado, !digitou).catch((e) => console.warn("[matricula-gratis] cidade/estado", e));
+    }
     await registrarCarrinho({ email: comprador.email, cursoId: curso.id, tipo: "curso", etapa: "matriculado", valorCentavos: 0 });
     // De onde veio quem se cadastrou (painel > De onde vêm as vendas > Seus links de divulgação).
     await registrarCadastroGratis(comprador.email, curso.id, origemDoCookie((await cookies()).get(COOKIE_ORIGEM)?.value));

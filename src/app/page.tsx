@@ -10,7 +10,7 @@ import { AREAS } from "@/lib/areas";
 import { listarDepoimentos } from "@/lib/dados/painel";
 import {
   IconeBusca, IconeCadeado, IconeCategoria, IconeCelular, IconeCertificado, IconeChapeu,
-  IconeCheck, IconeCarrinho, IconeMedalha, IconePix, IconePlay, IconeSeta, IconeUsuarios,
+  IconeCheck, IconeCarrinho, IconePix, IconePlay, IconeSeta, IconeUsuarios,
 } from "@/components/Icones";
 
 const passos = [
@@ -43,7 +43,6 @@ export default async function Inicio() {
   const destaquesNumeros = [
     numeros && numeros.alunos >= 100 && { icone: IconeUsuarios, valor: contagemAmigavel(numeros.alunos), texto: "alunos matriculados" },
     { icone: IconePlay, valor: String(cursos.length), texto: "cursos online" },
-    { icone: IconeMedalha, valor: String(areas.length), texto: "áreas para escolher" },
   ].filter(Boolean) as { icone: typeof IconePlay; valor: string; texto: string }[];
   const vitrine = cursos[0];
 
@@ -82,7 +81,7 @@ export default async function Inicio() {
             </form>
 
             <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-300">
-              {["Acesso 24h", "Certificado de conclusão", "Pix, boleto ou cartão"].map((t) => (
+              {["Acesso 24h", "Certificado de conclusão"].map((t) => (
                 <span key={t} className="flex items-center gap-2">
                   <IconeCheck className="h-5 w-5 text-laranja-500" /> {t}
                 </span>

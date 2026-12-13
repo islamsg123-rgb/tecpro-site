@@ -6,12 +6,12 @@ import { matricularGratis, type EstadoGratis } from "@/app/checkout/acoes";
 import { mascaraCpf, mascaraTelefone } from "@/lib/validacao";
 import { IconeCheck } from "../Icones";
 import { Campo } from "./FormularioCheckout";
-import { ESTADOS } from "@/lib/estados";
 import { AvisoVisivel } from "../AvisoVisivel";
 import { CaixaTermos } from "./CaixaTermos";
 
 /** Matrícula em curso gratuito: só os dados do aluno, sem pagamento. */
-export function FormularioGratis({ cursoId, nomeInicial, emailInicial, cidadeInicial, estadoInicial, cpfInicial, telefoneInicial }: {
+/** Cidade e estado não são pedidos aqui: vêm da localização aproximada da conexão (ver matricularGratis). */
+export function FormularioGratis({ cursoId, nomeInicial, emailInicial, cpfInicial, telefoneInicial }: {
   cursoId: string; nomeInicial?: string; emailInicial?: string; cidadeInicial?: string; estadoInicial?: string; cpfInicial?: string; telefoneInicial?: string;
 }) {
   const [estado, acao, enviando] = useActionState<EstadoGratis, FormData>(matricularGratis, {});
@@ -62,21 +62,7 @@ export function FormularioGratis({ cursoId, nomeInicial, emailInicial, cidadeIni
           {estado.pedirCpf && (
             <Campo nome="cpf" rotulo="CPF" inputMode="numeric" placeholder="000.000.000-00" mascara={mascaraCpf} defaultValue={cpfInicial ? mascaraCpf(cpfInicial) : undefined} erro={e.cpf} required />
           )}
-          <Campo nome="telefone" rotulo="Celular (WhatsApp)" inputMode="tel" autoComplete="tel" placeholder="(00) 00000-0000" mascara={mascaraTelefone} defaultValue={telefoneInicial ? mascaraTelefone(telefoneInicial) : undefined} erro={e.telefone} required />
-          <label className="block">
-            <span className="mb-1.5 block text-sm font-medium text-slate-700">Estado</span>
-            <select
-              name="estado"
-              defaultValue={estadoInicial ?? ""}
-              aria-invalid={Boolean(e.estado)}
-              className={`w-full rounded-xl border bg-white px-4 py-3 text-[15px] outline-none transition focus:border-marca-500 focus:ring-4 focus:ring-marca-100 ${e.estado ? "border-red-400" : "border-slate-300"}`}
-            >
-              <option value="" disabled>Selecione</option>
-              {ESTADOS.map(([uf, nome]) => <option key={uf} value={uf}>{nome}</option>)}
-            </select>
-            {e.estado && <span className="mt-1 block text-xs font-medium text-red-600">{e.estado}</span>}
-          </label>
-          <Campo nome="cidade" rotulo="Cidade" autoComplete="address-level2" defaultValue={cidadeInicial} erro={e.cidade} required />
+          <Campo nome="telefone" rotulo="Celular (WhatsApp)" inputMode="tel" autoComplete="tel" placeholder="(00) 00000-0000" mascara={mascaraTelefone} defaultValue={telefoneInicial ? mascaraTelefone(telefoneInicial) : undefined} erro={e.telefone} className="sm:col-span-2" required />
         </div>
         <CaixaTermos erro={e.termos} />
       </fieldset>
