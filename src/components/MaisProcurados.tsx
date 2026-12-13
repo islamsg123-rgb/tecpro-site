@@ -9,9 +9,9 @@ export function MaisProcurados({ cursos }: { cursos: Curso[] }) {
     <section aria-labelledby="mais-procurados" className="mt-6 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
       <h2 id="mais-procurados" className="text-lg font-extrabold text-marca-900">🔥 Mais procurados</h2>
       <p className="mt-0.5 text-sm text-slate-500">Toque no curso para se matricular grátis.</p>
-      <ol className="mt-3 grid gap-2 sm:grid-cols-2">
+      <ol className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
         {cursos.map((c, i) => (
-          <li key={c.id}>
+          <li key={c.id} className="min-w-0">
             <Link
               href={`/cursos/${c.slug}`}
               className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-marca-50/60 px-3 py-2.5 transition hover:border-laranja-500/50 hover:bg-white"
