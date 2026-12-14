@@ -27,8 +27,9 @@ export function LinhasExtra({ rotulo, valorCentavos }: { rotulo: string; valorCe
   if (!extra) return null;
   return (
     <div className="mt-4 space-y-1.5 border-t border-slate-100 pt-4 text-sm">
-      <p className="flex justify-between gap-3 text-slate-600"><span>{rotulo}</span><span>{formatarPreco(valorCentavos)}</span></p>
-      <p className="flex justify-between gap-3 font-semibold text-laranja-600"><span>+1 certificado extra</span><span>{formatarPreco(extra)}</span></p>
+      <p className="font-extrabold text-marca-900">Seu pedido: 2 certificados</p>
+      <p className="flex justify-between gap-3 text-slate-600"><span>1. {rotulo}</span><span>{formatarPreco(valorCentavos)}</span></p>
+      <p className="flex justify-between gap-3 font-semibold text-green-700"><span>2. Certificado extra (outro curso)</span><span>{formatarPreco(extra)}</span></p>
     </div>
   );
 }
@@ -70,7 +71,7 @@ export function OfertaExtra({ extraCentavos, precoCheioCentavos }: { extraCentav
       className={`mt-5 block w-full overflow-hidden rounded-2xl border-2 text-left transition ${marcado ? "border-green-600 bg-green-50" : "border-laranja-500 bg-laranja-300/15 hover:bg-laranja-300/25"}`}
     >
       <span className={`block px-4 py-1.5 text-center text-xs font-extrabold uppercase tracking-widest ${marcado ? "bg-green-600 text-white" : "bg-laranja-500 text-marca-900"}`}>
-        {marcado ? "Adicionado ao pedido" : "Oferta especial"}
+        {marcado ? "Você vai levar 2 certificados" : "Oferta especial"}
       </span>
       <span className="flex items-start gap-3 p-4">
         <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 ${marcado ? "border-green-600 bg-green-600 text-white" : "border-laranja-500 bg-white"}`}>
@@ -81,7 +82,9 @@ export function OfertaExtra({ extraCentavos, precoCheioCentavos }: { extraCentav
             Leve +1 certificado por <span className={marcado ? "text-green-700" : "text-laranja-600"}>{formatarPreco(extraCentavos)}</span>
           </span>
           {precoCheioCentavos > extraCentavos && <span className="block text-xs text-slate-400 line-through">De {formatarPreco(precoCheioCentavos)}</span>}
-          <span className="mt-1 block text-sm text-slate-600">Use em outro curso que você concluir. Não vence.</span>
+          <span className="mt-1 block text-sm text-slate-600">
+            {marcado ? "1 para este curso + 1 para outro curso que você concluir. Não vence." : "Use em outro curso que você concluir. Não vence."}
+          </span>
         </span>
       </span>
     </button>
