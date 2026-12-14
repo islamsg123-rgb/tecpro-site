@@ -1,7 +1,7 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useState } from "react";
-import { EVENTO_EXTRA, EVENTO_TOTAL } from "./TotalResumo";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { EVENTO_EXTRA, EVENTO_MARCAR_EXTRA, EVENTO_TOTAL } from "./TotalResumo";
 import { opcoesParcelas } from "@/lib/config-loja";
 import { conferirCupom, pagar, salvarContato, type EstadoCheckout } from "@/app/checkout/acoes";
 import { formatarPreco } from "@/lib/formatar";
@@ -207,6 +207,14 @@ export function FormularioCheckout({
     setValor(novaBase);
     setOpcoes(marcado ? opcoesParcelas(novaBase) : parcelas);
   }
+  // O quadro da oferta no resumo do pedido (fora do formulário) pede para marcar/desmarcar por aqui.
+  const marcarExtraRef = useRef(marcarExtra);
+  useEffect(() => { marcarExtraRef.current = marcarExtra; });
+  useEffect(() => {
+    const ouvir = (ev: Event) => marcarExtraRef.current(Boolean((ev as CustomEvent<boolean>).detail));
+    window.addEventListener(EVENTO_MARCAR_EXTRA, ouvir);
+    return () => window.removeEventListener(EVENTO_MARCAR_EXTRA, ouvir);
+  }, []);
 
   return (
     <form

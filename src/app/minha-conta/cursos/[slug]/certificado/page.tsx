@@ -12,7 +12,7 @@ import { formatarPreco } from "@/lib/formatar";
 import { infoCheckout } from "@/lib/pagamentos";
 import { pacotesCertificado } from "@/lib/pacotes-certificado";
 import { FormularioCheckout } from "@/components/checkout/FormularioCheckout";
-import { LinhasExtra, TotalResumo } from "@/components/checkout/TotalResumo";
+import { LinhasExtra, OfertaExtra, TotalResumo } from "@/components/checkout/TotalResumo";
 import { IconeCertificado, IconeCheck, IconeChevron } from "@/components/Icones";
 import { usarCreditoCertificado } from "@/app/minha-conta/acoes";
 
@@ -143,6 +143,7 @@ export default async function EmitirCertificado({ params, searchParams }: Props)
                   {pacote.quantidade} certificados: 1 para este curso e <strong>{pacote.quantidade - 1} para os próximos</strong> cursos gratuitos que você concluir.
                 </p>
               )}
+              {extraCentavos > 0 && <OfertaExtra extraCentavos={extraCentavos} precoCheioCentavos={pacote.precoCentavos} />}
               {extraCentavos > 0 && <LinhasExtra rotulo="Certificado deste curso" valorCentavos={pacote.precoCentavos} />}
               <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
                 <span className="font-semibold text-slate-600">Total</span>
