@@ -398,7 +398,11 @@ export function FormularioCheckout({
             <span className="block font-bold text-marca-900">
               Leve +1 certificado por apenas <span className="text-laranja-600">{formatarPreco(extraCentavos)}</span>
             </span>
-            <span className="mt-0.5 block text-sm text-slate-600">Use em outro curso que você concluir. Não vence.</span>
+            <span className="mt-0.5 block text-sm text-slate-600">
+              {comExtra
+                ? <><strong className="text-green-700">Você vai levar 2 certificados:</strong> 1 para este curso + 1 para outro curso que você concluir. Não vence.</>
+                : "Use em outro curso que você concluir. Não vence."}
+            </span>
           </span>
         </label>
       )}
