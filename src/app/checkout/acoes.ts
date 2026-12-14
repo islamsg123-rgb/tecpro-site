@@ -16,6 +16,7 @@ import { liberarAcesso } from "@/lib/pagamentos/liberacao";
 import { randomUUID } from "node:crypto";
 import { aplicarCupom } from "@/lib/cupons";
 import { pacotePorId } from "@/lib/pacotes-certificado";
+import { obterConfigLoja } from "@/lib/dados";
 import { descontoDoCertificado } from "@/lib/lembrete-certificado";
 import { estadoValido } from "@/lib/estados";
 import { salvarContatoAluno, salvarLocalidadeAluno } from "@/lib/dados/painel";
@@ -39,7 +40,7 @@ const texto = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
 type Item = { produto: Produto; descricao: string; valorCentavos: number };
 
-async function itemDaCompra(tipo: string, curso: Curso, idPacote = ""): Promise<Item | { erro: string }> {
+async function itemDaCompra(tipo: string, curso: Curso, idPacote = "", extra = false): Promise<Item | { erro: string }> {
   if (tipo !== "certificado") {
     if (!curso.visivel) return { erro: "Este curso não está disponível para venda no momento." };
     if (curso.gratuito) return { erro: "Este curso é gratuito: volte à página do curso para se matricular." };
@@ -56,6 +57,16 @@ async function itemDaCompra(tipo: string, curso: Curso, idPacote = ""): Promise<
   if (!pacote) return { erro: "Escolha uma opção de certificado." };
   // Desconto do 5º ao 8º e-mail do certificado: só no Individual, para quem recebeu o e-mail, até o fim do prazo.
   const desconto = pacote.id === "individual" ? await descontoDoCertificado(aluno.email, curso.id) : null;
+  // "+1 certificado" marcado no pagamento do Individual: vira um pacote de 2 (1 para este curso + 1 crédito).
+  // Não vale junto com o desconto dos e-mails.
+  const precoExtra = (await obterConfigLoja()).precoCertExtra;
+  if (extra && pacote.id === "individual" && !desconto && precoExtra > 0) {
+    return {
+      produto: { tipo: "certificado", cursoId: curso.id, email: aluno.email, quantidade: 2 },
+      descricao: `Certificado: ${curso.nome} + 1 certificado extra (crédito)`,
+      valorCentavos: pacote.precoCentavos + precoExtra,
+    };
+  }
   return {
     produto: { tipo: "certificado", cursoId: curso.id, email: aluno.email, quantidade: pacote.quantidade },
     descricao: pacote.quantidade > 1
@@ -119,10 +130,10 @@ export type RespostaCupom =
   | { ok: false; erro: string };
 
 /** Confere o cupom digitado no checkout e devolve o novo valor (o pagamento confere de novo). */
-export async function conferirCupom(cursoId: string, tipo: string, codigo: string, pacote = ""): Promise<RespostaCupom> {
+export async function conferirCupom(cursoId: string, tipo: string, codigo: string, pacote = "", extra = false): Promise<RespostaCupom> {
   const curso = (await getCursos()).find((c) => c.id === cursoId);
   if (!curso) return { ok: false, erro: "Curso não encontrado." };
-  const item = await itemDaCompra(tipo, curso, pacote);
+  const item = await itemDaCompra(tipo, curso, pacote, extra);
   if ("erro" in item) return { ok: false, erro: item.erro };
   const r = await aplicarCupom(codigo, { tipo: item.produto.tipo, cursoId: curso.id, valorCentavos: item.valorCentavos });
   if (!r.ok) return r;
@@ -136,7 +147,7 @@ export async function pagar(_anterior: EstadoCheckout, f: FormData): Promise<Est
   // O que está sendo comprado e o preço vêm SEMPRE do servidor, nunca do formulário.
   const curso = (await getCursos()).find((c) => c.id === texto(f, "cursoId"));
   if (!curso) return { erro: "Curso não encontrado." };
-  const item = await itemDaCompra(texto(f, "tipo"), curso, texto(f, "pacote"));
+  const item = await itemDaCompra(texto(f, "tipo"), curso, texto(f, "pacote"), texto(f, "extra") === "1");
   if ("erro" in item) return item;
 
   const forma = texto(f, "forma") as FormaPagamento;

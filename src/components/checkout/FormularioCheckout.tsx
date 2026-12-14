@@ -1,7 +1,8 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useState } from "react";
-import { EVENTO_TOTAL } from "./TotalResumo";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { EVENTO_EXTRA, EVENTO_MARCAR_EXTRA, EVENTO_TOTAL } from "./TotalResumo";
+import { opcoesParcelas } from "@/lib/config-loja";
 import { conferirCupom, pagar, salvarContato, type EstadoCheckout } from "@/app/checkout/acoes";
 import { formatarPreco } from "@/lib/formatar";
 import {
@@ -52,7 +53,7 @@ export interface InfoPagamento {
 }
 
 export function FormularioCheckout({
-  cursoId, precoCentavos, parcelas, tipo = "curso", nomeInicial, emailInicial, cpfInicial, telefoneInicial, pacote = "", pagamento,
+  cursoId, precoCentavos, parcelas, tipo = "curso", nomeInicial, emailInicial, cpfInicial, telefoneInicial, pacote = "", pagamento, extraCentavos = 0,
 }: {
   pagamento: InfoPagamento;
   cursoId: string;
@@ -66,6 +67,8 @@ export function FormularioCheckout({
   /** Já guardados no cadastro do aluno: vêm preenchidos para não digitar de novo. */
   cpfInicial?: string;
   telefoneInicial?: string;
+  /** "+1 certificado" oferecido no pagamento do Individual (0 = não oferece). */
+  extraCentavos?: number;
 }) {
   const [estado, acao, enviando] = useActionState<EstadoCheckout, FormData>(pagar, {});
   const [forma, setForma] = useState<Forma>("PIX");
@@ -79,6 +82,10 @@ export function FormularioCheckout({
   const [erroCupom, setErroCupom] = useState("");
   const [conferindo, setConferindo] = useState(false);
   const [valor, setValor] = useState(precoCentavos);
+  // "+1 certificado": soma ao total e vira crédito depois do pagamento.
+  const [comExtra, setComExtra] = useState(false);
+  const base = precoCentavos + (comExtra ? extraCentavos : 0);
+  useEffect(() => { window.dispatchEvent(new CustomEvent(EVENTO_EXTRA, { detail: comExtra ? extraCentavos : 0 })); }, [comExtra, extraCentavos]);
   // Avisa o resumo ao lado (TotalResumo) quando o cupom muda o total.
   useEffect(() => { window.dispatchEvent(new CustomEvent(EVENTO_TOTAL, { detail: valor })); }, [valor]);
   const [opcoes, setOpcoes] = useState(parcelas);
@@ -130,7 +137,7 @@ export function FormularioCheckout({
     if (!cupomDigitado.trim()) return;
     setConferindo(true);
     setErroCupom("");
-    const r = await conferirCupom(cursoId, tipo, cupomDigitado, pacote);
+    const r = await conferirCupom(cursoId, tipo, cupomDigitado, pacote, comExtra);
     setConferindo(false);
     if (!r.ok) {
       setErroCupom(r.erro);
@@ -179,9 +186,35 @@ export function FormularioCheckout({
   function tirarCupom() {
     setCupom(null);
     setCupomDigitado("");
-    setValor(precoCentavos);
-    setOpcoes(parcelas);
+    setValor(base);
+    setOpcoes(base === precoCentavos ? parcelas : opcoesParcelas(base));
   }
+
+  async function marcarExtra(marcado: boolean) {
+    setComExtra(marcado);
+    const novaBase = precoCentavos + (marcado ? extraCentavos : 0);
+    if (cupom) {
+      // Com cupom, o servidor recalcula o valor com ou sem o extra.
+      const r = await conferirCupom(cursoId, tipo, cupom.codigo, pacote, marcado);
+      if (r.ok) {
+        setCupom({ codigo: r.codigo, rotulo: r.rotulo, descontoCentavos: r.descontoCentavos });
+        setValor(r.valorCentavos);
+        setOpcoes(r.parcelas);
+        return;
+      }
+      setCupom(null);
+    }
+    setValor(novaBase);
+    setOpcoes(marcado ? opcoesParcelas(novaBase) : parcelas);
+  }
+  // O quadro da oferta no resumo do pedido (fora do formulário) pede para marcar/desmarcar por aqui.
+  const marcarExtraRef = useRef(marcarExtra);
+  useEffect(() => { marcarExtraRef.current = marcarExtra; });
+  useEffect(() => {
+    const ouvir = (ev: Event) => marcarExtraRef.current(Boolean((ev as CustomEvent<boolean>).detail));
+    window.addEventListener(EVENTO_MARCAR_EXTRA, ouvir);
+    return () => window.removeEventListener(EVENTO_MARCAR_EXTRA, ouvir);
+  }, []);
 
   return (
     <form
@@ -203,6 +236,7 @@ export function FormularioCheckout({
       <input type="hidden" name="pacote" value={pacote} />
       <input type="hidden" name="forma" value={forma} />
       <input type="hidden" name="cupom" value={cupom?.codigo ?? ""} />
+      <input type="hidden" name="extra" value={comExtra ? "1" : ""} />
 
       <fieldset className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
         <legend className="sr-only">Seus dados</legend>
@@ -266,7 +300,7 @@ export function FormularioCheckout({
         <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
           <span className="font-semibold text-slate-600">Total</span>
           <span className="text-right">
-            {cupom && <span className="mr-2 text-sm text-slate-400 line-through">{formatarPreco(precoCentavos)}</span>}
+            {cupom && <span className="mr-2 text-sm text-slate-400 line-through">{formatarPreco(base)}</span>}
             <span className="font-display text-2xl font-extrabold text-marca-900">{formatarPreco(valor)}</span>
           </span>
         </div>
@@ -351,6 +385,23 @@ export function FormularioCheckout({
           </div>
         )}
       </fieldset>
+
+      {extraCentavos > 0 && (
+        <label className={`flex cursor-pointer items-start gap-3 rounded-3xl border-2 border-dashed p-5 transition ${comExtra ? "border-laranja-500 bg-laranja-500/10" : "border-laranja-400 bg-laranja-300/10 hover:bg-laranja-300/20"}`}>
+          <input
+            type="checkbox"
+            checked={comExtra}
+            onChange={(ev) => marcarExtra(ev.currentTarget.checked)}
+            className="mt-0.5 h-6 w-6 shrink-0 cursor-pointer accent-laranja-500"
+          />
+          <span>
+            <span className="block font-bold text-marca-900">
+              Leve +1 certificado por apenas <span className="text-laranja-600">{formatarPreco(extraCentavos)}</span>
+            </span>
+            <span className="mt-0.5 block text-sm text-slate-600">Use em outro curso que você concluir. Não vence.</span>
+          </span>
+        </label>
+      )}
 
       <div className="-mt-2 px-1">
         <CaixaTermos erro={e.termos} />

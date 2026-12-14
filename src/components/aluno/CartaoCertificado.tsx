@@ -38,7 +38,7 @@ export function CartaoCertificado({
           {!pago
             ? "Grátis ao concluir o curso"
             : s.estado === "aguardando_pagamento" && s.regra.modo === "pago"
-              ? creditos > 0 ? "Use um certificado do seu pacote" : "Você estudou até o fim. Agora é hora de comprovar!"
+              ? creditos > 0 ? "Use um certificado que você já tem" : "Você estudou até o fim. Agora é hora de comprovar!"
               : s.estado === "disponivel"
                 ? "Pagamento confirmado, pronto para emitir"
                 : s.estado === "emitido"
@@ -64,7 +64,7 @@ export function CartaoCertificado({
               <form action={usarCreditoCertificado} className="mt-4">
                 <input type="hidden" name="slug" value={slug} />
                 <p className="text-sm text-slate-600">
-                  Você tem <strong className="text-marca-900">{creditos} {creditos === 1 ? "certificado disponível" : "certificados disponíveis"}</strong> do seu pacote.
+                  Você tem <strong className="text-marca-900">{creditos} {creditos === 1 ? "certificado disponível" : "certificados disponíveis"}</strong>.
                 </p>
                 <button className="mt-4 w-full rounded-full bg-green-600 py-3.5 font-bold text-white hover:bg-green-700">Usar 1 e liberar</button>
               </form>

@@ -87,7 +87,7 @@ export async function registrarAvisoVenda(
   const valorCentavos = venda.valorCentavos;
   const item =
     produto.tipo === "certificado"
-      ? (produto.quantidade ?? 1) > 1 ? `Certificado (pacote com ${produto.quantidade})` : `Certificado${nomeCurso ? ` de ${nomeCurso}` : ""}`
+      ? produto.quantidade === 2 ? `Certificado + 1 extra` : (produto.quantidade ?? 1) > 1 ? `Certificado (pacote com ${produto.quantidade})` : `Certificado${nomeCurso ? ` de ${nomeCurso}` : ""}`
       : nomeCurso ?? `Curso ${produto.cursoId}`;
   try {
     const origem = await origemDaCobranca(cobrancaId).catch(() => null);

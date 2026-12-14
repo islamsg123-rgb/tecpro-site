@@ -5,14 +5,14 @@ import { descontoDoCertificado, lembrarDeComprar } from "@/lib/lembrete-certific
 import { redirect } from "next/navigation";
 import { cursoDoAluno, exigirAluno } from "@/lib/area-aluno";
 import { situacaoCertificado } from "@/lib/certificados";
-import { obterAluno, saldoCreditos } from "@/lib/dados";
+import { obterAluno, obterConfigLoja, saldoCreditos } from "@/lib/dados";
 import { dadosExtrasAluno } from "@/lib/dados/painel";
 import { opcoesParcelas } from "@/lib/config-loja";
 import { formatarPreco } from "@/lib/formatar";
 import { infoCheckout } from "@/lib/pagamentos";
 import { pacotesCertificado } from "@/lib/pacotes-certificado";
 import { FormularioCheckout } from "@/components/checkout/FormularioCheckout";
-import { TotalResumo } from "@/components/checkout/TotalResumo";
+import { LinhasExtra, OfertaExtra, TotalResumo } from "@/components/checkout/TotalResumo";
 import { IconeCertificado, IconeCheck, IconeChevron } from "@/components/Icones";
 import { usarCreditoCertificado } from "@/app/minha-conta/acoes";
 
@@ -26,9 +26,9 @@ export default async function EmitirCertificado({ params, searchParams }: Props)
   const c = await cursoDoAluno(aluno.email, slug);
   const s = await situacaoCertificado(aluno.email, c);
   if (s.estado !== "aguardando_pagamento" || s.regra.modo !== "pago") redirect(`/minha-conta/cursos/${slug}#certificado`);
-  const [pacotesBase, registro, creditos, extras, desconto] = await Promise.all([
+  const [pacotesBase, registro, creditos, extras, desconto, loja] = await Promise.all([
     pacotesCertificado(), obterAluno(aluno.email), saldoCreditos(aluno.email), dadosExtrasAluno(aluno.email).catch(() => null),
-    descontoDoCertificado(aluno.email, c.curso.id),
+    descontoDoCertificado(aluno.email, c.curso.id), obterConfigLoja(),
   ]);
   // Desconto dos e-mails do certificado (5º ao 8º): o Individual sai pelo preço com desconto, sem digitar cupom.
   // O pagamento (checkout/acoes.ts) confere de novo no servidor.
@@ -40,6 +40,8 @@ export default async function EmitirCertificado({ params, searchParams }: Props)
   const descontoAte = desconto ? desconto.ate.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }) : "";
   const pacote = pacotes.find((p) => p.id === escolhido);
   const pagamento = await infoCheckout();
+  // "+1 certificado" no pagamento: só no Individual e nunca junto com o desconto dos e-mails.
+  const extraCentavos = pacote?.id === "individual" && !desconto ? loja.precoCertExtra : 0;
   // Viu a tela do certificado e ainda não comprou: e-mail de parabéns daqui a 1 hora (cancelado se comprar antes).
   if (s.estado === "aguardando_pagamento") after(() => lembrarDeComprar(aluno.email, c.curso.id));
 
@@ -65,7 +67,7 @@ export default async function EmitirCertificado({ params, searchParams }: Props)
             <form action={usarCreditoCertificado} className="mx-auto mt-8 flex max-w-2xl flex-wrap items-center justify-between gap-4 rounded-3xl border-2 border-green-500 bg-green-50 p-6">
               <input type="hidden" name="slug" value={slug} />
               <p className="text-marca-900">
-                Você tem <strong>{creditos} {creditos === 1 ? "certificado disponível" : "certificados disponíveis"}</strong> do seu pacote.
+                Você tem <strong>{creditos} {creditos === 1 ? "certificado disponível" : "certificados disponíveis"}</strong>.
               </p>
               <button className="rounded-full bg-green-600 px-6 py-3 font-bold text-white hover:bg-green-700">Usar 1 agora</button>
             </form>
@@ -129,6 +131,7 @@ export default async function EmitirCertificado({ params, searchParams }: Props)
               emailInicial={aluno.email}
               cpfInicial={extras?.cpf ?? undefined}
               telefoneInicial={extras?.telefone ?? undefined}
+              extraCentavos={extraCentavos}
             />
             <aside className="order-first rounded-3xl border border-slate-200 bg-white p-6 lg:order-none">
               <IconeCertificado className="h-8 w-8 text-laranja-600" />
@@ -140,6 +143,8 @@ export default async function EmitirCertificado({ params, searchParams }: Props)
                   {pacote.quantidade} certificados: 1 para este curso e <strong>{pacote.quantidade - 1} para os próximos</strong> cursos gratuitos que você concluir.
                 </p>
               )}
+              {extraCentavos > 0 && <OfertaExtra extraCentavos={extraCentavos} precoCheioCentavos={pacote.precoCentavos} />}
+              {extraCentavos > 0 && <LinhasExtra rotulo="Certificado deste curso" valorCentavos={pacote.precoCentavos} />}
               <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
                 <span className="font-semibold text-slate-600">Total</span>
                 <TotalResumo valorCentavos={pacote.precoCentavos} riscadoCentavos={pacote.precoCheioCentavos > pacote.precoCentavos ? pacote.precoCheioCentavos : undefined} />
