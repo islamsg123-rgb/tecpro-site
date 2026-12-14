@@ -88,6 +88,8 @@ export async function salvarConfiguracoes(f: FormData) {
   }
   const precos = ["precoCertIndividual", "precoCertEssencial", "precoCertProfissional"].map((k) => lerPreco(f.get(k)));
   if (precos.some((p) => p === null || p === "invalido")) redirect("/admin/configuracoes?erro=precos#certificados");
+  const extra = lerPreco(f.get("precoCertExtra"));
+  if (extra === "invalido") redirect("/admin/configuracoes?erro=precos#certificados");
   const video = String(f.get("videoParabens") ?? "").trim();
   if (video && !fonteVideo(video)) redirect("/admin/configuracoes?erro=video#certificados");
   const ga = String(f.get("googleAnalyticsId") ?? "").trim().toUpperCase();
@@ -100,6 +102,7 @@ export async function salvarConfiguracoes(f: FormData) {
     precoCertIndividual: precos[0] as number,
     precoCertEssencial: precos[1] as number,
     precoCertProfissional: precos[2] as number,
+    precoCertExtra: extra ?? 0,
     gateway: String(f.get("gateway")) === "asaas" ? "asaas" : "mercadopago",
     videoParabens: String(f.get("videoParabens") ?? "").trim().slice(0, 500),
     googleAnalyticsId: ga,

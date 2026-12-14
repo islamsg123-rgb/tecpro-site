@@ -91,7 +91,7 @@ export default async function Configuracoes({ searchParams }: Props) {
             e os outros ficam como crédito para os próximos cursos gratuitos. O desconto mostrado ao aluno é calculado sozinho.
             Nos cursos pagos, o certificado é sempre grátis.
           </p>
-          <div className="mt-5 grid gap-4 sm:grid-cols-3">
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ["precoCertIndividual", "Individual (1)", loja.precoCertIndividual],
               ["precoCertEssencial", "Essencial (3)", loja.precoCertEssencial],
@@ -101,8 +101,11 @@ export default async function Configuracoes({ searchParams }: Props) {
                 <input name={nome as string} inputMode="decimal" required defaultValue={((valor as number) / 100).toFixed(2).replace(".", ",")} className={`mt-1 ${campo}`} />
               </label>
             ))}
+            <label className="text-sm font-semibold text-marca-900">+1 no pagamento do Individual — R$
+              <input name="precoCertExtra" inputMode="decimal" placeholder="vazio = não oferece" defaultValue={loja.precoCertExtra ? (loja.precoCertExtra / 100).toFixed(2).replace(".", ",") : ""} className={`mt-1 ${campo}`} />
+            </label>
           </div>
-          {erro === "precos" && <p className="mt-3 text-sm text-red-700">Confira os três valores (mínimo R$ 5,00 cada).</p>}
+          {erro === "precos" && <p className="mt-3 text-sm text-red-700">Confira os valores (mínimo R$ 5,00 cada).</p>}
           <label className="mt-6 block text-sm font-semibold text-marca-900">Vídeo de parabéns no fim do curso
             <input name="videoParabens" defaultValue={loja.videoParabens ?? ""} placeholder="/video/parabens.mp4" className={`mt-1 ${campo}`} />
             <span className="mt-1 block text-xs font-normal text-slate-500">

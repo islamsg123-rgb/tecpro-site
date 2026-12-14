@@ -17,9 +17,10 @@ export const dynamic = "force-dynamic";
 
 type Props = { searchParams: Promise<{ periodo?: string; de?: string; ate?: string }> };
 
-type Tipo = "avulso" | "essencial" | "profissional" | "pacote" | "curso";
+type Tipo = "avulso" | "mais1" | "essencial" | "profissional" | "pacote" | "curso";
 const TIPOS: Record<Tipo, { nome: string; dica: string }> = {
   avulso: { nome: "Certificado avulso", dica: "Certificado de 1 curso, comprado sozinho." },
+  mais1: { nome: "Certificado +1 extra", dica: "Certificado avulso com o +1 marcado no pagamento: o do curso concluído e 1 crédito para o próximo." },
   essencial: { nome: "Pacote Essencial (3)", dica: "Pacote com 3 certificados: o do curso concluído e 2 créditos para os próximos." },
   profissional: { nome: "Pacote Profissional (5)", dica: "Pacote com 5 certificados: o do curso concluído e 4 créditos para os próximos." },
   pacote: { nome: "Outros pacotes", dica: "Pacotes com outra quantidade de certificados." },
@@ -30,7 +31,7 @@ function tipoDaVenda(c: Cobranca): Tipo | null {
   if (c.produto?.tipo === "curso") return "curso";
   if (c.produto?.tipo !== "certificado") return null;
   const q = c.produto.quantidade ?? 1;
-  return q === 1 ? "avulso" : q === 3 ? "essencial" : q === 5 ? "profissional" : "pacote";
+  return q === 1 ? "avulso" : q === 2 ? "mais1" : q === 3 ? "essencial" : q === 5 ? "profissional" : "pacote";
 }
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");

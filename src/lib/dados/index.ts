@@ -452,6 +452,8 @@ export interface ConfigLoja {
   precoCertIndividual: number;
   precoCertEssencial: number;
   precoCertProfissional: number;
+  /** "+1 certificado" oferecido no pagamento do Individual (vira crédito). 0 = não oferece. */
+  precoCertExtra: number;
   /** Onde os pagamentos são processados. Se o escolhido não tiver chave na Vercel, usa o outro. */
   gateway: "mercadopago" | "asaas";
   /** Vídeo de parabéns na última aula de todos os cursos: arquivo do site (/video/parabens.mp4), .mp4, Panda ou YouTube. Vazio = sem vídeo. */
@@ -462,7 +464,7 @@ export interface ConfigLoja {
 const CONFIG_LOJA_PADRAO: ConfigLoja = {
   gateway: "mercadopago",
   mesesDeAcesso: null, pesquisaNasAulas: true, mostrarDepoimentos: true, whatsapp: "", emailContato: "", instagram: "",
-  precoCertIndividual: 3790, precoCertEssencial: 8990, precoCertProfissional: 12990,
+  precoCertIndividual: 3790, precoCertEssencial: 8990, precoCertProfissional: 12990, precoCertExtra: 1990,
   videoParabens: "/video/parabens.mp4",
   googleAnalyticsId: "",
 };
