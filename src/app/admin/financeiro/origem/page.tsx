@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { exigirAdmin } from "@/lib/admin";
 import { formatarPreco } from "@/lib/formatar";
-import { getCursos } from "@/lib/cursos";
+import { getCursos, quantasAulas } from "@/lib/cursos";
 import { listarVendasRegistradas } from "@/lib/dados/avisos-venda";
-import { listarCertificadosPagos } from "@/lib/dados";
+import { listarCertificadosPagos, progressoPorAlunoCurso } from "@/lib/dados";
 import { CANAIS, nomeCampanha, nomeOrigem } from "@/lib/origem";
 import { SITE_OFICIAL } from "@/lib/site";
 import { Caixa, Numero, Titulo, Vazio } from "@/components/admin/Blocos";
@@ -38,13 +38,14 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
   const pedido = sp.periodo;
   const periodo: Periodo = pedido && pedido in PERIODOS ? (pedido as Periodo) : "trinta";
   const inicio = inicioDoPeriodo(periodo);
-  const [vendas, cursos, cadastros, links, equipe, certPagos] = await Promise.all([
+  const [vendas, cursos, cadastros, links, equipe, certPagos, progresso] = await Promise.all([
     listarVendasRegistradas(inicio).catch(() => []),
     getCursos(),
     listarCadastrosGratis(inicio).catch(() => []),
     listarLinksDivulgacao().catch(() => [] as LinkDivulgacao[]),
     emailsDaEquipe(),
     listarCertificadosPagos().catch(() => []),
+    progressoPorAlunoCurso().catch(() => new Map()),
   ]);
   const visitas = await resumoOrigens(diaBR(inicio), [...equipe]).catch(() => null);
 
@@ -120,6 +121,48 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
     .sort((a, b) => b.total - a.total || b.pessoas.size - a.pessoas.size || b.visitas - a.visitas);
   const pessoasCadastradas = new Set(cadastros.map((c) => c.email)).size;
 
+  // Progresso nos estudos de quem se matriculou por cada link salvo (matrículas grátis do período).
+  const idsCursos = [...new Set(cadastros.map((c) => c.cursoId))];
+  const totalAulas = new Map<string, number>();
+  for (let i = 0; i < idsCursos.length; i += 8) {
+    await Promise.all(idsCursos.slice(i, i + 8).map(async (id) => totalAulas.set(id, await quantasAulas(id).catch(() => 0))));
+  }
+  const certPago = new Set(certPagos.map((p) => `${p.email.trim().toLowerCase()}|${p.cursoId}`));
+  const seteDiasAtras = new Date(Date.now() - 7 * 86400000).toISOString();
+  type Estudo = { total: number; naoComecou: number; estudando: number; parou: number; metade: number; concluiu: number; certificado: number };
+  const estudos = new Map<string, Estudo>();
+  const vistos = new Set<string>();
+  for (const c of cadastros) {
+    const par = `${c.email.trim().toLowerCase()}|${c.cursoId}`;
+    if (vistos.has(par)) continue;
+    vistos.add(par);
+    let k = !c.origem || c.origem.canal === "direto" ? "nenhuma" : chaveDoLink(c.origem);
+    if (c.origem?.campanha && !chavesSalvas.has(k)) {
+      const donos = links.filter((l) => l.campanha === c.origem?.campanha);
+      if (donos.length === 1) k = chaveDoLink(donos[0]);
+    }
+    let e = estudos.get(k);
+    if (!e) estudos.set(k, (e = { total: 0, naoComecou: 0, estudando: 0, parou: 0, metade: 0, concluiu: 0, certificado: 0 }));
+    e.total++;
+    const p = progresso.get(par);
+    const feitas = p?.aulas.size ?? 0;
+    const total = totalAulas.get(c.cursoId) ?? 0;
+    if (certPago.has(par)) e.certificado++;
+    if (total > 0 && feitas >= total) e.concluiu++;
+    else if (!feitas) e.naoComecou++;
+    else {
+      if (p && p.ultima >= seteDiasAtras) {
+        e.estudando++;
+        if (total > 0 && feitas / total >= 0.5) e.metade++;
+      } else e.parou++;
+    }
+  }
+  const linhasEstudo = [
+    ...links.map((l) => ({ nome: l.nome, e: estudos.get(chaveDoLink(l)) })),
+    { nome: "Direto ou não identificado", e: estudos.get("nenhuma") },
+  ].filter((x): x is { nome: string; e: Estudo } => !!x.e && x.e.total > 0).sort((a, b) => b.e.total - a.e.total);
+  const pct = (n: number, t: number) => (t ? `${Math.round((n / t) * 100)}%` : "—");
+
   // Agrupa por canal (+ anúncio ou não).
   const grupos = new Map<string, LinhaOrigem>();
   for (const v0 of vendas) {
@@ -183,6 +226,44 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
     </Caixa>
   );
 
+  const caixaEstudos = (
+    <Caixa titulo="Como estão estudando (por link)">
+      {!linhasEstudo.length ? <Vazio>Nenhuma matrícula grátis no período.</Vazio> : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <thead className="text-xs text-slate-500">
+              <tr>
+                <th className="py-2 pr-3 font-medium">Link</th>
+                <th className="py-2 pr-3 text-right font-medium">Matrículas</th>
+                <th className="py-2 pr-3 text-right font-medium" title="Nenhuma aula concluída ainda">Não começou</th>
+                <th className="py-2 pr-3 text-right font-medium" title="Concluiu alguma aula nos últimos 7 dias">Estudando</th>
+                <th className="py-2 pr-3 text-right font-medium" title="Estudando e já passou da metade do curso">Passou da metade</th>
+                <th className="py-2 pr-3 text-right font-medium" title="Começou, mas não estuda há mais de 7 dias">Parou</th>
+                <th className="py-2 pr-3 text-right font-medium" title="Concluiu todas as aulas">Concluiu</th>
+                <th className="py-2 text-right font-medium">Pagou certificado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {linhasEstudo.map(({ nome, e }) => (
+                <tr key={nome} className="border-t border-slate-100">
+                  <td className="py-2 pr-3 font-medium text-marca-900">{nome}</td>
+                  <td className="py-2 pr-3 text-right">{e.total}</td>
+                  <td className="py-2 pr-3 text-right">{e.naoComecou} <span className="text-xs text-slate-400">{pct(e.naoComecou, e.total)}</span></td>
+                  <td className="py-2 pr-3 text-right">{e.estudando} <span className="text-xs text-slate-400">{pct(e.estudando, e.total)}</span></td>
+                  <td className="py-2 pr-3 text-right">{e.metade} <span className="text-xs text-slate-400">{pct(e.metade, e.total)}</span></td>
+                  <td className="py-2 pr-3 text-right">{e.parou} <span className="text-xs text-slate-400">{pct(e.parou, e.total)}</span></td>
+                  <td className="py-2 pr-3 text-right">{e.concluiu} <span className="text-xs text-slate-400">{pct(e.concluiu, e.total)}</span></td>
+                  <td className="py-2 text-right">{e.certificado} <span className="text-xs text-slate-400">{pct(e.certificado, e.total)}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-3 text-xs text-slate-500">Cada linha conta matrículas grátis feitas no período (uma por aluno e curso). &quot;Estudando&quot; = concluiu alguma aula nos últimos 7 dias.</p>
+        </div>
+      )}
+    </Caixa>
+  );
+
   return (
     <>
       <Titulo>De onde vêm as vendas</Titulo>
@@ -207,6 +288,7 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
           <GeradorLinks site={SITE_OFICIAL} paginas={paginasUnicas} />
         </Caixa>
         {caixaLinks}
+        {caixaEstudos}
         {caixaVendas}
       </div>
     </>
