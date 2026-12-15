@@ -4,34 +4,59 @@ import Link from "next/link";
 import { exigirAdmin } from "@/lib/admin";
 import { ultimaAtividadePorAluno } from "@/lib/dados";
 import { emailConfigurado } from "@/lib/email";
-import { inicioUltimosDias } from "@/lib/dias";
 import {
   descadastrados, etapaPara, faltaSqlTipos, linkComecar, linkContinuar, listarLembretes, listasDoPainel, NOME_TIPO, obterConfigLembretes, ultimaRodada,
-  type AlunoParado, type ConfigLembretes, type PessoaSemAula, type RegistroLembrete, type TipoLembrete,
+  type AlunoParado, type ConfigLembretes, type PessoaSemAula, type RegistroLembrete, type TipoLembrete, type UltimaRodada,
 } from "@/lib/lembretes";
-import { AvisoSql, Numero, Titulo, Vazio } from "@/components/admin/Blocos";
+import { AvisoSql, Titulo, Vazio } from "@/components/admin/Blocos";
 import { Dica } from "@/components/admin/Dica";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
 import { cortarLista, quantosMostrar, VerMais } from "@/components/admin/ListaCurta";
 import { emailsDeLembrete } from "@/lib/dados/emails";
-import { ResultadoLembretes } from "./Resultado";
+import { analisarLembretes, ResultadoLembretes, temaLembrete, TEMAS_LEMBRETE } from "./Resultado";
 import { rodarAgora, salvarLembretes, testeNunca, testeParado } from "./acoes";
 
+/**
+ * Lembretes de estudo. Mesmo layout de Mensagens > E-mails do certificado (pedido do dono em 2026-12-15):
+ * 1) Agora (ligado, próxima rodada, quem precisa de lembrete, última rodada e Rodar agora);
+ * 2) Resultado no período e "Voltaram hoje"; 3) Sequência e regras (recolhida);
+ * 4) Pessoas para chamar (parou / nunca começou, com WhatsApp); 5) Histórico dos lembretes com filtros.
+ */
 export const metadata: Metadata = { title: "Lembretes de estudo" };
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-type Props = { searchParams: Promise<{ salvo?: string; erro?: string; teste?: string; erroTeste?: string; rodou?: string; periodo?: string; de?: string; ate?: string; quem?: string; maisQuem?: string; parados?: string; nunca?: string; config?: string }> };
+type Busca = {
+  salvo?: string; erro?: string; teste?: string; erroTeste?: string; rodou?: string; periodo?: string; de?: string; ate?: string; quem?: string;
+  lista?: string; busca?: string; mais?: string; config?: string; tipo?: string; etapa?: string; sit?: string; hbusca?: string;
+};
+type Props = { searchParams: Promise<Busca> };
 
-const dataHora = (iso: string) =>
-  new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
-const dataCurta = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+const CAMINHO = "/admin/lembretes";
+const fuso = { timeZone: "America/Sao_Paulo" } as const;
+const dataHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { ...fuso, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const dataCurta = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", fuso);
 /** Dia (AAAA-MM-DD) no horário de Belém. */
 const diaBelem = (d: string | number) => diaBR(d);
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: "America/Belem", hour: "2-digit", minute: "2-digit" });
-
-const campoNum = "w-20 rounded-xl border border-slate-300 px-3 py-2 text-center text-marca-900";
+const diaSP = (d: Date) => d.toLocaleDateString("sv-SE", fuso);
+function quandoFoi(iso: string) {
+  const d = new Date(iso);
+  const dia = diaSP(d);
+  const nome = dia === diaSP(new Date()) ? "hoje" : dia === diaSP(new Date(Date.now() - 86_400_000)) ? "ontem"
+    : dia === diaSP(new Date(Date.now() + 86_400_000)) ? "amanhã" : d.toLocaleDateString("pt-BR", { ...fuso, day: "2-digit", month: "2-digit" });
+  return `${nome} às ${d.toLocaleTimeString("pt-BR", { ...fuso, hour: "2-digit", minute: "2-digit" })}`;
+}
+/** Próxima rodada automática: 10h de Brasília (cron 13h UTC). */
+function proximaRodada(agora = new Date()) {
+  const t = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate(), 13));
+  if (t <= agora) t.setUTCDate(t.getUTCDate() + 1);
+  return t.toISOString();
+}
+const plural = (n: number, um: string, varios: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
+const campoNum = "w-16 rounded-lg border border-slate-300 px-2 py-1.5 text-center text-marca-900";
 const ficha = (email: string) => `/admin/alunos/ficha?email=${encodeURIComponent(email)}`;
+const cartao = "rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]";
 
 export default async function Lembretes({ searchParams }: Props) {
   await exigirAdmin("alunos");
@@ -48,24 +73,17 @@ export default async function Lembretes({ searchParams }: Props) {
     emailsDeLembrete(new Date(Date.now() - 40 * 86400_000).toISOString()),
   ]);
   const { parados, nunca } = listas;
-  const cronOk = Boolean(process.env.CRON_SECRET);
-  const algumLigado = cfg.ligado || cfg.nuncaComecou.ligado;
   const enviados = historico.lista.filter((h) => h.status === "enviado");
   const voltou = (h: RegistroLembrete) => {
     const a = atividade.get(h.email);
     return Boolean(a && new Date(a).getTime() > new Date(h.enviadoEm).getTime());
   };
-  const inicio30 = inicioUltimosDias(30), inicio7 = inicioUltimosDias(7);
-  const ultimos30 = enviados.filter((h) => new Date(h.enviadoEm).toISOString() >= inicio30);
-  const alunos30 = new Set(ultimos30.map((h) => h.email));
-  const voltaram30 = new Set(ultimos30.filter(voltou).map((h) => h.email));
-  const ultimos7 = ultimos30.filter((h) => new Date(h.enviadoEm).toISOString() >= inicio7);
-  const alunos7 = new Set(ultimos7.map((h) => h.email));
-  const voltaram7 = new Set(ultimos7.filter(voltou).map((h) => h.email));
   // Voltaram HOJE: foram lembrados (30 dias) e a última aula estudada é de hoje (horário de Belém), depois do e-mail.
+  const inicio30 = Date.now() - 30 * 86_400_000;
   const hoje = diaBelem(Date.now());
   const voltaramHoje: { email: string; nome: string | null; quando: string; lembrete: RegistroLembrete }[] = [];
-  for (const h of ultimos30) {
+  for (const h of enviados) {
+    if (new Date(h.enviadoEm).getTime() < inicio30) continue;
     const a = atividade.get(h.email);
     if (!a || diaBelem(a) !== hoje || !voltou(h) || voltaramHoje.some((v) => v.email === h.email)) continue;
     voltaramHoje.push({ email: h.email, nome: h.nome, quando: a, lembrete: h });
@@ -77,98 +95,34 @@ export default async function Lembretes({ searchParams }: Props) {
     const u = ultimoDoPar.get(`${tipo}|${email}|${cursoId}`);
     return u && new Date(u.ultimaAtividade).getTime() === new Date(ref).getTime() ? u : null;
   };
+  const analise = analisarLembretes(historico.lista, atividade, emailsLembrete.lista);
 
   return (
     <>
-      <Titulo acao={<Link href="/admin/lembretes?config=1#config" scroll={false} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-marca-900 hover:border-marca-900">⚙ Configurar e-mails</Link>}>
-        Lembretes de estudo
-      </Titulo>
+      <Titulo>Lembretes de estudo</Titulo>
 
       {historico.tabelaFaltando && <AvisoSql arquivo="lembretes-estudo.sql" />}
       {!historico.tabelaFaltando && faltaTipo && <AvisoSql arquivo="lembretes-novos-alunos.sql" />}
+      {!emailConfigurado && <Aviso cor="vermelho">O Resend não está configurado na Vercel (RESEND_API_KEY): nenhum e-mail pode sair.</Aviso>}
+      {!process.env.CRON_SECRET && <Aviso cor="vermelho">Falta CRON_SECRET na Vercel: o envio automático das 10h não acontece (o botão Rodar agora funciona).</Aviso>}
       {q.salvo && <Aviso cor="verde">Configuração salva.</Aviso>}
-      {q.teste && <Aviso cor="verde">Mandamos os 3 modelos para <strong>{q.teste}</strong>. Confira a caixa de entrada (e o spam).</Aviso>}
+      {q.teste && <Aviso cor="verde">Mandamos os modelos para <strong>{q.teste}</strong>. Confira a caixa de entrada (e o spam).</Aviso>}
       {q.erroTeste && <Aviso cor="vermelho">Não deu para mandar o teste: {q.erroTeste}</Aviso>}
 
-      <section className="mb-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-wrap items-center gap-3">
-          <Dica texto={algumLigado ? "Os lembretes ligados saem sozinhos todo dia às 10h (horário de Brasília)." : "Nenhum lembrete é enviado. Ligue os tipos que quiser na Configuração abaixo e salve."}>
-            <span className={`rounded-full px-3 py-1 text-sm font-bold ${algumLigado ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-600"}`}>
-              {algumLigado ? "● Ligado: todo dia às 10h" : "○ Desligado"}
-            </span>
-          </Dica>
-          <Item ok={emailConfigurado} sim="E-mail (Resend) configurado" nao="Falta RESEND_API_KEY na Vercel" dica="O Resend é o serviço que entrega os e-mails do site." />
-          <Item ok={cronOk} sim="Envio diário configurado" nao="Falta CRON_SECRET na Vercel" dica="CRON_SECRET é uma senha que a Vercel usa para disparar o envio diário. Sem ela, o envio automático não acontece (o botão Rodar agora funciona)." />
-          {algumLigado && (
-            <form action={rodarAgora} className="ml-auto">
-              <Dica texto="Manda agora os lembretes de hoje, sem esperar as 10h. Quem já recebeu não recebe de novo." temLink>
-                <button className="rounded-full bg-laranja-500 px-4 py-2 text-sm font-bold text-marca-900 hover:bg-laranja-400">Rodar agora</button>
-              </Dica>
-            </form>
-          )}
-        </div>
-        {rodada && (
-          <div id="rodada" className={`mt-5 rounded-2xl p-4 text-sm ${rodada.erroGeral ? "bg-red-50 text-red-800" : "bg-slate-50 text-slate-700"}`}>
-            <p>
-              <strong>Última rodada</strong> ({rodada.origem === "painel" ? "pelo botão" : "automática"}, {dataHora(rodada.quando)}):{" "}
-              {rodada.erroGeral ? `deu erro: ${rodada.erroGeral}` : `${rodada.enviados} ${rodada.enviados === 1 ? "e-mail enviado" : "e-mails enviados"}${rodada.erros ? `, ${rodada.erros} com erro` : ""}.`}
-            </p>
-            {rodada.pulados.map((p) => <p key={p} className="mt-1 text-slate-500">{p}</p>)}
-            {rodada.detalhes.map((d) => <p key={d} className="mt-1 break-words font-mono text-xs text-red-700">{d}</p>)}
-          </div>
-        )}
-      </section>
-
-      <VoltaramHoje lista={voltaramHoje} semana={voltaram7.size} lembrados7={alunos7.size} mes={voltaram30.size} lembrados30={alunos30.size} />
-
-      <div className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Numero rotulo="Pararam de estudar" valor={String(new Set(parados.map((p) => p.email)).size)} cor="laranja" href="#parados" dica={`Alunos com curso começado e não concluído, há ${cfg.dias[0]} dias ou mais sem estudar.`} />
-        <Numero rotulo="Nunca começaram" valor={String(new Set(nunca.map((p) => p.email)).size)} cor="laranja" href="#nunca" dica="Se matricularam pelo site, mas ainda não abriram nenhuma aula do curso." />
-        <Numero rotulo="Lembrados (30 dias)" valor={String(alunos30.size)} detalhe={`${ultimos30.length} e-mails`} href="#resultado" dica="Pessoas que receberam pelo menos um lembrete nos últimos 30 dias." />
-        <Numero rotulo="Não querem lembretes" valor={String(sairam.size)} cor="cinza" dica="Clicaram no link do fim do e-mail para não receber mais lembretes. O site respeita (LGPD)." />
-      </div>
-
-
-      <Secao id="parados" titulo="Pararam de estudar" texto={<>Quem está há {cfg.dias[0]} dias ou mais sem estudar um curso que começou.</>} total={parados.length}
-        verMais={<VerMais total={parados.length} caminho="/admin/lembretes" q={{ parados: q.parados, nunca: q.nunca }} chave="parados" ancora="parados" />}>
-        {cortarLista(parados, quantosMostrar(q, "parados")).map((p) => (
-          <Linha
-            key={`${p.email}|${p.cursoId}`} email={p.email} nome={p.nome} curso={p.cursoNome}
-            detalhe={<Progresso pct={p.pct} feitas={p.feitas} total={p.total} />}
-            dias={p.diasParado} rotuloDias="sem estudar"
-            situacao={<SituacaoEmail tipo="parado" dias={p.diasParado} cfg={cfg} enviado={enviadoDesta("parado", p.email, p.cursoId, p.ultimaAtividade)} saiu={sairam.has(p.email)} />}
-            whatsapp={p.telefone ? linkWhatsapp(p.telefone, cfg.mensagemWhatsapp, { nome: p.nome, curso: p.cursoNome, progresso: `${p.pct}%`, dias: p.diasParado, link: linkContinuar(p.cursoSlug) }) : null}
-          />
-        ))}
-      </Secao>
-
-      <Secao id="nunca" titulo="Matriculados que nunca começaram" texto="Se matricularam pelo site (pago ou gratuito) e não abriram nenhuma aula daquele curso. Os dias contam desde a matrícula." total={nunca.length}
-        verMais={<VerMais total={nunca.length} caminho="/admin/lembretes" q={{ parados: q.parados, nunca: q.nunca }} chave="nunca" ancora="nunca" />}>
-        {cortarLista(nunca, quantosMostrar(q, "nunca")).map((p) => (
-          <Linha
-            key={`${p.email}|${p.cursoId}`} email={p.email} nome={p.nome} curso={p.cursoNome}
-            detalhe={<span className="text-xs text-slate-500">matriculado em {dataCurta(p.desde)}</span>}
-            dias={p.dias} rotuloDias="desde a matrícula"
-            situacao={<SituacaoEmail tipo="nunca" dias={p.dias} cfg={cfg} enviado={enviadoDesta("nunca", p.email, p.cursoId, p.desde)} saiu={sairam.has(p.email)} />}
-            whatsapp={p.telefone ? linkWhatsapp(p.telefone, cfg.nuncaComecou.mensagemWhatsapp, { nome: p.nome, curso: p.cursoNome, progresso: "0%", dias: p.dias, link: linkComecar(p.cursoSlug) }) : null}
-          />
-        ))}
-      </Secao>
-
+      <Agora cfg={cfg} rodada={rodada} parados={new Set(parados.map((p) => p.email)).size} nunca={new Set(nunca.map((p) => p.email)).size} sairam={sairam.size} rodou={Boolean(q.rodou)} />
 
       <ResultadoLembretes
         historico={historico.lista} atividade={atividade} emails={emailsLembrete.lista} rastreioAtivo={emailsLembrete.rastreioAtivo} cfg={cfg}
-        q={{ periodo: q.periodo, de: q.de, ate: q.ate, quem: q.quem, maisQuem: q.maisQuem }}
+        q={{ periodo: q.periodo, de: q.de, ate: q.ate, quem: q.quem }} voltaramHoje={voltaramHoje.length}
       />
 
-      <details id="config" open={Boolean(q.config || q.erro || q.salvo || q.teste || q.erroTeste)} className="group mt-12 scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5 [&::-webkit-details-marker]:hidden">
-          <span className="text-lg font-bold text-marca-900">⚙ Configuração dos e-mails</span>
-          <span className="text-sm font-semibold text-slate-500 group-open:hidden">Abrir ▾</span>
-          <span className="hidden text-sm font-semibold text-slate-500 group-open:inline">Fechar ▴</span>
-        </summary>
-        <div className="border-t border-slate-100"><Config cfg={cfg} erro={q.erro} /></div>
-      </details>
+      <VoltaramHoje lista={voltaramHoje} />
+
+      <Config cfg={cfg} erro={q.erro} aberto={Boolean(q.config || q.erro || q.salvo || q.teste || q.erroTeste)} />
+
+      <Pessoas q={q} cfg={cfg} parados={parados} nunca={nunca} sairam={sairam} enviadoDesta={enviadoDesta} />
+
+      <Historico q={q} lista={historico.lista} analise={analise} atividade={atividade} />
     </>
   );
 }
@@ -178,13 +132,417 @@ function Aviso({ cor, children }: { cor: "verde" | "vermelho"; children: React.R
   return <p className={`mb-5 rounded-2xl border p-4 text-sm ${c}`}>{children}</p>;
 }
 
-function Item({ ok, sim, nao, dica }: { ok: boolean; sim: string; nao: string; dica: string }) {
-  return (
-    <Dica texto={dica}>
-      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${ok ? "bg-green-50 text-green-700" : "bg-amber-100 text-amber-800"}`}>
-        {ok ? `✓ ${sim}` : `! ${nao}`}
-      </span>
+/* ---------- 1) Agora ---------- */
+
+function Agora({ cfg, rodada, parados, nunca, sairam, rodou }: {
+  cfg: ConfigLembretes; rodada: UltimaRodada | null; parados: number; nunca: number; sairam: number; rodou: boolean;
+}) {
+  const ligado = cfg.ligado || cfg.nuncaComecou.ligado;
+  const problema = Boolean(rodada?.erroGeral || rodada?.erros);
+  const numero = (valor: number, rotulo: string, href: string, dica: string) => (
+    <Dica texto={dica} temLink>
+      <Link href={href} scroll={false} className="block rounded-xl bg-white px-3 py-2 hover:shadow-sm">
+        <span className="block text-xl font-bold text-marca-900">{valor.toLocaleString("pt-BR")}</span>
+        <span className="block text-xs text-slate-500">{rotulo}</span>
+      </Link>
     </Dica>
+  );
+  return (
+    <section id="rodada" className={`mb-8 scroll-mt-24 p-5 sm:p-6 ${cartao}`}>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className={`rounded-full px-3 py-1 text-sm font-bold ${ligado ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-600"}`}>
+          {ligado ? "● Ligado" : "○ Desligado"}
+        </span>
+        {ligado ? (
+          <Dica texto="Os lembretes ligados saem sozinhos todo dia às 10h (horário de Brasília).">
+            <span className="text-sm text-slate-600">Próxima rodada: <strong className="text-marca-900">{quandoFoi(proximaRodada())}</strong></span>
+          </Dica>
+        ) : (
+          <span className="text-sm text-slate-600">Ligue em Sequência e regras, abaixo.</span>
+        )}
+        {ligado && (
+          <form action={rodarAgora} className="ml-auto">
+            <Dica texto="Manda agora os lembretes de hoje, sem esperar as 10h. Quem já recebeu não recebe de novo." temLink>
+              <button className="rounded-full bg-laranja-500 px-4 py-2 text-sm font-bold text-marca-900 hover:bg-laranja-400">Rodar agora</button>
+            </Dica>
+          </form>
+        )}
+      </div>
+
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <div className="rounded-xl bg-slate-50 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Precisam de lembrete</p>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {numero(parados, "pararam no meio", `${CAMINHO}?lista=parados#pessoas`, `Curso começado e não concluído, há ${cfg.dias[0]} dias ou mais sem estudar.`)}
+            {numero(nunca, "nunca começaram", `${CAMINHO}?lista=nunca#pessoas`, "Se matricularam pelo site, mas ainda não abriram nenhuma aula do curso.")}
+            <Dica texto="Clicaram no link do fim do e-mail para não receber mais lembretes. O site respeita (LGPD).">
+              <span className="block rounded-xl bg-white px-3 py-2">
+                <span className="block text-xl font-bold text-slate-500">{sairam.toLocaleString("pt-BR")}</span>
+                <span className="block text-xs text-slate-500">não querem</span>
+              </span>
+            </Dica>
+          </div>
+        </div>
+
+        <div className={`rounded-xl p-4 ${problema ? "bg-red-50 text-red-900" : rodou ? "bg-green-50 text-green-900" : "bg-slate-50 text-slate-700"}`}>
+          <p className="text-xs font-semibold uppercase tracking-wider opacity-70">
+            Última rodada {rodada && `· ${rodada.origem === "painel" ? "pelo botão" : "automática"}`}
+          </p>
+          {rodada ? (
+            <>
+              <p className="mt-1">
+                <strong>{quandoFoi(rodada.quando)}</strong>:{" "}
+                {rodada.erroGeral ? "deu erro." : rodada.enviados ? <>mandou <strong>{plural(rodada.enviados, "e-mail", "e-mails")}</strong>.</> : "ninguém precisava de lembrete."}
+              </p>
+              <ul className="mt-1 space-y-0.5 text-sm opacity-90">
+                {rodada.erros > 0 && <li className="font-semibold">{plural(rodada.erros, "e-mail deu erro", "e-mails deram erro")}. Veja no Histórico, filtro “Erro”.</li>}
+                {rodada.pulados.map((p) => <li key={p}>{p}</li>)}
+              </ul>
+              {rodada.erroGeral && <p className="mt-1 break-words font-mono text-xs">{rodada.erroGeral}</p>}
+              {rodada.detalhes.map((d) => <p key={d} className="mt-1 break-words font-mono text-xs text-red-700">{d}</p>)}
+            </>
+          ) : (
+            <p className="mt-1 text-sm">Ainda não rodou.</p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- 2b) Voltaram hoje ---------- */
+
+function VoltaramHoje({ lista }: { lista: { email: string; nome: string | null; quando: string; lembrete: RegistroLembrete }[] }) {
+  if (!lista.length) return null;
+  return (
+    <section id="voltaram-hoje" className="-mt-4 mb-10 scroll-mt-24 rounded-2xl border border-green-200 bg-green-50 p-5">
+      <p className="font-bold text-green-900">Voltaram a estudar hoje <span className="font-normal text-green-700">({lista.length})</span></p>
+      <Recolhivel total={lista.length} mostrar={5} className="mt-3">
+        <ul className="divide-y divide-green-100 overflow-hidden rounded-xl bg-white text-sm">
+          <Itens>
+            {lista.map((v) => (
+              <li key={v.email} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5">
+                <span>
+                  <Link href={ficha(v.email)} className="font-medium text-marca-900 underline decoration-laranja-500 underline-offset-4">{v.nome ?? v.email}</Link>
+                  <span className="block text-xs text-slate-500">{v.lembrete.cursoNome} · recebeu o {v.lembrete.etapa}º em {dataCurta(v.lembrete.enviadoEm)}</span>
+                </span>
+                <span className="whitespace-nowrap rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800">estudou às {hora(v.quando)}</span>
+              </li>
+            ))}
+          </Itens>
+        </ul>
+      </Recolhivel>
+    </section>
+  );
+}
+
+/* ---------- 3) Sequência e regras ---------- */
+
+function Grupo({ tipo, titulo, dica, ligado, nomeLigado, prefixo, dias, rotuloDias, nomeMensagem, mensagem, variaveis }: {
+  tipo: TipoLembrete; titulo: string; dica: string; ligado: boolean; nomeLigado: string; prefixo: string; dias: number[];
+  rotuloDias: string; nomeMensagem: string; mensagem: string; variaveis: string;
+}) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-slate-200">
+      <div className="flex flex-wrap items-center gap-3 bg-slate-50 px-4 py-3">
+        <Dica texto={dica}><span className="font-bold text-marca-900">{titulo}</span></Dica>
+        <span className="text-xs text-slate-500">(dias {rotuloDias})</span>
+        <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-marca-900">
+          <input type="checkbox" name={nomeLigado} defaultChecked={ligado} className="h-4 w-4 accent-marca-900" /> Ligado
+        </label>
+      </div>
+      <ul className="divide-y divide-slate-100">
+        {dias.map((d, i) => (
+          <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
+            <span className="flex min-w-[200px] flex-1 items-center gap-2">
+              <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-marca-900 text-xs font-bold text-white">{i + 1}</span>
+              <span className="font-semibold text-marca-900">{temaLembrete(tipo, i + 1)}</span>
+            </span>
+            <span className="flex items-center gap-2 text-sm text-slate-600">
+              <span>dia</span>
+              <input name={`${prefixo}${i + 1}`} type="number" min={1} max={120} defaultValue={d} className={campoNum} aria-label={`Dias do ${i + 1}º e-mail`} />
+            </span>
+            <a href={`/admin/lembretes/previa?tipo=${tipo}&etapa=${i + 1}`} target="_blank" rel="noopener" className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-marca-900 hover:border-marca-900">
+              Ver e-mail
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-4 py-3">
+        <button formAction={tipo === "nunca" ? testeNunca : testeParado} formNoValidate className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-marca-900 hover:border-marca-900">
+          Mandar os {dias.length} para o meu e-mail
+        </button>
+        <details className="w-full text-sm">
+          <summary className="cursor-pointer font-semibold text-marca-700">Mensagem pronta do WhatsApp</summary>
+          <span className="mt-2 block text-xs text-slate-500">O site troca {variaveis} pelos dados da pessoa.</span>
+          <textarea name={nomeMensagem} rows={6} defaultValue={mensagem} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-marca-900" />
+        </details>
+      </div>
+    </div>
+  );
+}
+
+function Config({ cfg, erro, aberto }: { cfg: ConfigLembretes; erro?: string; aberto: boolean }) {
+  const chips = (rotulo: string, ligado: boolean, dias: number[]) => (
+    <span className={`flex flex-wrap items-center gap-1 ${ligado ? "" : "opacity-50"}`}>
+      <span className="mr-1 text-xs font-semibold text-slate-500">{rotulo}{ligado ? "" : " (desligado)"}</span>
+      {dias.map((d, i) => <span key={i} className="rounded-full bg-marca-50 px-2 py-0.5 text-[11px] font-semibold text-marca-900">{i + 1}º {d}d</span>)}
+    </span>
+  );
+  return (
+    <details id="config" open={aberto} className={`group mb-10 scroll-mt-24 ${cartao}`}>
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-5 sm:p-6 [&::-webkit-details-marker]:hidden">
+        <h2 className="text-lg font-bold text-marca-900">Sequência e regras</h2>
+        <span className="flex flex-col gap-1">
+          {chips("Parou", cfg.ligado, cfg.dias)}
+          {chips("Nunca começou", cfg.nuncaComecou.ligado, cfg.nuncaComecou.dias)}
+        </span>
+        <span className="ml-auto rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-marca-900 group-open:hidden">Editar ▾</span>
+        <span className="ml-auto hidden rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-marca-900 group-open:inline">Fechar ▴</span>
+      </summary>
+      <form action={salvarLembretes} className="space-y-5 border-t border-slate-100 p-5 sm:p-6">
+        {erro === "dias" && <p className="text-sm text-red-700">Os dias de cada grupo precisam ser crescentes (ex.: 1, 3, 5, 7, 9 e 25).</p>}
+        <Grupo
+          tipo="parado" titulo="Parou no meio do curso"
+          dica="Começou, não terminou e ficou sem estudar. Cada e-mail tem um motivo novo, a barra de progresso e a próxima aula; o botão leva direto para ela. Voltou a estudar: os e-mails param, e recomeçam se parar de novo (o 1º não se repete em menos de 7 dias)."
+          ligado={cfg.ligado} nomeLigado="ligado" prefixo="d" dias={cfg.dias} rotuloDias="sem estudar"
+          nomeMensagem="mensagemWhatsapp" mensagem={cfg.mensagemWhatsapp} variaveis="{nome}, {curso}, {progresso}, {dias} e {link}"
+        />
+        <Grupo
+          tipo="nunca" titulo="Matriculou e nunca começou"
+          dica="Fez a matrícula (paga ou gratuita), mas não abriu nenhuma aula. Param assim que a pessoa abre a 1ª aula; o botão leva direto para ela. Quem não abriu nenhum dos 4 primeiros pula para o último."
+          ligado={cfg.nuncaComecou.ligado} nomeLigado="nLigado" prefixo="n" dias={cfg.nuncaComecou.dias} rotuloDias="depois da matrícula"
+          nomeMensagem="nMensagem" mensagem={cfg.nuncaComecou.mensagemWhatsapp} variaveis="{nome}, {curso}, {dias} e {link}"
+        />
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <Dica texto="Evita mandar e-mail para quem sumiu há meses. Essas pessoas continuam na lista para chamar no WhatsApp.">
+            <span className="font-semibold text-marca-900">Não mandar para quem está assim há mais de</span>
+          </Dica>
+          <span className="mt-2 flex items-center gap-2 text-sm text-slate-600"><input name="limite" type="number" min={1} max={365} defaultValue={cfg.limiteDias} className={campoNum} aria-label="Limite de dias" /> dias</span>
+          {erro === "limite" && <span className="mt-1 block text-sm text-red-700">Precisa ser igual ou maior que o dia do último lembrete.</span>}
+        </div>
+        <button className="rounded-full bg-marca-900 px-6 py-3 font-bold text-white hover:bg-marca-700">Salvar</button>
+      </form>
+    </details>
+  );
+}
+
+/* ---------- 4) Pessoas para chamar ---------- */
+
+type LinhaPessoa = {
+  chave: string; email: string; nome: string | null; curso: string; detalhe: React.ReactNode; dias: number; rotuloDias: string;
+  situacao: React.ReactNode; whatsapp: string | null;
+};
+
+function Pessoas({ q, cfg, parados, nunca, sairam, enviadoDesta }: {
+  q: Busca; cfg: ConfigLembretes; parados: AlunoParado[]; nunca: PessoaSemAula[]; sairam: Set<string>;
+  enviadoDesta: (tipo: TipoLembrete, email: string, cursoId: string, ref: string) => RegistroLembrete | null;
+}) {
+  const lista = q.lista === "nunca" ? "nunca" : "parados";
+  const busca = (q.busca ?? "").trim().toLowerCase();
+  const filtra = <T extends { email: string; nome: string | null; cursoNome: string }>(l: T[]) =>
+    busca ? l.filter((p) => p.email.includes(busca) || (p.nome ?? "").toLowerCase().includes(busca) || p.cursoNome.toLowerCase().includes(busca)) : l;
+  const linhas: LinhaPessoa[] = lista === "parados"
+    ? filtra(parados).map((p) => ({
+        chave: `${p.email}|${p.cursoId}`, email: p.email, nome: p.nome, curso: p.cursoNome,
+        detalhe: <Progresso pct={p.pct} feitas={p.feitas} total={p.total} />, dias: p.diasParado, rotuloDias: "sem estudar",
+        situacao: <SituacaoEmail tipo="parado" dias={p.diasParado} cfg={cfg} enviado={enviadoDesta("parado", p.email, p.cursoId, p.ultimaAtividade)} saiu={sairam.has(p.email)} />,
+        whatsapp: p.telefone ? linkWhatsapp(p.telefone, cfg.mensagemWhatsapp, { nome: p.nome, curso: p.cursoNome, progresso: `${p.pct}%`, dias: p.diasParado, link: linkContinuar(p.cursoSlug) }) : null,
+      }))
+    : filtra(nunca).map((p) => ({
+        chave: `${p.email}|${p.cursoId}`, email: p.email, nome: p.nome, curso: p.cursoNome,
+        detalhe: <span className="text-xs text-slate-500">matriculado em {dataCurta(p.desde)}</span>, dias: p.dias, rotuloDias: "desde a matrícula",
+        situacao: <SituacaoEmail tipo="nunca" dias={p.dias} cfg={cfg} enviado={enviadoDesta("nunca", p.email, p.cursoId, p.desde)} saiu={sairam.has(p.email)} />,
+        whatsapp: p.telefone ? linkWhatsapp(p.telefone, cfg.nuncaComecou.mensagemWhatsapp, { nome: p.nome, curso: p.cursoNome, progresso: "0%", dias: p.dias, link: linkComecar(p.cursoSlug) }) : null,
+      }));
+  const mostrar = cortarLista(linhas, quantosMostrar(q, "mais"));
+  const aba = (id: "parados" | "nunca", rotulo: string, total: number) => (
+    <Link href={`${CAMINHO}?lista=${id}#pessoas`} scroll={false} aria-current={lista === id ? "page" : undefined}
+      className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] ${lista === id ? "bg-slate-100 font-semibold text-marca-900 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.06)]" : "font-medium text-slate-500 hover:text-marca-900"}`}>
+      {rotulo} ({total.toLocaleString("pt-BR")})
+    </Link>
+  );
+  const whats = (l: LinhaPessoa) => l.whatsapp ? (
+    <a href={l.whatsapp} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#25D366] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1ebe5a]">WhatsApp</a>
+  ) : <Dica texto="Sem celular cadastrado."><span className="text-xs text-slate-400">sem celular</span></Dica>;
+  const etiquetaDias = (l: LinhaPessoa) => (
+    <Dica texto={`${l.dias} dias ${l.rotuloDias}.`}>
+      <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${l.dias >= 30 ? "bg-red-100 text-red-700" : l.dias >= 7 ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"}`}>{l.dias} dias</span>
+    </Dica>
+  );
+  return (
+    <section id="pessoas" className="mb-10 scroll-mt-24">
+      <h2 className="text-lg font-bold text-marca-900">Pessoas para chamar</h2>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-xl border border-slate-200 bg-white p-1 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          {aba("parados", "Pararam no meio", parados.length)}
+          {aba("nunca", "Nunca começaram", nunca.length)}
+        </div>
+        <form action={`${CAMINHO}#pessoas`} className="flex min-w-[220px] flex-1 items-center gap-2">
+          <input type="hidden" name="lista" value={lista} />
+          <input name="busca" defaultValue={q.busca ?? ""} placeholder="Nome, e-mail ou curso" className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-marca-900" />
+          <button className="rounded-full bg-marca-900 px-4 py-2 text-sm font-bold text-white hover:bg-marca-700">Buscar</button>
+          {busca && <Link href={`${CAMINHO}?lista=${lista}#pessoas`} className="text-sm font-semibold text-slate-500 hover:text-marca-900">Limpar</Link>}
+        </form>
+      </div>
+
+      {!linhas.length ? (
+        <div className="mt-4"><Vazio>{busca ? "Ninguém com essa busca." : "Ninguém aqui agora. 🎉"}</Vazio></div>
+      ) : (
+        <div className="mt-4">
+          <ul className={`divide-y divide-slate-100 sm:hidden ${cartao}`}>
+            {mostrar.map((l) => (
+              <li key={l.chave} className="px-4 py-3 text-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <Link href={ficha(l.email)} className="font-semibold text-marca-900 underline decoration-laranja-500 underline-offset-4">{l.nome ?? l.email}</Link>
+                  {etiquetaDias(l)}
+                </div>
+                <p className="mt-0.5 text-slate-600">{l.curso}</p>
+                {l.detalhe}
+                <div className="mt-2 flex items-end justify-between gap-2">
+                  <span className="text-xs text-slate-600">{l.situacao}</span>
+                  {whats(l)}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className={`hidden overflow-x-auto sm:block ${cartao}`}>
+            <table className="w-full min-w-[820px] text-left text-sm">
+              <thead className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Pessoa</th>
+                  <th className="px-4 py-3 font-semibold">Curso</th>
+                  <th className="px-4 py-3 font-semibold">Dias</th>
+                  <th className="px-4 py-3 font-semibold">E-mail de lembrete</th>
+                  <th className="px-4 py-3 font-semibold">WhatsApp</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {mostrar.map((l) => (
+                  <tr key={l.chave} className="hover:bg-marca-50/50">
+                    <td className="px-4 py-3">
+                      <Link href={ficha(l.email)} className="font-medium text-marca-900 underline decoration-laranja-500 underline-offset-4">{l.nome ?? l.email}</Link>
+                      <span className="block text-xs text-slate-500">{l.email}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="block max-w-[240px] truncate" title={l.curso}>{l.curso}</span>
+                      {l.detalhe}
+                    </td>
+                    <td className="px-4 py-3">{etiquetaDias(l)}</td>
+                    <td className="px-4 py-3 text-xs text-slate-600">{l.situacao}</td>
+                    <td className="px-4 py-3">{whats(l)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <VerMais total={linhas.length} caminho={CAMINHO} q={{ lista, busca: q.busca, mais: q.mais }} chave="mais" ancora="pessoas" />
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ---------- 5) Histórico ---------- */
+
+function Historico({ q, lista, analise, atividade }: {
+  q: Busca; lista: RegistroLembrete[]; analise: ReturnType<typeof analisarLembretes>; atividade: Map<string, string>;
+}) {
+  const tipo = q.tipo === "parado" || q.tipo === "nunca" ? q.tipo : "";
+  const etapa = Number(q.etapa) || 0;
+  const sit = ["voltou", "abriu", "nao_abriu", "erro"].includes(q.sit ?? "") ? q.sit! : "";
+  const busca = (q.hbusca ?? "").trim().toLowerCase();
+  const filtrando = Boolean(tipo || etapa || sit || busca);
+  const filtrada = lista
+    .filter((h) => !tipo || h.tipo === tipo)
+    .filter((h) => !etapa || h.etapa === etapa)
+    .filter((h) => !busca || h.email.includes(busca) || (h.nome ?? "").toLowerCase().includes(busca))
+    .filter((h) => sit === "erro" ? h.status === "erro"
+      : sit === "voltou" ? analise.voltou.has(h.id)
+      : sit === "abriu" ? h.status === "enviado" && analise.abriu(h)
+      : sit === "nao_abriu" ? h.status === "enviado" && !analise.abriu(h)
+      : true)
+    .sort((a, b) => b.enviadoEm.localeCompare(a.enviadoEm))
+    .slice(0, 300);
+  const select = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-marca-900";
+  const etiqueta = (h: RegistroLembrete) =>
+    h.status === "erro" ? <Dica texto={h.detalhe ?? "Deu erro ao enviar."}><span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-700">erro</span></Dica>
+      : analise.voltou.has(h.id) ? <Dica texto={`Estudou em ${dataHora(atividade.get(h.email)!)}`}><span className="whitespace-nowrap rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800">✓ voltou</span></Dica>
+      : <span className="text-xs text-slate-400">ainda não</span>;
+  const abriu = (h: RegistroLembrete) => h.status !== "enviado" ? "—" : analise.abriu(h) ? <span className="font-semibold text-marca-700">abriu</span> : <span className="text-slate-400">não abriu</span>;
+  return (
+    <section id="historico" className="scroll-mt-24">
+      <h2 className="text-lg font-bold text-marca-900">Histórico</h2>
+      <form action={`${CAMINHO}#historico`} className="mt-3 flex flex-wrap items-center gap-2">
+        <input name="hbusca" defaultValue={q.hbusca ?? ""} placeholder="Nome ou e-mail" className={`${select} min-w-[200px] flex-1`} />
+        <select name="tipo" defaultValue={tipo} className={select} aria-label="Grupo">
+          <option value="">Os dois grupos</option>
+          <option value="parado">{NOME_TIPO.parado}</option>
+          <option value="nunca">{NOME_TIPO.nunca}</option>
+        </select>
+        <select name="etapa" defaultValue={etapa ? String(etapa) : ""} className={select} aria-label="Qual e-mail">
+          <option value="">Todos os e-mails</option>
+          {Array.from({ length: Math.max(TEMAS_LEMBRETE.parado.length, TEMAS_LEMBRETE.nunca.length) }, (_, i) => <option key={i} value={i + 1}>{i + 1}º e-mail</option>)}
+        </select>
+        <select name="sit" defaultValue={sit} className={select} aria-label="Resultado">
+          <option value="">Qualquer resultado</option>
+          <option value="voltou">Voltou a estudar</option>
+          <option value="abriu">Abriu</option>
+          <option value="nao_abriu">Não abriu</option>
+          <option value="erro">Erro</option>
+        </select>
+        <button className="rounded-full bg-marca-900 px-4 py-2 text-sm font-bold text-white hover:bg-marca-700">Filtrar</button>
+        {filtrando && <Link href={`${CAMINHO}#historico`} className="text-sm font-semibold text-slate-500 hover:text-marca-900">Limpar</Link>}
+      </form>
+
+      {!filtrada.length ? (
+        <div className="mt-4"><Vazio>{filtrando ? "Nenhum lembrete com esse filtro." : "Nenhum lembrete enviado ainda."}</Vazio></div>
+      ) : (
+        <Recolhivel total={filtrada.length} className="mt-4">
+          <ul className={`divide-y divide-slate-100 sm:hidden ${cartao}`}><Itens>
+            {filtrada.map((h) => (
+              <li key={h.id} className="px-4 py-3 text-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <Link href={ficha(h.email)} className="font-semibold text-marca-900 underline decoration-laranja-500 underline-offset-4">{h.nome ?? h.email}</Link>
+                  {etiqueta(h)}
+                </div>
+                <p className="mt-0.5 text-slate-600">{h.etapa}º {temaLembrete(h.tipo, h.etapa)} · {h.cursoNome}</p>
+                <p className="mt-0.5 text-xs text-slate-500">{dataHora(h.enviadoEm)} · {abriu(h)}</p>
+              </li>
+            ))}
+          </Itens></ul>
+          <div className={`hidden overflow-x-auto sm:block ${cartao}`}>
+            <table className="w-full min-w-[860px] text-left text-sm">
+              <thead className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Quando</th>
+                  <th className="px-4 py-3 font-semibold">Pessoa</th>
+                  <th className="px-4 py-3 font-semibold">Curso</th>
+                  <th className="px-4 py-3 font-semibold">E-mail</th>
+                  <th className="px-4 py-3 font-semibold">Abriu</th>
+                  <th className="px-4 py-3 font-semibold">Voltou a estudar</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100"><Itens>
+                {filtrada.map((h) => (
+                  <tr key={h.id}>
+                    <td className="whitespace-nowrap px-4 py-3 text-slate-500">{dataHora(h.enviadoEm)}</td>
+                    <td className="px-4 py-3"><Link href={ficha(h.email)} className="text-marca-900 underline decoration-laranja-500 underline-offset-4">{h.nome ?? h.email}</Link></td>
+                    <td className="px-4 py-3 text-slate-600">{h.cursoNome}</td>
+                    <td className="px-4 py-3 text-slate-600">
+                      {h.etapa}º {temaLembrete(h.tipo, h.etapa)}
+                      <span className="block text-xs text-slate-400">{h.tipo === "nunca" ? "nunca começou" : "parou no meio"}</span>
+                    </td>
+                    <td className="px-4 py-3 text-xs">{abriu(h)}</td>
+                    <td className="px-4 py-3">{etiqueta(h)}</td>
+                  </tr>
+                ))}
+              </Itens></tbody>
+            </table>
+          </div>
+        </Recolhivel>
+      )}
+    </section>
   );
 }
 
@@ -196,68 +554,6 @@ function Progresso({ pct, feitas, total }: { pct: number; feitas: number; total:
         {pct}%
       </span>
     </Dica>
-  );
-}
-
-function Secao({ id, titulo, texto, total, verMais, children }: { id: string; titulo: string; texto: React.ReactNode; total: number; verMais: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <>
-      <h2 id={id} className="mt-10 scroll-mt-24 text-lg font-bold text-marca-900">{titulo} <span className="text-base font-normal text-slate-400">({total})</span></h2>
-      {!total ? (
-        <div className="mt-4"><Vazio>Ninguém aqui agora. 🎉</Vazio></div>
-      ) : (
-        <div className="mt-4">
-        <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-          <table className="w-full min-w-[820px] text-left text-sm">
-            <thead className="border-b border-slate-100 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
-              <tr>
-                <th className="px-5 py-3 font-semibold">Pessoa</th>
-                <th className="px-5 py-3 font-semibold">Curso</th>
-                <th className="px-5 py-3 font-semibold">Dias</th>
-                <th className="px-5 py-3 font-semibold">E-mail de lembrete</th>
-                <th className="px-5 py-3 font-semibold">WhatsApp</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">{children}</tbody>
-          </table>
-        </div>
-        {verMais}
-        </div>
-      )}
-    </>
-  );
-}
-
-function Linha({ email, nome, curso, detalhe, dias, rotuloDias, situacao, whatsapp }: {
-  email: string; nome: string | null; curso: string; detalhe: React.ReactNode; dias: number; rotuloDias: string;
-  situacao: React.ReactNode; whatsapp: string | null;
-}) {
-  return (
-    <tr className="hover:bg-marca-50/50">
-      <td className="px-5 py-3">
-        <Link href={ficha(email)} className="font-medium text-marca-900 underline decoration-laranja-500 underline-offset-4">{nome ?? email}</Link>
-        <span className="block text-xs text-slate-500">{email}</span>
-      </td>
-      <td className="px-5 py-3">
-        <span className="block max-w-[240px] truncate" title={curso}>{curso}</span>
-        {detalhe}
-      </td>
-      <td className="whitespace-nowrap px-5 py-3">
-        <Dica texto={`${dias} dias ${rotuloDias}.`}>
-          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${dias >= 30 ? "bg-red-100 text-red-700" : dias >= 7 ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"}`}>{dias} dias</span>
-        </Dica>
-      </td>
-      <td className="px-5 py-3 text-xs text-slate-600">{situacao}</td>
-      <td className="px-5 py-3">
-        {whatsapp ? (
-          <a href={whatsapp} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#25D366] px-3 py-2 text-xs font-bold text-white hover:bg-[#1ebe5a]">
-            Chamar no WhatsApp
-          </a>
-        ) : (
-          <Dica texto="Sem celular cadastrado."><span className="text-xs text-slate-400">sem celular</span></Dica>
-        )}
-      </td>
-    </tr>
   );
 }
 
@@ -289,117 +585,3 @@ function linkWhatsapp(telefone: string, modelo: string, d: { nome: string | null
   return `https://wa.me/${comPais}?text=${encodeURIComponent(texto)}`;
 }
 
-/** Um bloco da configuração: ligar, os dias de cada e-mail, prévias, teste e mensagem do WhatsApp. */
-function Grupo({ tipo, titulo, explica, ligado, nomeLigado, prefixo, dias, rotuloDias, nomeMensagem, mensagem, variaveis }: {
-  tipo: TipoLembrete; titulo: string; explica: string; ligado: boolean; nomeLigado: string; prefixo: string; dias: number[];
-  rotuloDias: string; nomeMensagem: string; mensagem: string; variaveis: string;
-}) {
-  return (
-    <div className="space-y-4 rounded-2xl border border-slate-200 p-5">
-      <label className="flex cursor-pointer items-start gap-3">
-        <input type="checkbox" name={nomeLigado} defaultChecked={ligado} className="mt-1 h-4 w-4 accent-marca-900" />
-        <span>
-          <span className="block font-semibold text-marca-900">{titulo}</span>
-          <span className="block text-sm text-slate-500">{explica}</span>
-        </span>
-      </label>
-      <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-        {dias.map((d, i) => (
-          <span key={i} className="flex items-center gap-1.5">
-            <span>{i + 1}º com</span>
-            <input name={`${prefixo}${i + 1}`} type="number" min={1} max={120} defaultValue={d} className={campoNum} />
-            {i < dias.length - 1 && <span>,</span>}
-          </span>
-        ))}
-        <span>dias {rotuloDias}.</span>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {dias.map((_, i) => i + 1).map((n) => (
-          <a key={n} href={`/admin/lembretes/previa?tipo=${tipo}&etapa=${n}`} target="_blank" rel="noopener" className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-marca-900 hover:border-marca-900">
-            Ver {n}º e-mail
-          </a>
-        ))}
-        <button formAction={tipo === "nunca" ? testeNunca : testeParado} formNoValidate className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-marca-900 hover:border-marca-900">
-          Mandar os {dias.length} para o meu e-mail
-        </button>
-      </div>
-      <details className="text-sm">
-        <summary className="cursor-pointer font-semibold text-marca-700">Mensagem pronta do WhatsApp</summary>
-        <span className="mt-2 block text-xs text-slate-500">O site troca {variaveis} pelos dados da pessoa.</span>
-        <textarea name={nomeMensagem} rows={7} defaultValue={mensagem} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-marca-900" />
-      </details>
-    </div>
-  );
-}
-
-function Config({ cfg, erro }: { cfg: ConfigLembretes; erro?: string }) {
-  return (
-    <form action={salvarLembretes} className="space-y-5 p-6 sm:p-8">
-      <p className="text-sm text-slate-500">Os e-mails do certificado agora ficam em <Link href="/admin/mensagens/emails" className="font-semibold text-marca-900 underline decoration-laranja-500 underline-offset-4">Mensagens &gt; E-mails</Link>.</p>
-      {erro === "dias" && <p className="text-sm text-red-700">Os dias de cada tipo precisam ser crescentes (ex.: 1, 3, 5, 7, 9 e 25).</p>}
-      <Grupo
-        tipo="parado" titulo="Quem parou de estudar no meio do curso" explica="Começou o curso, não terminou e ficou sem estudar. São 6 e-mails, cada um com um motivo novo, a barra de progresso e o nome da próxima aula; o botão leva direto para a aula que falta. Se a pessoa voltar a estudar, os e-mails param, e recomeçam se ela parar de novo (o 1º não se repete em menos de 7 dias)."
-        ligado={cfg.ligado} nomeLigado="ligado" prefixo="d" dias={cfg.dias} rotuloDias="sem estudar"
-        nomeMensagem="mensagemWhatsapp" mensagem={cfg.mensagemWhatsapp} variaveis="{nome}, {curso}, {progresso}, {dias} e {link}"
-      />
-      <Grupo
-        tipo="nunca" titulo="Quem se matriculou e nunca começou" explica="Fez a matrícula (paga ou gratuita), mas não abriu nenhuma aula. São 8 e-mails, cada um com um motivo novo; param assim que a pessoa abre a 1ª aula. O botão leva direto para a 1ª aula. Quem não abriu nenhum dos 4 primeiros pula para o último."
-        ligado={cfg.nuncaComecou.ligado} nomeLigado="nLigado" prefixo="n" dias={cfg.nuncaComecou.dias} rotuloDias="depois da matrícula"
-        nomeMensagem="nMensagem" mensagem={cfg.nuncaComecou.mensagemWhatsapp} variaveis="{nome}, {curso}, {dias} e {link}"
-      />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block text-sm text-slate-600">
-          <span className="font-semibold text-marca-900">Não mandar para quem está assim há mais de</span>
-          <span className="mt-2 flex items-center gap-2"><input name="limite" type="number" min={1} max={365} defaultValue={cfg.limiteDias} className={campoNum} /> dias</span>
-          <span className="mt-1 block text-xs text-slate-500">Evita mandar e-mail para quem sumiu há meses. Essas pessoas continuam nas listas abaixo para chamar no WhatsApp.</span>
-          {erro === "limite" && <span className="mt-1 block text-red-700">Precisa ser igual ou maior que o dia do último lembrete.</span>}
-        </label>
-      </div>
-      <button className="rounded-full bg-marca-900 px-6 py-3 font-bold text-white hover:bg-marca-700">Salvar</button>
-    </form>
-  );
-}
-
-/** Destaque do topo: quem voltou a estudar HOJE depois de um lembrete. */
-function VoltaramHoje({ lista, semana, lembrados7, mes, lembrados30 }: {
-  lista: { email: string; nome: string | null; quando: string; lembrete: RegistroLembrete }[];
-  semana: number; lembrados7: number; mes: number; lembrados30: number;
-}) {
-  const n = lista.length;
-  return (
-    <section id="voltaram-hoje" className="mb-6 scroll-mt-24 rounded-3xl border border-green-200 bg-green-50 p-6">
-      <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
-        <div>
-          <p className="text-sm font-semibold text-green-800">Voltaram a estudar hoje</p>
-          <p className="mt-1 font-display text-5xl font-extrabold text-green-900">{n}</p>
-          <p className="mt-1 text-sm text-green-800">{n === 0 ? "Ninguém ainda hoje." : n === 1 ? "pessoa estudou hoje depois de receber um lembrete" : "pessoas estudaram hoje depois de receber um lembrete"}</p>
-        </div>
-        <div className="flex flex-wrap gap-2 text-sm">
-          <Dica texto="Das pessoas lembradas nos últimos 7 dias, quantas estudaram alguma aula depois do e-mail.">
-            <span className="rounded-full bg-white px-3 py-1.5 text-green-900"><strong>{semana}</strong> nos últimos 7 dias{lembrados7 ? ` (de ${lembrados7} lembrados)` : ""}</span>
-          </Dica>
-          <Dica texto="Das pessoas lembradas nos últimos 30 dias, quantas estudaram alguma aula depois do e-mail.">
-            <span className="rounded-full bg-white px-3 py-1.5 text-green-900"><strong>{mes}</strong> nos últimos 30 dias{lembrados30 ? ` (de ${lembrados30} lembrados)` : ""}</span>
-          </Dica>
-        </div>
-      </div>
-      {n > 0 && (
-        <Recolhivel total={n} mostrar={5} className="mt-5">
-          <ul className="divide-y divide-green-100 overflow-hidden rounded-2xl bg-white text-sm">
-            <Itens>
-              {lista.map((v) => (
-                <li key={v.email} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
-                  <span>
-                    <Link href={ficha(v.email)} className="font-medium text-marca-900 underline decoration-laranja-500 underline-offset-4">{v.nome ?? v.email}</Link>
-                    <span className="block text-xs text-slate-500">{v.lembrete.cursoNome} · recebeu o {v.lembrete.etapa}º lembrete em {dataCurta(v.lembrete.enviadoEm)}</span>
-                  </span>
-                  <span className="whitespace-nowrap rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800">estudou às {hora(v.quando)}</span>
-                </li>
-              ))}
-            </Itens>
-          </ul>
-        </Recolhivel>
-      )}
-    </section>
-  );
-}
