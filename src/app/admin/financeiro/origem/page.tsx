@@ -258,6 +258,7 @@ export default async function OrigemDasVendas({ searchParams }: Props) {
               ))}
             </tbody>
           </table>
+          <p className="mt-3 text-sm"><a href="/admin/exportar/anuncios" className="font-semibold text-marca-700 underline">Baixar planilha dos alunos que vieram dos anúncios (últimos 7 dias até ontem)</a></p>
           <p className="mt-3 text-xs text-slate-500">Cada linha conta matrículas grátis feitas no período (uma por aluno e curso). &quot;Estudando&quot; = concluiu alguma aula nos últimos 7 dias.</p>
         </div>
       )}

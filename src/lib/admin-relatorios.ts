@@ -1,8 +1,10 @@
 import "server-only";
 import { cache } from "react";
 import { localidadesDosAlunos } from "@/lib/dados/painel";
-import { getCursos } from "./cursos";
-import { listarCertificados, listarCertificadosPagos, listarAlunos, ultimaAtividadePorAluno } from "./dados";
+import { getCursos, quantasAulas } from "./cursos";
+import { listarCertificados, listarCertificadosPagos, listarAlunos, progressoPorAlunoCurso, ultimaAtividadePorAluno } from "./dados";
+import { listarCadastrosGratis } from "./dados/links-divulgacao";
+import { nomeCampanha } from "./origem";
 import { listarCobrancas } from "./pagamentos";
 import { financasDaVenda, obterTaxas } from "./taxas";
 import { nomeForma } from "@/components/admin/EtiquetaSituacao";
@@ -33,7 +35,8 @@ export const alunosComAtividade = cache(async () => {
 });
 
 /** Tabela para exportar (primeira linha = títulos). */
-export async function tabelaParaExportar(tipo: string): Promise<string[][] | null> {
+export async function tabelaParaExportar(tipo: string, url?: URL): Promise<string[][] | null> {
+  if (tipo === "anuncios") return alunosDosAnuncios(url);
   if (tipo === "alunos") {
     const [alunos, locais] = await Promise.all([alunosComAtividade(), localidadesDosAlunos()]);
     return [
@@ -80,4 +83,63 @@ export function paraCsv(linhas: string[][]): string {
   // Evita que o Excel execute fórmulas vindas de dados digitados por alunos.
   const seguro = (v: string) => (/^[=+\-@]/.test(v) ? `'${v}` : v);
   return "﻿" + linhas.map((l) => l.map((v) => cel(seguro(v))).join(";")).join("\r\n");
+}
+
+/** Dia no horário de Brasília (AAAA-MM-DD), somando dias. */
+function diaBRMais(dias: number): string {
+  return new Date(Date.now() + dias * 86400000).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+}
+
+/**
+ * Alunos que se matricularam num curso grátis vindo de um anúncio, entre ?de= e ?ate= (dias, horário de Brasília).
+ * Sem datas: os últimos 7 dias até ontem. Uma linha por aluno e curso, com o que fez depois.
+ */
+async function alunosDosAnuncios(url?: URL): Promise<string[][]> {
+  const dia = /^\d{4}-\d{2}-\d{2}$/;
+  const de = url?.searchParams.get("de") ?? "";
+  const ate = url?.searchParams.get("ate") ?? "";
+  const inicio = dia.test(de) ? de : diaBRMais(-7);
+  const fim = dia.test(ate) ? ate : diaBRMais(-1);
+  const desde = new Date(`${inicio}T00:00:00-03:00`).toISOString();
+  const antes = new Date(new Date(`${fim}T00:00:00-03:00`).getTime() + 86400000).toISOString();
+  const [cadastros, alunos, progresso, pagos, cursos] = await Promise.all([
+    listarCadastrosGratis(desde), listarAlunos(50_000), progressoPorAlunoCurso(), listarCertificadosPagos(), getCursos(),
+  ]);
+  const doAnuncio = cadastros.filter((c) => c.origem?.anuncio && c.em >= desde && c.em < antes).sort((a, b) => a.em.localeCompare(b.em));
+  const nome = new Map(alunos.map((a) => [a.email.trim().toLowerCase(), a.nome ?? ""]));
+  const pago = new Map(pagos.map((p) => [`${p.email.trim().toLowerCase()}|${p.cursoId}`, p.pagoEm]));
+  const pagouAlgum = new Map<string, string>();
+  for (const p of pagos) {
+    const e = p.email.trim().toLowerCase();
+    if (!pagouAlgum.has(e) || p.pagoEm < pagouAlgum.get(e)!) pagouAlgum.set(e, p.pagoEm);
+  }
+  const ids = [...new Set(doAnuncio.map((c) => c.cursoId))];
+  const total = new Map<string, number>();
+  for (let i = 0; i < ids.length; i += 8) {
+    await Promise.all(ids.slice(i, i + 8).map(async (id) => total.set(id, await quantasAulas(id).catch(() => 0))));
+  }
+  const nomeCurso = (id: string) => cursos.find((c) => c.id === id)?.nome ?? `curso ${id}`;
+  const seteDias = new Date(Date.now() - 7 * 86400000).toISOString();
+  const vistos = new Set<string>();
+  const linhas: string[][] = [];
+  for (const c of doAnuncio) {
+    const e = c.email.trim().toLowerCase();
+    const k = `${e}|${c.cursoId}`;
+    if (vistos.has(k)) continue;
+    vistos.add(k);
+    const p = progresso.get(k);
+    const feitas = p?.aulas.size ?? 0;
+    const t = total.get(c.cursoId) ?? 0;
+    const situacao = t > 0 && feitas >= t ? "Concluiu" : !feitas ? "Não começou" : p && p.ultima >= seteDias ? "Estudando" : "Parou";
+    const outro = !pago.has(k) && pagouAlgum.has(e);
+    linhas.push([
+      dataHoraBR(c.em), nome.get(e) ?? "", e, c.origem?.campanha ? nomeCampanha(c.origem.campanha) : "anúncio", nomeCurso(c.cursoId),
+      String(feitas), t ? String(t) : "", t ? `${Math.min(100, Math.round((feitas / t) * 100))}%` : "", situacao, p?.ultima ? dataHoraBR(p.ultima) : "",
+      pago.has(k) ? "sim" : outro ? "sim, de outro curso" : "não", dataHoraBR(pago.get(k) ?? (outro ? pagouAlgum.get(e) : "")),
+    ]);
+  }
+  return [
+    ["Matriculou em", "Nome", "E-mail", "Campanha", "Curso", "Aulas feitas", "Aulas do curso", "Progresso", "Situação", "Última aula", "Pagou certificado", "Pagou em"],
+    ...linhas,
+  ];
 }
