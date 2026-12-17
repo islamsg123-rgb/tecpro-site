@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { COOKIE_ORIGEM, COOKIE_ORIGEM_PRIMEIRA, PARAM_PRIMEIRA, PARAM_VISITANTE, origemDoCookie, type Origem } from "@/lib/origem";
+import { COOKIE_ORIGEM, COOKIE_ORIGEM_PRIMEIRA, PARAM_PRIMEIRA, PARAM_VISITANTE, descobrirOrigem, origemDoCookie, type Origem } from "@/lib/origem";
 import { CHAVE_VISITANTE } from "@/lib/visitante";
 
 /**
@@ -10,7 +10,8 @@ import { CHAVE_VISITANTE } from "@/lib/visitante";
  * (link da bio, do direct, de anúncio). Lá dentro o login, o vídeo e o pagamento costumam falhar.
  * - Android: botão abre direto no Chrome (link intent://).
  * - iPhone: botão tenta abrir no Safari (x-safari-https://, iOS 17+) e o passo a passo ensina pelo menu "...".
- * Aparece 1 vez por aba (sessionStorage); "Continuar aqui mesmo" fecha. Nunca aparece no painel (/admin).
+ * Aparece 1 vez por aba (sessionStorage); "Continuar aqui mesmo" fecha. Nunca aparece no painel (/admin)
+ * nem para quem chega por anúncio (utm_medium pago, gclid...).
  * Teste no computador: ?simular-app=android ou ?simular-app=iphone no fim do endereço.
  */
 const CHAVE = "tecpro:abrir-navegador";
@@ -93,6 +94,12 @@ export function AbrirNoNavegador() {
     if (pathname.startsWith("/admin")) return;
     const d = detectar();
     if (!d) return;
+    // Quem chega por ANÚNCIO não vê o aviso (pedido do dono): o anúncio já leva direto para a página certa.
+    try {
+      if (descobrirOrigem(new URL(window.location.href), document.referrer, window.location.hostname, navigator.userAgent)?.anuncio) return;
+    } catch {
+      /* segue */
+    }
     try {
       if (sessionStorage.getItem(CHAVE) && !window.location.search.includes("simular-app")) return;
     } catch {
