@@ -139,6 +139,7 @@ const CAMPANHA_DO_TIPO: Partial<Record<TipoEmail, string>> = {
   boas_vindas: "boas-vindas",
   lembrete: "lembrete-1",
   nunca_comecou: "nunca-comecou-1",
+  proximo_curso: "proximo-curso-1",
   cert_parabens: "certificado-parabens",
   cert_convite: "certificado-convite",
   cert_ultimo: "certificado-ultimo-aviso",
@@ -507,6 +508,97 @@ export function emailNuncaComecou(d: {
       ola, paragrafos: v.paragrafos, meio: v.lista ? listaEmail(v.lista, v.numerada) : undefined, depois: v.depois,
       botao: v.botao, link: d.link, linkSair: d.linkSair, dica,
       motivo: "Você recebeu este e-mail porque está matriculado em um curso da Tecpro Multi Ensino.",
+    }),
+  };
+}
+
+/** Curso indicado no e-mail "Próximo curso". */
+export interface CursoIndicado {
+  nome: string;
+  link: string;
+  capaUrl: string | null;
+  horas: number;
+  gratuito: boolean;
+  resumo: string;
+  area: string;
+}
+
+/** Nomes curtos dos 3 e-mails "Próximo curso" (painel). */
+export const TEMAS_PROXIMO_CURSO = ["Seu próximo curso", "Mais um no currículo", "Novidades para você"];
+
+/**
+ * Quem concluiu um curso e emitiu o certificado (pedido do dono, 2026-12-17): 3 e-mails (2, 15 e 30 dias depois)
+ * indicando cursos da mesma área, para a pessoa voltar à escola. Não fala em preço nem promete emprego.
+ */
+export function emailProximoCurso(d: {
+  nome: string; cursoFeito: string; area: string; etapa: number; cursos: CursoIndicado[]; linkArea: string; linkSair: string;
+}) {
+  const primeiro = d.nome.trim().split(/\s+/)[0] || "";
+  const ola = primeiro ? `Olá, ${primeiro}!` : "Olá!";
+  const c = `<strong>${escapar(d.cursoFeito)}</strong>`;
+  // Quando a área não tem cursos suficientes, entram cursos de outras áreas: aí o texto não fala em área.
+  const daArea = d.cursos.every((k) => k.area === d.area);
+  const area = daArea ? `cursos de <strong>${escapar(d.area)}</strong>` : "cursos";
+  type Variacao = { assunto: string; paragrafos: string[]; depois: string; botao: string };
+  const variacoes: Variacao[] = [
+    {
+      assunto: primeiro ? `${primeiro}, qual vai ser o seu próximo curso?` : "Qual vai ser o seu próximo curso?",
+      paragrafos: [
+        `Parabéns mais uma vez pelo certificado de ${c}! Você estudou até o fim, e isso é para poucos.`,
+        `Quem termina um curso costuma aproveitar o embalo para começar o próximo. Separamos estes ${area} que combinam com o que você acabou de estudar:`,
+      ],
+      depois: "É o mesmo jeito de estudar que você já conhece: pelo celular ou computador, no seu ritmo.",
+      botao: `Ver cursos de ${d.area}`,
+    },
+    {
+      assunto: "Que tal mais um certificado no seu currículo?",
+      paragrafos: [
+        `Faz duas semanas que você concluiu ${c}. Cada curso concluído é mais um conhecimento para mostrar no seu currículo.`,
+        `Estes ${area} são um bom próximo passo:`,
+      ],
+      depois: "Para entrar, use este mesmo e-mail. Seu acesso e seus certificados continuam guardados na sua conta.",
+      botao: `Ver cursos de ${d.area}`,
+    },
+    {
+      assunto: primeiro ? `${primeiro}, separamos novos cursos para você` : "Separamos novos cursos para você",
+      paragrafos: [
+        `Já faz um mês que você concluiu ${c}. Você mostrou que consegue ir até o fim, então por que não continuar?`,
+        `Separamos mais estes ${area} para você:`,
+      ],
+      depois: "Escolha um, comece pela 1ª aula e vá no seu ritmo.",
+      botao: "Ver todos os cursos",
+    },
+  ];
+  const etapa = Math.min(Math.max(d.etapa, 1), variacoes.length);
+  const v = variacoes[etapa - 1];
+  const cartoes = d.cursos.map((k) => {
+    const detalhe = [k.gratuito ? "Curso gratuito" : "", k.horas ? `${k.horas} horas` : ""].filter(Boolean).join(" · ");
+    const resumo = k.resumo.length > 170 ? `${k.resumo.slice(0, 167).trimEnd()}...` : k.resumo;
+    const capa = k.capaUrl
+      ? `<img src="${escapar(k.capaUrl)}" width="72" height="72" alt="" style="display:block;width:72px;height:72px;border-radius:12px;object-fit:cover;background:#011749">`
+      : `<div style="width:72px;height:72px;border-radius:12px;background:#011749"></div>`;
+    return `<tr><td style="padding:0 0 12px"><a href="${escapar(k.link)}" style="text-decoration:none;color:#011749;display:block">
+<table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e2e8f0;border-radius:14px"><tr>
+<td width="88" style="padding:12px 0 12px 12px;vertical-align:top">${capa}</td>
+<td style="padding:12px;vertical-align:top">
+<p style="margin:0;font-size:16px;font-weight:bold;color:#011749">${escapar(k.nome)}</p>
+${detalhe ? `<p style="margin:3px 0 0;font-size:12px;font-weight:bold;color:#c2410c">${escapar(detalhe)}</p>` : ""}
+${resumo ? `<p style="margin:5px 0 0;font-size:13px;line-height:1.45;color:#475569">${escapar(resumo)}</p>` : ""}
+<p style="margin:6px 0 0;font-size:13px;font-weight:bold;color:#011749;text-decoration:underline">Conhecer o curso</p>
+</td></tr></table></a></td></tr>`;
+  }).join("\n");
+  const meio = `<table width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 8px">${cartoes}</table>`;
+  const linkBotao = etapa === 3 ? d.linkArea.replace(/\?.*$/, "") : d.linkArea;
+  const texto = [ola, "", ...v.paragrafos.map(semTagsTexto), "",
+    ...d.cursos.flatMap((k) => [`- ${k.nome}${k.horas ? ` (${k.horas} horas)` : ""}: ${k.link}`]), "",
+    semTagsTexto(v.depois), "", `${v.botao}: ${linkBotao}`, "", "Bons estudos!", "Equipe Tecpro Multi Ensino", "",
+    `Não quer mais receber estes e-mails? ${d.linkSair}`].join("\n");
+  return {
+    assunto: v.assunto,
+    texto,
+    html: moldura({
+      ola, paragrafos: v.paragrafos, meio, depois: [v.depois], botao: v.botao, link: linkBotao, linkSair: d.linkSair, dica: "",
+      motivo: "Você recebeu este e-mail porque concluiu um curso na Tecpro Multi Ensino.",
     }),
   };
 }

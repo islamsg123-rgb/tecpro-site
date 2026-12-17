@@ -290,6 +290,14 @@ export async function certificadoPorCodigo(codigo: string): Promise<Certificado 
   return data ? daLinha(data as LinhaCert) : null;
 }
 
+/** Certificados emitidos a partir de `desde` (ISO), de todos os alunos. Usado nos e-mails "Próximo curso". */
+export async function certificadosEmitidosDesde(desde: string): Promise<Certificado[]> {
+  if (bancoEmDemonstracao) return Array.from(certs().values()).filter((c) => c.emitidoEm >= desde);
+  return lerEmPaginas<LinhaCert>((de, ate, contar) =>
+    db().from("certificados").select("*", contar ? { count: "exact" } : undefined).gte("emitido_em", desde).order("codigo").range(de, ate), 200_000)
+    .then((l) => l.map(daLinha));
+}
+
 /** Todos os certificados já emitidos de um aluno (mais novos primeiro). */
 export async function certificadosDoEmail(emailAluno: string): Promise<Certificado[]> {
   const email = norm(emailAluno);

@@ -5,7 +5,7 @@ import { exigirAdmin } from "@/lib/admin";
 import { enviarEmail } from "@/lib/email";
 import {
   CONFIG_LEMBRETES_PADRAO, emailDeExemplo, MENSAGEM_WHATSAPP_NUNCA, MENSAGEM_WHATSAPP_PADRAO, NOME_TIPO,
-  obterConfigLembretes, QTD_NUNCA, QTD_PARADO, rodarLembretes, salvarConfigLembretes, type TipoLembrete,
+  CAMPANHA, obterConfigLembretes, QTD_NUNCA, QTD_PARADO, QTD_PROXIMO, rodarLembretes, salvarConfigLembretes, type TipoLembrete,
 } from "@/lib/lembretes";
 import { SITE_OFICIAL } from "@/lib/site";
 
@@ -26,9 +26,9 @@ const texto = (f: FormData, nome: string, padrao: string) => String(f.get(nome) 
 
 export async function salvarLembretes(f: FormData) {
   await exigirAdmin("alunos");
-  const dias = lerDias(f, "d", QTD_PARADO), diasN = lerDias(f, "n", QTD_NUNCA);
+  const dias = lerDias(f, "d", QTD_PARADO), diasN = lerDias(f, "n", QTD_NUNCA), diasP = lerDias(f, "p", QTD_PROXIMO);
   const limite = inteiro(f.get("limite"), 1, 365);
-  if (!dias || !diasN) redirect("/admin/lembretes?erro=dias#config");
+  if (!dias || !diasN || !diasP) redirect("/admin/lembretes?erro=dias#config");
   if (!limite || limite < Math.max(dias[QTD_PARADO - 1], diasN[QTD_NUNCA - 1])) redirect("/admin/lembretes?erro=limite#config");
   await salvarConfigLembretes({
     ...CONFIG_LEMBRETES_PADRAO,
@@ -38,6 +38,7 @@ export async function salvarLembretes(f: FormData) {
     maximoPorDia: (await obterConfigLembretes()).maximoPorDia,
     mensagemWhatsapp: texto(f, "mensagemWhatsapp", MENSAGEM_WHATSAPP_PADRAO),
     nuncaComecou: { ligado: f.get("nLigado") === "on", dias: diasN, mensagemWhatsapp: texto(f, "nMensagem", MENSAGEM_WHATSAPP_NUNCA) },
+    proximoCurso: { ligado: f.get("pLigado") === "on", dias: diasP },
     // Os e-mails do certificado ficam em Mensagens > E-mails (não mexe neles aqui)
     certificado: (await obterConfigLembretes()).certificado,
   });
@@ -49,12 +50,12 @@ async function enviarTeste(tipo: TipoLembrete) {
   const a = await exigirAdmin("alunos");
   const cfg = await obterConfigLembretes();
   try {
-    const qtd = tipo === "nunca" ? QTD_NUNCA : QTD_PARADO;
+    const qtd = tipo === "nunca" ? QTD_NUNCA : tipo === "proximo" ? QTD_PROXIMO : QTD_PARADO;
     for (let etapa = 1; etapa <= qtd; etapa++) {
-      const e = emailDeExemplo(tipo, etapa, cfg, a.nome ?? "Maria", a.email);
+      const e = await emailDeExemplo(tipo, etapa, cfg, a.nome ?? "Maria", a.email);
       await enviarEmail({ para: a.email, ...e, assunto: `[TESTE ${NOME_TIPO[tipo]} ${etapa}º] ${e.assunto}`, tipo: "teste",
         // Links iguais aos do e-mail de verdade (com a marca de qual e-mail é).
-        campanha: `${tipo === "nunca" ? "nunca-comecou" : "lembrete"}-${etapa}` });
+        campanha: `${CAMPANHA[tipo]}-${etapa}` });
       await new Promise((ok) => setTimeout(ok, 600));
     }
   } catch (e) {
@@ -74,4 +75,7 @@ export async function testeParado() {
 }
 export async function testeNunca() {
   await enviarTeste("nunca");
+}
+export async function testeProximo() {
+  await enviarTeste("proximo");
 }
