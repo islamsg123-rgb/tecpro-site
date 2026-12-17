@@ -7,6 +7,10 @@ import { IconeCertificado, IconeMedalha, IconePlay } from "@/components/Icones";
 import { MEDALHAS, medalhasGanhas } from "@/components/aluno/Conquistas";
 import { AvisoCertificado } from "@/components/aluno/AvisoCertificado";
 import { dadosAvisoCertificado } from "@/lib/aviso-certificado";
+import { CartaoCurso } from "@/components/CartaoCurso";
+import { getCursosPublicos } from "@/lib/cursos";
+import { idsCursosMaisProcurados } from "@/lib/dados/mais-procurados";
+import { cursosQueCombinam } from "@/lib/cursos-que-combinam";
 
 export const metadata: Metadata = { title: "Meus cursos", robots: { index: false } };
 
@@ -16,6 +20,13 @@ export default async function MeusCursos() {
   // Concluiu curso grátis e não emitiu o certificado: janela de lembrete (no máximo 1 vez por dia).
   const aviso = await dadosAvisoCertificado(aluno.email, cursos);
   const emAndamento = cursos.find((c) => c.pct > 0 && c.pct < 100) ?? cursos.find((c) => c.pct < 100);
+  // "Cursos que combinam com você": 3 cursos da mesma área dos que o aluno já tem (o curso em andamento decide o empate).
+  const combinam = cursos.length === 0 ? [] : cursosQueCombinam(
+    [...(emAndamento ? [emAndamento.curso] : []), ...cursos.map((c) => c.curso).filter((c) => c.id !== emAndamento?.curso.id)],
+    await getCursosPublicos().catch(() => []),
+    await idsCursosMaisProcurados().catch(() => [] as string[]),
+  );
+  const areaPrincipal = combinam[0]?.area;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
@@ -99,6 +110,22 @@ export default async function MeusCursos() {
               </Link>
             ))}
           </div>
+
+          {combinam.length > 0 && (
+            <section className="mt-14">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <h2 className="text-xl font-bold text-marca-900">Cursos que combinam com você</h2>
+                {areaPrincipal && (
+                  <Link href={`/cursos?categoria=${encodeURIComponent(areaPrincipal)}`} className="text-sm font-bold text-laranja-600 hover:underline">
+                    Ver mais de {areaPrincipal}
+                  </Link>
+                )}
+              </div>
+              <div className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {combinam.map((c) => <CartaoCurso key={c.id} curso={c} />)}
+              </div>
+            </section>
+          )}
         </>
       )}
     </div>
