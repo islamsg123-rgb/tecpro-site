@@ -4,13 +4,13 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { lugarDoCaminho } from "@/lib/online";
 import { origemDaVisita, type OrigemVisita } from "@/lib/origem";
+import { CHAVE_VISITANTE } from "@/lib/visitante";
 
 /**
  * Conta de onde vem o público (Google, Instagram, direto...) para o painel "De onde vem o público"
  * e para os links de divulgação. Manda 1 aviso por visita. A equipe do painel não conta.
  */
 export const CHAVE_EQUIPE = "tecpro:equipe";
-const CHAVE_VISITANTE = "tecpro:visitante";
 
 function visitante(): string | null {
   try {
@@ -57,7 +57,7 @@ function prepararVisita() {
   let o: OrigemVisita | null = salvo ? salvo.o : null;
   if (!salvo) {
     try {
-      o = origemDaVisita(new URL(window.location.href), document.referrer, window.location.hostname);
+      o = origemDaVisita(new URL(window.location.href), document.referrer, window.location.hostname, navigator.userAgent);
     } catch {
       o = null;
     }

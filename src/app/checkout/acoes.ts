@@ -1,7 +1,7 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
-import { COOKIE_ORIGEM, origemDoCookie } from "@/lib/origem";
+import { COOKIE_ORIGEM, COOKIE_ORIGEM_PRIMEIRA, origemDoCookie, type Origem } from "@/lib/origem";
 import { redirect } from "next/navigation";
 import { getCursos } from "@/lib/cursos";
 import { opcoesParcelas } from "@/lib/config-loja";
@@ -173,7 +173,7 @@ export async function pagar(_anterior: EstadoCheckout, f: FormData): Promise<Est
     forma,
     comprador,
     // Por onde a pessoa chegou ao site (cookie gravado na chegada), para "De onde veio a venda".
-    origem: origemDoCookie((await cookies()).get(COOKIE_ORIGEM)?.value),
+    origem: await origemComPrimeira(),
   };
 
   const gateway = await gatewayAtivo();
@@ -305,7 +305,7 @@ export async function matricularGratis(_anterior: EstadoGratis, f: FormData): Pr
     }
     await registrarCarrinho({ email: comprador.email, cursoId: curso.id, tipo: "curso", etapa: "matriculado", valorCentavos: 0 });
     // De onde veio quem se cadastrou (painel > De onde vêm as vendas > Seus links de divulgação).
-    await registrarCadastroGratis(comprador.email, curso.id, origemDoCookie((await cookies()).get(COOKIE_ORIGEM)?.value));
+    await registrarCadastroGratis(comprador.email, curso.id, await origemComPrimeira());
   } catch (e) {
     console.error("[matricula-gratis]", e);
     // Plano B: se a Escola Avançada não aceitar o cadastro sem CPF, pedimos o CPF só nesse caso.
@@ -318,4 +318,13 @@ export async function matricularGratis(_anterior: EstadoGratis, f: FormData): Pr
   // A tela de entrar já vem com este e-mail (o botão "Começar" leva para lá e depois direto para a 1ª aula).
   (await cookies()).set(COOKIE_EMAIL_ENTRAR, encodeURIComponent(comprador.email), { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 });
   return { matriculadoEm: comprador.email, slug: curso.slug };
+}
+
+/** Origem do cookie (última chegada) com a primeira chegada junto, para o painel mostrar as duas. */
+async function origemComPrimeira(): Promise<Origem | null> {
+  const jar = await cookies();
+  const agora = origemDoCookie(jar.get(COOKIE_ORIGEM)?.value);
+  if (!agora) return null;
+  const primeira = origemDoCookie(jar.get(COOKIE_ORIGEM_PRIMEIRA)?.value);
+  return primeira ? { ...agora, primeira } : agora;
 }

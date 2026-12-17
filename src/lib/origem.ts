@@ -11,6 +11,21 @@
 export const COOKIE_ORIGEM = "tecpro_origem";
 export const DIAS_ORIGEM = 30;
 
+/**
+ * Origem da PRIMEIRA chegada (nunca é trocada depois de gravada): "de onde a pessoa veio primeiro".
+ * Vai junto com a venda para o painel mostrar as duas: de onde veio primeiro e o que a trouxe de volta para comprar.
+ */
+export const COOKIE_ORIGEM_PRIMEIRA = "tecpro_origem_1";
+export const DIAS_ORIGEM_PRIMEIRA = 365;
+
+/**
+ * Passagem do navegador do Instagram/Facebook para o Chrome/Safari (botão "Abrir no Chrome" e "Copiar o link"):
+ * o link leva o código do visitante (para não contar a mesma pessoa duas vezes em "Entraram")
+ * e a origem da primeira chegada. O site tira essas marcas do endereço assim que lê.
+ */
+export const PARAM_VISITANTE = "tp_v";
+export const PARAM_PRIMEIRA = "tp_o1";
+
 export const CANAIS = {
   instagram: "Instagram",
   facebook: "Facebook",
@@ -26,6 +41,8 @@ export type Canal = keyof typeof CANAIS;
 
 export interface Origem {
   canal: Canal;
+  /** Só nas vendas: de onde a pessoa veio da PRIMEIRA vez (quando é diferente de agora) */
+  primeira?: Origem | null;
   /** Veio de anúncio pago (utm_medium cpc/paid/ads, fbclid com utm pago, gclid) */
   anuncio: boolean;
   /** Nome da campanha (utm_campaign), quando houver */
@@ -52,7 +69,7 @@ function canalDoTexto(t: string): Canal | null {
 }
 
 /** Descobre a origem pelo endereço de chegada e pela página anterior. null = nada novo (não troca a guardada). */
-export function descobrirOrigem(url: URL, referrer: string, hostDoSite: string): Origem | null {
+export function descobrirOrigem(url: URL, referrer: string, hostDoSite: string, navegador = ""): Origem | null {
   const p = url.searchParams;
   const fonte = p.get("origem") ?? p.get("utm_source") ?? p.get("ref") ?? "";
   const meio = p.get("utm_medium") ?? "";
@@ -63,8 +80,9 @@ export function descobrirOrigem(url: URL, referrer: string, hostDoSite: string):
   if (fonte) return { canal: canalDoTexto(fonte) ?? "outro", anuncio: anuncioPorMeio || Boolean(p.get("fbclid") && meio), campanha };
   if (p.get("fbclid")) {
     // O Facebook/Instagram acrescenta fbclid em qualquer link clicado lá (anúncio ou não).
+    // Dentro do app do Instagram o navegador se identifica como "Instagram" (às vezes sem página anterior).
     const ref = referrer.toLowerCase();
-    return { canal: ref.includes("instagram") ? "instagram" : "facebook", anuncio: false, campanha };
+    return { canal: ref.includes("instagram") || /Instagram/i.test(navegador) ? "instagram" : "facebook", anuncio: false, campanha };
   }
   if (referrer) {
     try {
@@ -142,6 +160,20 @@ export function nomeCampanha(c: string): string {
   return NOMES_EMAIL[c] ?? c;
 }
 
+/** As duas iguais (mesmo lugar, anúncio e campanha)? */
+export function mesmaOrigem(a: Origem | null | undefined, b: Origem | null | undefined): boolean {
+  if (!a || !b) return !a && !b;
+  return a.canal === b.canal && a.anuncio === b.anuncio && (a.campanha ?? "") === (b.campanha ?? "");
+}
+
+/** Origem da venda com a primeira chegada, quando é outra. Ex.: "E-mail · Certificado 5º · veio primeiro: Instagram (anúncio)". */
+export function detalheOrigemVenda(o: Origem | null | undefined): string {
+  const agora = detalheOrigem(o);
+  const p = o?.primeira;
+  if (!p || mesmaOrigem(o, p)) return agora;
+  return `${agora} · veio primeiro: ${detalheOrigem(p)}${p.campanha && p.canal !== "email" ? ` · ${nomeCampanha(p.campanha)}` : ""}`;
+}
+
 /** Ex.: "E-mail · Lembrete de estudo · 1º". Para as outras origens, igual a nomeOrigem. */
 export function detalheOrigem(o: Origem | null | undefined): string {
   if (o?.canal === "email" && o.campanha) return `${nomeOrigem(o)} · ${nomeCampanha(o.campanha)}`;
@@ -201,9 +233,9 @@ export interface OrigemVisita extends Origem {
  * aqui quem entra digitando o endereço conta como "Direto".
  * null = a pessoa veio de outra página do próprio site (aba nova aberta de um link do site): não é visita nova.
  */
-export function origemDaVisita(url: URL, referrer: string, hostDoSite: string): OrigemVisita | null {
+export function origemDaVisita(url: URL, referrer: string, hostDoSite: string, navegador = ""): OrigemVisita | null {
   const entrada = url.pathname.slice(0, 120);
-  const o = descobrirOrigem(url, referrer, hostDoSite);
+  const o = descobrirOrigem(url, referrer, hostDoSite, navegador);
   if (o) {
     let site: string | undefined;
     if (o.canal === "outro") {
