@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { bancoEmDemonstracao, db, EMAIL_DEMO, lerEmPaginas, listarAlunos, progressoPorAlunoCurso } from "./dados";
+import { bancoEmDemonstracao, certificadosEmitidosDesde, db, EMAIL_DEMO, lerEmPaginas, listarAlunos, progressoPorAlunoCurso } from "./dados";
 
 /** Lê uma tabela inteira em páginas de 1000 linhas (o Supabase não devolve mais que isso por vez). */
 async function lerTudo(
@@ -21,7 +21,18 @@ async function lerTudo(
 import { getCursos, getModulos, quantasAulas } from "./cursos";
 import { listarCarrinhos } from "./dados/carrinhos";
 import { telefonesDemonstracao } from "./dados/painel";
-import { emailConfigurado, emailLembrete, emailNuncaComecou, enviarEmailsEmLote } from "./email";
+import { emailConfigurado, emailLembrete, emailNuncaComecou, emailProximoCurso, enviarEmailsEmLote, type CursoIndicado } from "./email";
+import { idsCursosMaisProcurados } from "./dados/mais-procurados";
+import type { Curso } from "./types";
+import resumosCursos from "@/data/resumos-cursos.json";
+
+/** 1ª frase do texto escrito pela escola para o curso ("Para quem quer..."); sem texto, o resumo da Escola Avançada. */
+function fraseDoCurso(c: Curso): string {
+  const t = (resumosCursos as Record<string, string>)[c.id];
+  if (!t) return c.resumo ?? "";
+  const corte = t.indexOf(". ");
+  return corte > 0 ? t.slice(0, corte + 1) : t;
+}
 import { SITE_OFICIAL } from "./site";
 import { diasDesde } from "./dias";
 import { titulosLocais } from "./conteudo-escola";
@@ -43,6 +54,8 @@ const ID_CURSO_EXEMPLO = "16";
  *  - No máximo 1 e-mail por pessoa a cada 2 dias, mesmo com vários cursos parados.
  *  - Também (liga separado no painel): matriculados que nunca abriram uma aula (padrão: 8 e-mails,
  *    nos dias 1, 3, 5, 7, 10, 14, 21 e 30 depois da matrícula; para assim que a pessoa abre a 1ª aula).
+ *  - Também (liga separado): "Próximo curso" para quem concluiu e emitiu o certificado (padrão: 3 e-mails, 2, 15 e 30
+ *    dias depois de emitir), indicando cursos da mesma área. Para sozinho se a pessoa se matricular ou estudar outro curso.
  * Roda todo dia sozinho (Cron da Vercel, vercel.json) e também pelo botão do painel.
  * Tabelas: supabase/migrations/0010_lembretes_estudo.sql.
  */
@@ -64,6 +77,8 @@ export interface ConfigLembretes {
   mensagemWhatsapp: string;
   /** Matriculados que nunca abriram uma aula (dias contados da matrícula) */
   nuncaComecou: GrupoExtra;
+  /** Emitiu o certificado: e-mails indicando o próximo curso (dias contados da emissão) */
+  proximoCurso: GrupoProximo;
   /** E-mails do certificado (não dependem da rodada das 10h) */
   certificado: ConfigCertificado;
   /**
@@ -122,6 +137,12 @@ export interface EtapaCertificado {
   dias: number;
 }
 
+export interface GrupoProximo {
+  ligado: boolean;
+  /** Dias depois de emitir o certificado de cada e-mail (3 e-mails, em ordem crescente) */
+  dias: number[];
+}
+
 export interface GrupoExtra {
   ligado: boolean;
   /** Dias depois da matrícula de cada e-mail (8 e-mails, em ordem crescente) */
@@ -130,8 +151,8 @@ export interface GrupoExtra {
 }
 
 /** Tipo de lembrete: aluno parado no meio do curso ou matriculado que nunca começou. */
-export type TipoLembrete = "parado" | "nunca";
-export const NOME_TIPO: Record<TipoLembrete, string> = { parado: "Parou de estudar", nunca: "Nunca começou" };
+export type TipoLembrete = "parado" | "nunca" | "proximo";
+export const NOME_TIPO: Record<TipoLembrete, string> = { parado: "Parou de estudar", nunca: "Nunca começou", proximo: "Próximo curso" };
 
 export const MENSAGEM_WHATSAPP_PADRAO =
   "Oi, {nome}! Tudo bem? Aqui é da Tecpro Multi Ensino 😊\n\n" +
@@ -160,12 +181,24 @@ export const DIAS_NUNCA_PADRAO = [1, 3, 5, 7, 10, 14, 21, 30] as const;
  */
 export const NUNCA_SEM_ABRIR_APOS = 4;
 
+/** E-mails "Próximo curso" para quem emitiu o certificado (pedido do dono, 2026-12-17): 2, 15 e 30 dias depois. */
+export const QTD_PROXIMO = 3;
+export const DIAS_PROXIMO_PADRAO = [2, 15, 30] as const;
+/** Cursos indicados em cada e-mail "Próximo curso". */
+const CURSOS_POR_EMAIL = 3;
+/**
+ * Um e-mail "Próximo curso" só sai até 7 dias depois do dia dele. Assim, no dia em que ligar, quem emitiu
+ * o certificado há meses não recebe nada, e quem perdeu uma rodada ainda recebe.
+ */
+const JANELA_PROXIMO = 7;
+
 /** Dias dos e-mails 2 a 8 do certificado (pedido do dono, 2026-12-03): 1, 3, 7, 14, 20, 25 e 28 dias depois de concluir. */
 export const DIAS_EMAILS_CERTIFICADO = [1, 3, 7, 14, 20, 25, 28];
 
 export const CONFIG_LEMBRETES_PADRAO: ConfigLembretes = {
   ligado: false, dias: [...DIAS_PARADO_PADRAO], limiteDias: 45, maximoPorDia: 300, mensagemWhatsapp: MENSAGEM_WHATSAPP_PADRAO,
   nuncaComecou: { ligado: false, dias: [...DIAS_NUNCA_PADRAO], mensagemWhatsapp: MENSAGEM_WHATSAPP_NUNCA },
+  proximoCurso: { ligado: true, dias: [...DIAS_PROXIMO_PADRAO] },
   certificado: { ligado: true, horas: 1, entrega: true, emails: DIAS_EMAILS_CERTIFICADO.map((dias) => ({ ligado: true, dias })),
     prazo: { ligado: true, inicio: null }, desconto: { ligado: true, precoCentavos: 1990 } },
   versao: 3,
@@ -198,6 +231,10 @@ function completar(c: Partial<ConfigLembretes> | undefined): ConfigLembretes {
     ...(antiga ? { maximoPorDia: Math.max(c?.maximoPorDia ?? 0, p.maximoPorDia), limiteDias: Math.max(c?.limiteDias ?? 0, p.limiteDias) } : {}),
     versao: p.versao,
     nuncaComecou: nunca,
+    proximoCurso: {
+      ligado: c?.proximoCurso?.ligado ?? p.proximoCurso.ligado,
+      dias: Array.isArray(c?.proximoCurso?.dias) && c.proximoCurso.dias.length === QTD_PROXIMO ? c.proximoCurso.dias : [...DIAS_PROXIMO_PADRAO],
+    },
     certificado: {
       ...p.certificado, ...c?.certificado,
       emails: completarEmails(c?.certificado),
@@ -550,10 +587,100 @@ export async function semAula(minimoDias = 1, progresso?: Progresso): Promise<{ 
   return { nunca: nunca.sort(ordem) };
 }
 
+/* ---------- Quem emitiu o certificado (Próximo curso) ---------- */
+
+export interface PessoaCertificada {
+  email: string;
+  nome: string | null;
+  /** Curso do certificado mais recente */
+  cursoId: string;
+  cursoNome: string;
+  area: string;
+  emitidoEm: string;
+  dias: number;
+  /** Cursos que a pessoa já tem (matrícula, progresso ou certificado): não são indicados */
+  tem: Set<string>;
+}
+
+/**
+ * Quem emitiu um certificado nos últimos `maxDias` dias (vale o mais recente de cada pessoa).
+ * Fica de fora quem já voltou: estudou ou se matriculou em OUTRO curso depois de emitir.
+ */
+export async function quemEmitiuCertificado(maxDias: number, progresso?: Progresso): Promise<PessoaCertificada[]> {
+  const desde = new Date(Date.now() - (maxDias + 1) * DIA).toISOString();
+  const [porPar, certs, carrinhos, alunos, cursos] = await Promise.all([
+    progresso ?? lerProgresso(), certificadosEmitidosDesde(desde), carrinhosDeCurso(), todosAlunos(), getCursos(),
+  ]);
+  const aluno = new Map(alunos.map((a) => [norm(a.email), a]));
+  const ultimo = new Map<string, (typeof certs)[number]>();
+  for (const c of certs) {
+    const e = norm(c.email);
+    const u = ultimo.get(e);
+    if (!u || c.emitidoEm > u.emitidoEm) ultimo.set(e, c);
+  }
+  // Cursos de cada pessoa e a última vez que mexeu em cada um.
+  const daPessoa = new Map<string, { cursoId: string; quando: string }[]>();
+  const anotar = (email: string, cursoId: string, quando: string) => {
+    if (!ultimo.has(email)) return;
+    daPessoa.set(email, [...(daPessoa.get(email) ?? []), { cursoId, quando }]);
+  };
+  for (const [k, p] of porPar) {
+    const [email, cursoId] = k.split("|");
+    anotar(email, cursoId, p.ultima);
+  }
+  for (const c of carrinhos) if (c.etapa === "pago" || c.etapa === "matriculado") anotar(c.email, c.cursoId, c.atualizadoEm);
+  for (const c of certs) anotar(norm(c.email), c.cursoId, c.emitidoEm);
+
+  const out: PessoaCertificada[] = [];
+  for (const [email, c] of ultimo) {
+    const a = aluno.get(email);
+    if (!a) continue; // aluno excluído
+    const emitido = new Date(c.emitidoEm).getTime();
+    const lista = daPessoa.get(email) ?? [];
+    // Já voltou para a escola: os e-mails param.
+    if (lista.some((x) => x.cursoId !== c.cursoId && new Date(x.quando).getTime() > emitido)) continue;
+    const curso = cursos.find((x) => x.id === c.cursoId);
+    out.push({
+      email, nome: a.nome ?? c.nomeAluno, cursoId: c.cursoId, cursoNome: curso?.nome ?? c.cursoNome, area: curso?.area || "Administração e Negócios",
+      emitidoEm: c.emitidoEm, dias: diasDesde(c.emitidoEm) ?? 0, tem: new Set([c.cursoId, ...lista.map((x) => x.cursoId)]),
+    });
+  }
+  return out.sort((x, y) => x.dias - y.dias);
+}
+
+/**
+ * Cursos indicados no e-mail `etapa` (3 por e-mail, cada e-mail com cursos diferentes): primeiro os da mesma área,
+ * depois os mais procurados das outras áreas. Nunca indica curso escondido ou que a pessoa já tem.
+ * Ordem: cursos em destaque, depois os grátis com mais matrículas nos últimos 14 dias.
+ */
+export function cursosIndicados(
+  p: { cursoId: string; area: string; tem: Set<string> }, etapa: number, cursos: Curso[], procurados: string[], base = SITE_OFICIAL,
+): CursoIndicado[] {
+  const pos = new Map(procurados.map((id, i) => [id, i]));
+  const nota = (c: Curso) => (c.destaque ? -1000 : 0) + (pos.get(c.id) ?? 500);
+  const ordenar = (l: Curso[]) => [...l].sort((a, b) => nota(a) - nota(b) || a.nome.localeCompare(b.nome, "pt-BR"));
+  const livres = cursos.filter((c) => c.visivel && c.id !== p.cursoId && !p.tem.has(c.id));
+  const lista = [...ordenar(livres.filter((c) => c.area === p.area)), ...ordenar(livres.filter((c) => c.area !== p.area))];
+  let fatia = lista.slice((etapa - 1) * CURSOS_POR_EMAIL, etapa * CURSOS_POR_EMAIL);
+  if (fatia.length < CURSOS_POR_EMAIL) fatia = lista.slice(0, CURSOS_POR_EMAIL);
+  return fatia.map((c) => ({
+    nome: c.nome, link: `${base}/cursos/${encodeURIComponent(c.slug)}`, capaUrl: c.capaUrl, horas: c.cargaHoraria, gratuito: c.gratuito, resumo: fraseDoCurso(c), area: c.area,
+  }));
+}
+
+const linkDaArea = (area: string, base = SITE_OFICIAL) => `${base}/cursos?categoria=${encodeURIComponent(area)}`;
+
 /* ---------- Envio ---------- */
 
 /** Qual lembrete (1, 2 ou 3) cabe para quem está há `dias` sem estudar. 0 = nenhum. */
 export function etapaPara(dias: number, cfg: ConfigLembretes, tipo: TipoLembrete = "parado"): number {
+  if (tipo === "proximo") {
+    // Dias contados da emissão do certificado; cada e-mail só sai até 7 dias depois do dia dele.
+    const d = cfg.proximoCurso.dias;
+    let e = 0;
+    d.forEach((x, i) => { if (dias >= x) e = i + 1; });
+    return e && dias <= d[e - 1] + JANELA_PROXIMO ? e : 0;
+  }
   const lista = tipo === "parado" ? cfg.dias : cfg.nuncaComecou.dias;
   let etapa = 0;
   lista.forEach((d, i) => { if (dias >= d) etapa = i + 1; });
@@ -599,6 +726,10 @@ export async function rodarLembretes(origem: UltimaRodada["origem"], base = SITE
   return u;
 }
 
+/** Tipo do e-mail no histórico e nome usado nos links (utm_campaign) de cada grupo. */
+export const TIPO_EMAIL = { parado: "lembrete", nunca: "nunca_comecou", proximo: "proximo_curso" } as const satisfies Record<TipoLembrete, string>;
+export const CAMPANHA: Record<TipoLembrete, string> = { parado: "lembrete", nunca: "nunca-comecou", proximo: "proximo-curso" };
+
 interface Envio {
   tipo: TipoLembrete;
   email: string;
@@ -615,7 +746,8 @@ async function rodada(base: string): Promise<ResultadoRodada> {
   const cfg = await obterConfigLembretes();
   const r: ResultadoRodada = { enviados: 0, erros: 0, pulados: [], detalhes: [] };
   const extras = cfg.nuncaComecou.ligado;
-  if (!cfg.ligado && !extras) {
+  const proximo = cfg.proximoCurso.ligado;
+  if (!cfg.ligado && !extras && !proximo) {
     r.pulados.push("Lembretes desligados no painel.");
     return r;
   }
@@ -624,10 +756,14 @@ async function rodada(base: string): Promise<ResultadoRodada> {
     return r;
   }
   const progresso = await lerProgresso();
-  const [parados, sem, sairam, { lista: historico, tabelaFaltando }, faltaTipo] = await Promise.all([
+  const maxProximo = cfg.proximoCurso.dias[QTD_PROXIMO - 1] + JANELA_PROXIMO;
+  const [parados, sem, certificados, cursos, procurados, sairam, { lista: historico, tabelaFaltando }, faltaTipo] = await Promise.all([
     cfg.ligado ? cursosParados(Math.min(...cfg.dias), progresso) : Promise.resolve([]),
     extras ? semAula(1, progresso) : Promise.resolve({ nunca: [] }),
-    descadastrados(), listarLembretes(Math.max(cfg.limiteDias, 30) + 30), extras ? faltaSqlTipos() : Promise.resolve(false),
+    proximo ? quemEmitiuCertificado(maxProximo, progresso) : Promise.resolve([]),
+    proximo ? getCursos() : Promise.resolve([] as Curso[]),
+    proximo ? idsCursosMaisProcurados().catch(() => [] as string[]) : Promise.resolve([] as string[]),
+    descadastrados(), listarLembretes(Math.max(cfg.limiteDias, maxProximo) + 30), extras || proximo ? faltaSqlTipos() : Promise.resolve(false),
   ]);
   if (tabelaFaltando) throw new Error("Tabela de lembretes não encontrada: rode o SQL lembretes-estudo.sql no Supabase.");
 
@@ -642,9 +778,18 @@ async function rodada(base: string): Promise<ResultadoRodada> {
       }),
     })),
   ];
-  if (extras && faltaTipo) {
-    r.pulados.push("Lembretes para quem nunca começou: falta rodar o SQL lembretes-novos-alunos.sql no Supabase.");
+  if ((extras || proximo) && faltaTipo) {
+    r.pulados.push("Lembretes para quem nunca começou e Próximo curso: falta rodar o SQL lembretes-novos-alunos.sql no Supabase.");
   } else {
+    if (proximo) {
+      fila.push(...certificados.map((p): Envio => ({
+        tipo: "proximo", email: p.email, nome: p.nome, cursoId: p.cursoId, cursoNome: p.cursoNome, referencia: p.emitidoEm, dias: p.dias, pct: 100,
+        montar: (etapa) => emailProximoCurso({
+          nome: p.nome ?? "", cursoFeito: p.cursoNome, area: p.area, etapa, cursos: cursosIndicados(p, etapa, cursos, procurados, base),
+          linkArea: linkDaArea(p.area, base), linkSair: sair(p.email),
+        }),
+      })));
+    }
     if (cfg.nuncaComecou.ligado) {
       fila.push(...sem.nunca.map((p): Envio => ({
         tipo: "nunca", email: p.email, nome: p.nome, cursoId: p.cursoId, cursoNome: p.cursoNome, referencia: p.desde, dias: p.dias, pct: 0,
@@ -699,6 +844,7 @@ async function rodada(base: string): Promise<ResultadoRodada> {
     if (primeirosNunca[i]) ordem.push(primeirosNunca[i]);
     if (primeirosParado[i]) ordem.push(primeirosParado[i]);
   }
+  ordem.push(...comEtapa.filter((x) => x.etapa === 1 && x.p.tipo === "proximo"));
 
   // Um e-mail por pessoa por rodada, sem limite por dia (pedido do dono em 2026-12-09: todos que precisam recebem).
   const vistos = new Set<string>();
@@ -713,8 +859,7 @@ async function rodada(base: string): Promise<ResultadoRodada> {
   const prazo = Date.now() + TEMPO_MAXIMO_ENVIO;
   const montados = escolhidos.map(({ p, etapa }) => ({
     para: p.email, ...p.montar(etapa), cabecalhos: { "List-Unsubscribe": `<${sair(p.email)}>` },
-    tipo: (p.tipo === "nunca" ? "nunca_comecou" : "lembrete") as "nunca_comecou" | "lembrete", curso: p.cursoNome,
-    campanha: `${p.tipo === "nunca" ? "nunca-comecou" : "lembrete"}-${etapa}`,
+    tipo: TIPO_EMAIL[p.tipo], curso: p.cursoNome, campanha: `${CAMPANHA[p.tipo]}-${etapa}`,
   }));
   const resultados = await enviarEmailsEmLote(montados, prazo);
   let faltou = 0;
@@ -737,8 +882,18 @@ async function rodada(base: string): Promise<ResultadoRodada> {
 }
 
 /** E-mail com dados de exemplo (prévia e teste do painel). */
-export function emailDeExemplo(tipo: TipoLembrete, etapa: number, cfg: ConfigLembretes, nome: string, emailSair: string) {
+export async function emailDeExemplo(tipo: TipoLembrete, etapa: number, cfg: ConfigLembretes, nome: string, emailSair: string) {
   const linkSair = linkDescadastro(emailSair);
+  if (tipo === "proximo") {
+    // Exemplo: quem emitiu o certificado de Administração recebe cursos de verdade da mesma área.
+    const [cursos, procurados] = await Promise.all([getCursos().catch(() => [] as Curso[]), idsCursosMaisProcurados().catch(() => [] as string[])]);
+    const feito = cursos.find((c) => c.id === ID_CURSO_EXEMPLO);
+    const p = { cursoId: ID_CURSO_EXEMPLO, area: feito?.area || "Administração e Negócios", tem: new Set([ID_CURSO_EXEMPLO]) };
+    return emailProximoCurso({
+      nome, cursoFeito: feito?.nome ?? "Administração", area: p.area, etapa, cursos: cursosIndicados(p, etapa, cursos, procurados),
+      linkArea: linkDaArea(p.area), linkSair,
+    });
+  }
   if (tipo === "nunca") {
     // Exemplo com um curso de verdade do site (títulos das aulas reais).
     return emailNuncaComecou({
@@ -756,9 +911,12 @@ export function emailDeExemplo(tipo: TipoLembrete, etapa: number, cfg: ConfigLem
   });
 }
 
-/** As três listas do painel, lendo o progresso uma vez só. */
+/** As listas do painel, lendo o progresso uma vez só. `certificados` = quem está na sequência "Próximo curso". */
 export async function listasDoPainel(cfg: ConfigLembretes) {
   const progresso = await lerProgresso();
-  const [parados, sem] = await Promise.all([cursosParados(Math.min(...cfg.dias), progresso, true), semAula(1, progresso)]);
-  return { parados, ...sem };
+  const [parados, sem, certificados] = await Promise.all([
+    cursosParados(Math.min(...cfg.dias), progresso, true), semAula(1, progresso),
+    quemEmitiuCertificado(cfg.proximoCurso.dias[QTD_PROXIMO - 1] + JANELA_PROXIMO, progresso).catch(() => [] as PessoaCertificada[]),
+  ]);
+  return { parados, ...sem, certificados };
 }

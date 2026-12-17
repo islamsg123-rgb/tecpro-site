@@ -8,7 +8,7 @@ import { bancoEmDemonstracao, db, lerEmPaginas } from "./index";
  */
 
 export type TipoEmail =
-  | "boas_vindas" | "acesso" | "senha" | "lembrete" | "nunca_comecou"
+  | "boas_vindas" | "acesso" | "senha" | "lembrete" | "nunca_comecou" | "proximo_curso"
   | "cert_parabens" | "cert_convite" | "cert_ultimo" | "cert_prazo" | "cert_pdf"
   | "cert_previa" | "cert_duvidas" | "cert_pacotes" | "cert_ultimo_aviso" | "teste" | "equipe" | "outro";
 
@@ -18,6 +18,7 @@ export const NOME_TIPO_EMAIL: Record<string, string> = {
   senha: "Criar ou trocar a senha",
   lembrete: "Lembrete de estudo",
   nunca_comecou: "Lembrete: ainda não começou",
+  proximo_curso: "Indicação do próximo curso",
   cert_parabens: "1º e-mail do certificado (comemoração)",
   cert_convite: "2º e-mail do certificado (para que serve)",
   cert_previa: "3º e-mail do certificado (prévia)",
@@ -277,7 +278,7 @@ export async function aberturasNuncaComecou(dias: number): Promise<{ rastreioAti
 
 export interface EmailDeLembrete {
   email: string;
-  tipo: "lembrete" | "nunca_comecou";
+  tipo: "lembrete" | "nunca_comecou" | "proximo_curso";
   cursoNome: string | null;
   criadoEm: string;
   abriu: boolean;
@@ -291,14 +292,14 @@ export async function emailsDeLembrete(desde: string): Promise<{ lista: EmailDeL
   try {
     if (bancoEmDemonstracao) {
       const lista = demo()
-        .filter((m) => (m.tipo === "lembrete" || m.tipo === "nunca_comecou") && m.criadoEm >= desde)
+        .filter((m) => (m.tipo === "lembrete" || m.tipo === "nunca_comecou" || m.tipo === "proximo_curso") && m.criadoEm >= desde)
         .map((m) => ({ email: m.email, tipo: m.tipo as EmailDeLembrete["tipo"], cursoNome: m.cursoNome, criadoEm: m.criadoEm, abriu: Boolean(m.abertoEm || m.clicadoEm) }));
       return { lista, rastreioAtivo: lista.some((m) => m.abriu) };
     }
     // Várias páginas de 1000 ao mesmo tempo (antes era uma depois da outra).
     const linhas = await lerEmPaginas<Record<string, unknown>>((de, ate, contar) =>
       db().from("emails_enviados").select("email, tipo, curso_nome, criado_em, aberto_em, clicado_em", contar ? { count: "exact" } : undefined)
-        .in("tipo", ["lembrete", "nunca_comecou"]).gte("criado_em", desde).order("id").range(de, ate), 200_000);
+        .in("tipo", ["lembrete", "nunca_comecou", "proximo_curso"]).gte("criado_em", desde).order("id").range(de, ate), 200_000);
     const lista: EmailDeLembrete[] = linhas.map((r) => ({
       email: norm(String(r.email)), tipo: r.tipo as EmailDeLembrete["tipo"], cursoNome: (r.curso_nome as string) ?? null,
       criadoEm: String(r.criado_em), abriu: Boolean(r.aberto_em || r.clicado_em),

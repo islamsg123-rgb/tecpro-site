@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { ConfigLembretes, RegistroLembrete, TipoLembrete } from "@/lib/lembretes";
+import { TIPO_EMAIL, type ConfigLembretes, type RegistroLembrete, type TipoLembrete } from "@/lib/lembretes";
+import { TEMAS_PROXIMO_CURSO } from "@/lib/email";
 import type { EmailDeLembrete } from "@/lib/dados/emails";
 import { inicioDoDia, lerPeriodo, OPCOES_PERIODO, somaDias } from "@/lib/periodo-painel";
 import { Dica } from "@/components/admin/Dica";
@@ -29,6 +30,7 @@ const cartao = "rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2p
 export const TEMAS_LEMBRETE: Record<TipoLembrete, string[]> = {
   parado: ["Próxima aula pronta", "Seu progresso", "15 minutinhos hoje", "Progresso salvo", "Falta pouco", "Ainda dá tempo"],
   nunca: ["Curso liberado", "A 1ª aula", "Estude pelo celular", "Plano para terminar", "Problema para entrar?", "O que você vai saber", "Ainda é o certo?", "Último lembrete"],
+  proximo: TEMAS_PROXIMO_CURSO,
 };
 export const temaLembrete = (tipo: TipoLembrete, etapa: number) => TEMAS_LEMBRETE[tipo][etapa - 1] ?? `${etapa}º e-mail`;
 
@@ -58,7 +60,7 @@ export function analisarLembretes(historico: RegistroLembrete[], atividade: Map<
   const porPessoa = new Map<string, EmailDeLembrete[]>();
   for (const e of emails) porPessoa.set(`${e.tipo}|${e.email}`, [...(porPessoa.get(`${e.tipo}|${e.email}`) ?? []), e]);
   const abriu = (h: RegistroLembrete) =>
-    (porPessoa.get(`${h.tipo === "nunca" ? "nunca_comecou" : "lembrete"}|${h.email}`) ?? []).some(
+    (porPessoa.get(`${TIPO_EMAIL[h.tipo]}|${h.email}`) ?? []).some(
       (e) => e.abriu && (!e.cursoNome || !h.cursoNome || e.cursoNome === h.cursoNome) && Math.abs(t(e.criadoEm) - t(h.enviadoEm)) < MEIA_HORA,
     );
   return { voltou, abriu };
@@ -87,7 +89,7 @@ export function ResultadoLembretes({ historico, atividade, emails, rastreioAtivo
   const abertos = ok.filter(abriu).length;
 
   const tabela = (tipo: TipoLembrete): Linha[] => {
-    const dias = tipo === "parado" ? cfg.dias : cfg.nuncaComecou.dias;
+    const dias = tipo === "parado" ? cfg.dias : tipo === "proximo" ? cfg.proximoCurso.dias : cfg.nuncaComecou.dias;
     const doTipo = ok.filter((h) => h.tipo === tipo);
     const maior = Math.max(dias.length, ...doTipo.map((h) => h.etapa));
     return Array.from({ length: maior }, (_, i) => {
@@ -97,14 +99,14 @@ export function ResultadoLembretes({ historico, atividade, emails, rastreioAtivo
   };
 
   const [tipoQuem, etapaQuem] = (q.quem ?? "").split("-");
-  const abertoQuem = ["parado", "nunca", "todos"].includes(tipoQuem);
+  const abertoQuem = ["parado", "nunca", "proximo", "todos"].includes(tipoQuem);
   const quem = abertoQuem
     ? ok.filter((h) => (tipoQuem === "todos" || h.tipo === tipoQuem) && voltou.has(h.id) && (etapaQuem === "todos" || h.etapa === Number(etapaQuem)))
         .sort((a, b) => (atividade.get(b.email) ?? "").localeCompare(atividade.get(a.email) ?? ""))
     : [];
   const linkQuem = (v: string) => `${CAMINHO_LEMBRETES}?${new URLSearchParams({ periodo: p.periodo, quem: v })}#quem-voltou`;
   const tituloQuem = abertoQuem
-    ? `${tipoQuem === "nunca" ? "Começaram a estudar" : tipoQuem === "todos" ? "Estudaram" : "Voltaram a estudar"} depois ${etapaQuem === "todos" ? "dos lembretes" : `do ${etapaQuem}º e-mail`}`
+    ? `${tipoQuem === "nunca" ? "Começaram a estudar" : tipoQuem === "proximo" ? "Voltaram a estudar outro curso" : tipoQuem === "todos" ? "Estudaram" : "Voltaram a estudar"} depois ${etapaQuem === "todos" ? "dos lembretes" : `do ${etapaQuem}º e-mail`}`
     : "";
 
   return (
@@ -123,7 +125,7 @@ export function ResultadoLembretes({ historico, atividade, emails, rastreioAtivo
 
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Numero cor="cinza" rotulo="E-mails enviados" valor={ok.length.toLocaleString("pt-BR")} detalhe={`para ${pessoas.size.toLocaleString("pt-BR")} ${pessoas.size === 1 ? "pessoa" : "pessoas"}`}
-          dica={`Lembretes de estudo (parou no meio e nunca começou) que saíram ${p.nome}.`} />
+          dica={`Lembretes de estudo (parou no meio, nunca começou e próximo curso) que saíram ${p.nome}.`} />
         <Numero cor="laranja" rotulo="Abriram" valor={rastreioAtivo && ok.length ? pct(abertos, ok.length) : "—"}
           detalhe={rastreioAtivo ? `${abertos.toLocaleString("pt-BR")} abertos` : "Sem aviso de abertura do Resend"}
           dica="Abriram ou clicaram no e-mail (avisos do Resend). Alguns celulares abrem o e-mail sozinhos, então a % pode sair um pouco acima do real." />
@@ -137,6 +139,7 @@ export function ResultadoLembretes({ historico, atividade, emails, rastreioAtivo
       <div className="mt-4 grid gap-4">
         <Tabela titulo="Parou no meio do curso" tipo="parado" dias={cfg.dias} ligado={cfg.ligado} rotuloDias="sem estudar" linhas={tabela("parado")} rastreio={rastreioAtivo} linkQuem={linkQuem} />
         <Tabela titulo="Matriculou e nunca começou" tipo="nunca" dias={cfg.nuncaComecou.dias} ligado={cfg.nuncaComecou.ligado} rotuloDias="depois da matrícula" linhas={tabela("nunca")} rastreio={rastreioAtivo} linkQuem={linkQuem} />
+        <Tabela titulo="Emitiu o certificado: próximo curso" tipo="proximo" dias={cfg.proximoCurso.dias} ligado={cfg.proximoCurso.ligado} rotuloDias="depois de emitir" linhas={tabela("proximo")} rastreio={rastreioAtivo} linkQuem={linkQuem} />
       </div>
       {erros > 0 && (
         <p className="mt-2 text-sm text-red-700">

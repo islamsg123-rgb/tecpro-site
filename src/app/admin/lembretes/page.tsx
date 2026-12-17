@@ -6,7 +6,7 @@ import { ultimaAtividadePorAluno } from "@/lib/dados";
 import { emailConfigurado } from "@/lib/email";
 import {
   descadastrados, etapaPara, faltaSqlTipos, linkComecar, linkContinuar, listarLembretes, listasDoPainel, NOME_TIPO, obterConfigLembretes, ultimaRodada,
-  type AlunoParado, type ConfigLembretes, type PessoaSemAula, type RegistroLembrete, type TipoLembrete, type UltimaRodada,
+  type AlunoParado, type ConfigLembretes, type PessoaCertificada, type PessoaSemAula, type RegistroLembrete, type TipoLembrete, type UltimaRodada,
 } from "@/lib/lembretes";
 import { AvisoSql, Titulo, Vazio } from "@/components/admin/Blocos";
 import { Dica } from "@/components/admin/Dica";
@@ -14,7 +14,7 @@ import { Itens, Recolhivel } from "@/components/ListaRecolhida";
 import { cortarLista, quantosMostrar, VerMais } from "@/components/admin/ListaCurta";
 import { emailsDeLembrete } from "@/lib/dados/emails";
 import { analisarLembretes, ResultadoLembretes, temaLembrete, TEMAS_LEMBRETE } from "./Resultado";
-import { rodarAgora, salvarLembretes, testeNunca, testeParado } from "./acoes";
+import { rodarAgora, salvarLembretes, testeNunca, testeParado, testeProximo } from "./acoes";
 
 /**
  * Lembretes de estudo. Mesmo layout de Mensagens > E-mails do certificado (pedido do dono em 2026-12-15):
@@ -62,7 +62,7 @@ export default async function Lembretes({ searchParams }: Props) {
   await exigirAdmin("alunos");
   const q = await searchParams;
   const cfg = await obterConfigLembretes();
-  const vazio = { parados: [] as AlunoParado[], nunca: [] as PessoaSemAula[] };
+  const vazio = { parados: [] as AlunoParado[], nunca: [] as PessoaSemAula[], certificados: [] as PessoaCertificada[] };
   const [listas, historico, sairam, atividade, rodada, faltaTipo, emailsLembrete] = await Promise.all([
     listasDoPainel(cfg).catch(() => vazio),
     listarLembretes(120),
@@ -72,7 +72,7 @@ export default async function Lembretes({ searchParams }: Props) {
     faltaSqlTipos(),
     emailsDeLembrete(new Date(Date.now() - 40 * 86400_000).toISOString()),
   ]);
-  const { parados, nunca } = listas;
+  const { parados, nunca, certificados } = listas;
   const enviados = historico.lista.filter((h) => h.status === "enviado");
   const voltou = (h: RegistroLembrete) => {
     const a = atividade.get(h.email);
@@ -109,7 +109,7 @@ export default async function Lembretes({ searchParams }: Props) {
       {q.teste && <Aviso cor="verde">Mandamos os modelos para <strong>{q.teste}</strong>. Confira a caixa de entrada (e o spam).</Aviso>}
       {q.erroTeste && <Aviso cor="vermelho">Não deu para mandar o teste: {q.erroTeste}</Aviso>}
 
-      <Agora cfg={cfg} rodada={rodada} parados={new Set(parados.map((p) => p.email)).size} nunca={new Set(nunca.map((p) => p.email)).size} sairam={sairam.size} rodou={Boolean(q.rodou)} />
+      <Agora cfg={cfg} rodada={rodada} parados={new Set(parados.map((p) => p.email)).size} nunca={new Set(nunca.map((p) => p.email)).size} certificados={certificados.filter((p) => etapaPara(p.dias, cfg, "proximo") > 0).length} sairam={sairam.size} rodou={Boolean(q.rodou)} />
 
       <ResultadoLembretes
         historico={historico.lista} atividade={atividade} emails={emailsLembrete.lista} rastreioAtivo={emailsLembrete.rastreioAtivo} cfg={cfg}
@@ -134,10 +134,10 @@ function Aviso({ cor, children }: { cor: "verde" | "vermelho"; children: React.R
 
 /* ---------- 1) Agora ---------- */
 
-function Agora({ cfg, rodada, parados, nunca, sairam, rodou }: {
-  cfg: ConfigLembretes; rodada: UltimaRodada | null; parados: number; nunca: number; sairam: number; rodou: boolean;
+function Agora({ cfg, rodada, parados, nunca, certificados, sairam, rodou }: {
+  cfg: ConfigLembretes; rodada: UltimaRodada | null; parados: number; nunca: number; certificados: number; sairam: number; rodou: boolean;
 }) {
-  const ligado = cfg.ligado || cfg.nuncaComecou.ligado;
+  const ligado = cfg.ligado || cfg.nuncaComecou.ligado || cfg.proximoCurso.ligado;
   const problema = Boolean(rodada?.erroGeral || rodada?.erros);
   const numero = (valor: number, rotulo: string, href: string, dica: string) => (
     <Dica texto={dica} temLink>
@@ -172,9 +172,10 @@ function Agora({ cfg, rodada, parados, nunca, sairam, rodou }: {
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         <div className="rounded-xl bg-slate-50 p-4">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Precisam de lembrete</p>
-          <div className="mt-2 grid grid-cols-3 gap-2">
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {numero(parados, "pararam no meio", `${CAMINHO}?lista=parados#pessoas`, `Curso começado e não concluído, há ${cfg.dias[0]} dias ou mais sem estudar.`)}
             {numero(nunca, "nunca começaram", `${CAMINHO}?lista=nunca#pessoas`, "Se matricularam pelo site, mas ainda não abriram nenhuma aula do curso.")}
+            {numero(certificados, "emitiram certificado", `${CAMINHO}?config=1#config`, `Emitiram o certificado e estão na sequência Próximo curso (dias ${cfg.proximoCurso.dias.join(", ")}). Param se a pessoa se matricular ou estudar outro curso.`)}
             <Dica texto="Clicaram no link do fim do e-mail para não receber mais lembretes. O site respeita (LGPD).">
               <span className="block rounded-xl bg-white px-3 py-2">
                 <span className="block text-xl font-bold text-slate-500">{sairam.toLocaleString("pt-BR")}</span>
@@ -240,7 +241,7 @@ function VoltaramHoje({ lista }: { lista: { email: string; nome: string | null; 
 
 function Grupo({ tipo, titulo, dica, ligado, nomeLigado, prefixo, dias, rotuloDias, nomeMensagem, mensagem, variaveis }: {
   tipo: TipoLembrete; titulo: string; dica: string; ligado: boolean; nomeLigado: string; prefixo: string; dias: number[];
-  rotuloDias: string; nomeMensagem: string; mensagem: string; variaveis: string;
+  rotuloDias: string; nomeMensagem?: string; mensagem?: string; variaveis?: string;
 }) {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200">
@@ -269,14 +270,16 @@ function Grupo({ tipo, titulo, dica, ligado, nomeLigado, prefixo, dias, rotuloDi
         ))}
       </ul>
       <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-4 py-3">
-        <button formAction={tipo === "nunca" ? testeNunca : testeParado} formNoValidate className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-marca-900 hover:border-marca-900">
+        <button formAction={tipo === "nunca" ? testeNunca : tipo === "proximo" ? testeProximo : testeParado} formNoValidate className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-marca-900 hover:border-marca-900">
           Mandar os {dias.length} para o meu e-mail
         </button>
-        <details className="w-full text-sm">
-          <summary className="cursor-pointer font-semibold text-marca-700">Mensagem pronta do WhatsApp</summary>
-          <span className="mt-2 block text-xs text-slate-500">O site troca {variaveis} pelos dados da pessoa.</span>
-          <textarea name={nomeMensagem} rows={6} defaultValue={mensagem} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-marca-900" />
-        </details>
+        {nomeMensagem && (
+          <details className="w-full text-sm">
+            <summary className="cursor-pointer font-semibold text-marca-700">Mensagem pronta do WhatsApp</summary>
+            <span className="mt-2 block text-xs text-slate-500">O site troca {variaveis} pelos dados da pessoa.</span>
+            <textarea name={nomeMensagem} rows={6} defaultValue={mensagem} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-marca-900" />
+          </details>
+        )}
       </div>
     </div>
   );
@@ -296,6 +299,7 @@ function Config({ cfg, erro, aberto }: { cfg: ConfigLembretes; erro?: string; ab
         <span className="flex flex-col gap-1">
           {chips("Parou", cfg.ligado, cfg.dias)}
           {chips("Nunca começou", cfg.nuncaComecou.ligado, cfg.nuncaComecou.dias)}
+          {chips("Próximo curso", cfg.proximoCurso.ligado, cfg.proximoCurso.dias)}
         </span>
         <span className="ml-auto rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-marca-900 group-open:hidden">Editar ▾</span>
         <span className="ml-auto hidden rounded-full border border-slate-300 px-3 py-1 text-xs font-semibold text-marca-900 group-open:inline">Fechar ▴</span>
@@ -313,6 +317,11 @@ function Config({ cfg, erro, aberto }: { cfg: ConfigLembretes; erro?: string; ab
           dica="Fez a matrícula (paga ou gratuita), mas não abriu nenhuma aula. Param assim que a pessoa abre a 1ª aula; o botão leva direto para ela. Quem não abriu nenhum dos 4 primeiros pula para o último."
           ligado={cfg.nuncaComecou.ligado} nomeLigado="nLigado" prefixo="n" dias={cfg.nuncaComecou.dias} rotuloDias="depois da matrícula"
           nomeMensagem="nMensagem" mensagem={cfg.nuncaComecou.mensagemWhatsapp} variaveis="{nome}, {curso}, {dias} e {link}"
+        />
+        <Grupo
+          tipo="proximo" titulo="Emitiu o certificado: próximo curso"
+          dica="Concluiu e emitiu o certificado (comprou, ou fez curso pago). Cada e-mail indica 3 cursos diferentes da mesma área, nunca um que a pessoa já tem. Param sozinhos se ela se matricular ou estudar outro curso; se emitir outro certificado, a sequência recomeça pelo mais novo."
+          ligado={cfg.proximoCurso.ligado} nomeLigado="pLigado" prefixo="p" dias={cfg.proximoCurso.dias} rotuloDias="depois de emitir"
         />
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
           <Dica texto="Evita mandar e-mail para quem sumiu há meses. Essas pessoas continuam na lista para chamar no WhatsApp.">
@@ -448,7 +457,7 @@ function Pessoas({ q, cfg, parados, nunca, sairam, enviadoDesta }: {
 function Historico({ q, lista, analise, atividade }: {
   q: Busca; lista: RegistroLembrete[]; analise: ReturnType<typeof analisarLembretes>; atividade: Map<string, string>;
 }) {
-  const tipo = q.tipo === "parado" || q.tipo === "nunca" ? q.tipo : "";
+  const tipo = q.tipo === "parado" || q.tipo === "nunca" || q.tipo === "proximo" ? q.tipo : "";
   const etapa = Number(q.etapa) || 0;
   const sit = ["voltou", "abriu", "nao_abriu", "erro"].includes(q.sit ?? "") ? q.sit! : "";
   const busca = (q.hbusca ?? "").trim().toLowerCase();
@@ -479,6 +488,7 @@ function Historico({ q, lista, analise, atividade }: {
           <option value="">Os dois grupos</option>
           <option value="parado">{NOME_TIPO.parado}</option>
           <option value="nunca">{NOME_TIPO.nunca}</option>
+          <option value="proximo">{NOME_TIPO.proximo}</option>
         </select>
         <select name="etapa" defaultValue={etapa ? String(etapa) : ""} className={select} aria-label="Qual e-mail">
           <option value="">Todos os e-mails</option>
@@ -531,7 +541,7 @@ function Historico({ q, lista, analise, atividade }: {
                     <td className="px-4 py-3 text-slate-600">{h.cursoNome}</td>
                     <td className="px-4 py-3 text-slate-600">
                       {h.etapa}º {temaLembrete(h.tipo, h.etapa)}
-                      <span className="block text-xs text-slate-400">{h.tipo === "nunca" ? "nunca começou" : "parou no meio"}</span>
+                      <span className="block text-xs text-slate-400">{h.tipo === "nunca" ? "nunca começou" : h.tipo === "proximo" ? "próximo curso" : "parou no meio"}</span>
                     </td>
                     <td className="px-4 py-3 text-xs">{abriu(h)}</td>
                     <td className="px-4 py-3">{etiqueta(h)}</td>
