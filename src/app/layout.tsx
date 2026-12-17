@@ -12,6 +12,7 @@ import { RegistraOrigem } from "@/components/RegistraOrigem";
 import { SinalOnline } from "@/components/SinalOnline";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { MetaPixel } from "@/components/MetaPixel";
+import { AbrirNoNavegador } from "@/components/AbrirNoNavegador";
 
 const titulo = Poppins({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--fonte-titulo" });
 const texto = Inter({ subsets: ["latin"], variable: "--fonte-texto" });
@@ -40,6 +41,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div className="contents" data-site-tecpro>
           <BotaoAjuda />
         </div>
+        {/* Quem abre pelo navegador do Instagram/Facebook recebe o pedido para abrir no Chrome/Safari. */}
+        <AbrirNoNavegador />
         <VoltarAoPainel />
         <RegistraOrigem />
         <SinalOnline />
