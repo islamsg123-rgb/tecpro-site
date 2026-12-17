@@ -5,16 +5,21 @@ import { CapaCurso } from "@/components/CapaCurso";
 import { BarraProgresso } from "@/components/aluno/Progresso";
 import { IconeCertificado, IconeMedalha, IconePlay } from "@/components/Icones";
 import { MEDALHAS, medalhasGanhas } from "@/components/aluno/Conquistas";
+import { AvisoCertificado } from "@/components/aluno/AvisoCertificado";
+import { dadosAvisoCertificado } from "@/lib/aviso-certificado";
 
 export const metadata: Metadata = { title: "Meus cursos", robots: { index: false } };
 
 export default async function MeusCursos() {
   const aluno = await exigirAluno();
   const cursos = await cursosDoAluno(aluno.email);
+  // Concluiu curso grátis e não emitiu o certificado: janela de lembrete (no máximo 1 vez por dia).
+  const aviso = await dadosAvisoCertificado(aluno.email, cursos);
   const emAndamento = cursos.find((c) => c.pct > 0 && c.pct < 100) ?? cursos.find((c) => c.pct < 100);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
+      {aviso && <AvisoCertificado d={aviso} />}
       <h1 className="text-3xl font-extrabold text-marca-900 sm:text-4xl">Meus cursos</h1>
 
       {cursos.length === 0 ? (
