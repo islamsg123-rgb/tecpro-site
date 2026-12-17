@@ -128,7 +128,7 @@ export function AbrirNoNavegador() {
         </div>
 
         <p className="mt-4 text-[15px] leading-snug text-slate-700">
-          Aqui dentro do {app}, o login, as aulas em vídeo e o pagamento podem não funcionar direito. No {navegador} fica tudo mais rápido e seguro.
+          Aqui dentro do {app}, o login e as aulas em vídeo podem não funcionar direito. No {navegador} fica tudo mais rápido e seguro.
         </p>
 
         <a
