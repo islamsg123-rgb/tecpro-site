@@ -2,6 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { COOKIE_ORIGEM, COOKIE_ORIGEM_PRIMEIRA, PARAM_PRIMEIRA, PARAM_VISITANTE, origemDoCookie, type Origem } from "@/lib/origem";
+import { CHAVE_VISITANTE } from "@/lib/visitante";
 
 /**
  * Aviso "Abra no seu navegador" para quem abre o site pelo navegador de dentro do Instagram ou do Facebook
@@ -33,10 +35,45 @@ function detectar(): { app: string; sistema: Sistema } | null {
   return { app, sistema: /iPhone|iPad|iPod/i.test(ua) ? "iphone" : "android" };
 }
 
-/** Endereço atual sem o parâmetro de teste (mantém utm_*: a origem da visita continua contando). */
+const lerCookie = (nome: string) => document.cookie.split("; ").find((c) => c.startsWith(nome + "="))?.slice(nome.length + 1);
+
+/** De onde veio esta visita (guardado pelo SinalOnline) ou, sem ela, a última origem guardada. */
+function origemDestaVisita(): Origem | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem("tecpro:visita") ?? "null") as { o?: Origem | null } | null;
+    if (v?.o) return v.o.canal === "direto" ? null : v.o;
+  } catch {
+    /* segue */
+  }
+  return origemDoCookie(lerCookie(COOKIE_ORIGEM));
+}
+
+/**
+ * Endereço para abrir no Chrome/Safari. Leva junto de onde a pessoa veio, mesmo que ela já tenha passeado
+ * pelo site (aí o endereço não tem mais as marcas do link), o código do visitante (não conta 2 vezes em
+ * "Entraram") e a primeira origem. Tira o parâmetro de teste.
+ */
 function enderecoAtual() {
   const u = new URL(window.location.href);
   u.searchParams.delete("simular-app");
+  const p = u.searchParams;
+  if (!p.has("origem") && !p.has("utm_source") && !p.has("gclid")) {
+    const o = origemDestaVisita();
+    if (o) {
+      const site = (o as Origem & { site?: string }).site;
+      p.set("origem", o.canal === "outro" && site ? site : o.canal);
+      if (o.anuncio) p.set("utm_medium", "anuncio");
+      if (o.campanha) p.set("utm_campaign", o.campanha);
+    }
+  }
+  try {
+    const v = localStorage.getItem(CHAVE_VISITANTE);
+    if (v) p.set(PARAM_VISITANTE, v);
+  } catch {
+    /* segue */
+  }
+  const primeira = lerCookie(COOKIE_ORIGEM_PRIMEIRA);
+  if (primeira) p.set(PARAM_PRIMEIRA, primeira);
   return u;
 }
 

@@ -8,7 +8,7 @@ import { listarRetiradas, type Retirada } from "@/lib/dados/retiradas";
 import { localidadesDosAlunos } from "@/lib/dados/painel";
 import { MapaBrasil } from "@/components/admin/MapaBrasil";
 import { Medidor } from "@/components/admin/Medidor";
-import { detalheOrigem } from "@/lib/origem";
+import { detalheOrigemVenda } from "@/lib/origem";
 import { financasDaVenda, obterTaxas } from "@/lib/taxas";
 import { nomeForma } from "@/components/admin/EtiquetaSituacao";
 import { Caixa, Numero, PorForma, Titulo, Vazio } from "@/components/admin/Blocos";
@@ -259,7 +259,7 @@ export default async function Hoje({ searchParams }: Props) {
                         {c.clienteEmail ? <Link href={`/admin/alunos/ficha?email=${encodeURIComponent(c.clienteEmail)}`} className="hover:underline">{(c.cliente ?? "").split(" · ")[0] || c.clienteEmail}</Link> : (c.cliente ?? "Cliente")}
                       </span>
                       <span className="block truncate text-xs text-slate-500">
-                        {c.descricao} · {nomeForma[c.forma] ?? c.forma} · {detalheOrigem(r?.origem ?? null)}
+                        {c.descricao} · {nomeForma[c.forma] ?? c.forma} · {detalheOrigemVenda(r?.origem ?? null)}
                       </span>
                     </span>
                     <span className="shrink-0 text-right">
