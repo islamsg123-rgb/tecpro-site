@@ -5,6 +5,8 @@ import { situacaoChaves } from "@/lib/pagamentos";
 import { Titulo } from "@/components/admin/Blocos";
 import { salvarConfiguracoes } from "../acoes";
 import { Dica } from "@/components/admin/Dica";
+import { chaveWidget } from "@/lib/widget";
+import { SITE_OFICIAL } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Configurações da loja" };
 export const dynamic = "force-dynamic";
@@ -26,7 +28,9 @@ function Chave({ nome, ligado, titulo, texto }: { nome: string; ligado: boolean;
 }
 
 export default async function Configuracoes({ searchParams }: Props) {
-  await exigirAdmin("loja");
+  const acesso = await exigirAdmin("loja");
+  const chave = acesso.dono ? chaveWidget() : null;
+  const enderecoWidget = chave ? `${SITE_OFICIAL}/api/w/${chave}` : null;
   const [{ salvo, erro }, loja, chavesConfiguradas] = await Promise.all([searchParams, obterConfigLoja(), situacaoChaves()]);
   const vitalicio = loja.mesesDeAcesso === null;
 
@@ -145,6 +149,14 @@ export default async function Configuracoes({ searchParams }: Props) {
           </div>
           {erro === "contato" && <p className="mt-3 text-sm text-red-700">Confira o WhatsApp (DDD + número) e o e-mail.</p>}
         </section>
+
+        {enderecoWidget && (
+          <section id="widget" className="scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <h2 className="text-lg font-bold text-marca-900">Widget do celular</h2>
+            <p className="mt-1 text-sm text-slate-500">Matrículas e faturamento de hoje. Não compartilhe este endereço.</p>
+            <input readOnly value={enderecoWidget} className={`${campo} mt-4 font-mono text-xs`} />
+          </section>
+        )}
 
         <div className="sticky bottom-0 z-10 -mx-1 flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white/95 px-5 py-3 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur lg:col-span-2">
           <button className="rounded-full bg-laranja-500 px-7 py-2.5 font-bold text-marca-900 hover:bg-laranja-400">Salvar alterações</button>
