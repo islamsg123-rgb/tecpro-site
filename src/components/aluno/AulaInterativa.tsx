@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { alternarAula, iniciarAula, registrarVideo } from "@/app/minha-conta/acoes";
 import type { PerguntaPublica } from "@/lib/provas";
 import { IconeCadeado, IconeCheck, IconePlay } from "@/components/Icones";
@@ -21,6 +21,8 @@ interface Props {
   proximaId: string | null;
   perguntas: PerguntaPublica[];
   apostila: string | null;
+  /** Bloco que fica logo embaixo do vídeo (resumo, glossário e anotações). */
+  estudo?: ReactNode;
 }
 
 const MINIMO = 0.8;
@@ -202,6 +204,8 @@ export function AulaInterativa(p: Props) {
           </div>
         </div>
       )}
+
+      {p.estudo}
 
       {/* Sem prova: o botão fica logo abaixo do vídeo. Com prova: fica depois da prova, onde o aluno termina. */}
       {p.perguntas.length === 0 && children(p, pronto, pendencias, aviso, trechoQueFalta)}
