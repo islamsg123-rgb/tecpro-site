@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Curso } from "@/lib/types";
 import { CartaoCurso } from "./CartaoCurso";
 import { MaisProcurados } from "./MaisProcurados";
@@ -29,6 +29,14 @@ export function Catalogo({
   const [busca, setBusca] = useState(buscaInicial);
   const [categoria, setCategoria] = useState(categoriaInicial);
   const [ordem, setOrdem] = useState("relevancia");
+  const inicioLista = useRef<HTMLParagraphElement>(null);
+
+  // Ao trocar de área lá embaixo da lista, volta para o começo dos cursos (a barra continua presa no topo).
+  function trocarCategoria(cat: string) {
+    setCategoria(cat);
+    const el = inicioLista.current;
+    if (el && el.getBoundingClientRect().top < 140) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   const categorias = useMemo(
     // Áreas da loja na ordem de lib/areas.ts (só as que têm curso).
@@ -93,13 +101,15 @@ export function Catalogo({
 
       {tipo === "gratuitos" && categoria === "Todas" && !termo && <MaisProcurados cursos={maisProcurados} />}
 
-      {/* No celular as áreas ficam numa linha só, de passar com o dedo. */}
-      <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+      {/* No celular as áreas ficam numa linha só, de passar com o dedo.
+          A barra fica presa logo abaixo do cabeçalho enquanto a pessoa rola os cursos (pedido do dono). */}
+      <div className="sticky top-[72px] z-20 -mx-4 mt-4 bg-[#f6f8fc]/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
         {categorias.map((cat) => (
           <button
             key={cat}
             type="button"
-            onClick={() => setCategoria(cat)}
+            onClick={() => trocarCategoria(cat)}
             className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition ${
               categoria === cat ? "bg-marca-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-marca-900"
             }`}
@@ -109,8 +119,9 @@ export function Catalogo({
           </button>
         ))}
       </div>
+      </div>
 
-      <p className="mt-6 text-sm text-slate-500">
+      <p ref={inicioLista} className="mt-6 scroll-mt-[140px] text-sm text-slate-500">
         {filtrados.length} {filtrados.length === 1 ? "curso encontrado" : "cursos encontrados"}
       </p>
 
