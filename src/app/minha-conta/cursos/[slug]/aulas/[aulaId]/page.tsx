@@ -15,6 +15,9 @@ import { BarraProgresso } from "@/components/aluno/Progresso";
 import { apostilaDoCurso, conteudoDaAula } from "@/lib/conteudo-escola";
 import { provaDaAula } from "@/lib/provas";
 import { AulaInterativa } from "@/components/aluno/AulaInterativa";
+import { EstudoAula } from "@/components/aluno/EstudoAula";
+import { estudoDaAula } from "@/lib/estudo-aulas";
+import { lerAnotacao } from "@/lib/anotacoes";
 import { BotaoPesquisa } from "@/components/aluno/BotaoPesquisa";
 import { CelebracaoAula } from "@/components/aluno/CelebracaoAula";
 import { medalhaNova } from "@/components/aluno/Conquistas";
@@ -44,7 +47,13 @@ export default async function Aula({ params, searchParams }: Props) {
   const conteudo = conteudoDaAula(c.curso.id, i, aula.titulo);
   const apostila = apostilaDoCurso(c.curso.id);
   const prova = provaDaAula(c.curso.nome, i, aula.titulo);
-  const [sit, loja] = await Promise.all([situacaoDaAula(aluno.email, c, i), obterConfigLoja()]);
+  // Resumo, glossário e anotações: só nos cursos que já têm o texto escrito (por enquanto, Excel).
+  const estudo = estudoDaAula(c.curso.id, i, aula.titulo);
+  const [sit, loja, anotacao] = await Promise.all([
+    situacaoDaAula(aluno.email, c, i),
+    obterConfigLoja(),
+    estudo ? lerAnotacao(aluno.email, c.curso.id, aula.id).catch(() => "") : Promise.resolve(""),
+  ]);
   // Vídeo de parabéns (Configurações da loja): só na última aula, depois de concluir o curso.
   const videoParabens = loja.videoParabens ? fonteVideo(loja.videoParabens) : null;
   const link = (id: string) => `/minha-conta/cursos/${slug}/aulas/${encodeURIComponent(id)}`;
@@ -109,6 +118,7 @@ export default async function Aula({ params, searchParams }: Props) {
           proximaId={proxima?.id ?? null}
           perguntas={prova}
           apostila={apostila}
+          estudo={estudo ? <EstudoAula key={aula.id} slug={slug} aulaId={aula.id} resumo={estudo.resumo} glossario={estudo.glossario} anotacao={anotacao} temVideo={sit.tipo === "panda" && Boolean(conteudo?.embed)} /> : undefined}
         />
 
         {c.total > 0 && c.feitas === c.total && !proxima && videoParabens && (

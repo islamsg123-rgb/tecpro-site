@@ -9,6 +9,7 @@ import { PCT_MINIMO_VIDEO, situacaoDaAula } from "@/lib/regras-aula";
 import { emitirCertificado, limparNome, situacaoCertificado } from "@/lib/certificados";
 import { corrigir, type EstadoProva } from "@/lib/provas";
 import { certificadoLiberado } from "@/lib/lembrete-certificado";
+import { salvarAnotacao } from "@/lib/anotacoes";
 
 /** Aula pelo id, só se estiver liberada (as anteriores concluídas). */
 async function aulaLiberada(slug: string, aulaId: string) {
@@ -149,4 +150,19 @@ export async function usarCreditoCertificado(f: FormData) {
   if (s.estado === "aguardando_pagamento" && (await usarCredito(aluno.email, c.curso.id))) await certificadoLiberado(aluno.email, c.curso.id);
   revalidatePath(`/minha-conta/cursos/${slug}`);
   redirect(`/minha-conta/cursos/${slug}#certificado`);
+}
+
+/** Salva as anotações do aluno nesta aula (bloco "Minhas anotações"). Devolve false se não conseguiu. */
+export async function guardarAnotacao(slug: string, aulaId: string, texto: string): Promise<boolean> {
+  try {
+    const aluno = await exigirAluno();
+    const c = await cursoDoAluno(aluno.email, slug);
+    if (!c.aulas.some((a) => a.id === aulaId)) return false;
+    await salvarAnotacao(aluno.email, c.curso.id, aulaId, String(texto ?? ""));
+    return true;
+  } catch (e) {
+    unstable_rethrow(e);
+    console.error("anotacao", e);
+    return false;
+  }
 }

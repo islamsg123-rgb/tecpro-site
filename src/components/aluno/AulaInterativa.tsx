@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { alternarAula, iniciarAula, registrarVideo } from "@/app/minha-conta/acoes";
 import type { PerguntaPublica } from "@/lib/provas";
 import { IconeCadeado, IconeCheck, IconePlay } from "@/components/Icones";
@@ -21,6 +21,8 @@ interface Props {
   proximaId: string | null;
   perguntas: PerguntaPublica[];
   apostila: string | null;
+  /** Bloco que fica logo embaixo do vídeo (resumo, glossário e anotações). */
+  estudo?: ReactNode;
 }
 
 const MINIMO = 0.8;
@@ -134,7 +136,22 @@ export function AulaInterativa(p: Props) {
       setParado(true);
     };
     window.addEventListener("tecpro:parar-aula", parar);
-    return () => window.removeEventListener("tecpro:parar-aula", parar);
+    // Minuto marcado nas anotações: leva o vídeo até ele.
+    const irPara = (ev: Event) => {
+      const t = Number((ev as CustomEvent<number>).detail);
+      if (!Number.isFinite(t) || t < 0) return;
+      setParado(false);
+      try {
+        player.current?.contentWindow?.postMessage({ type: "currentTime", parameter: t }, "*");
+        player.current?.contentWindow?.postMessage({ type: "play" }, "*");
+      } catch { /* sem acesso ao player */ }
+      player.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    window.addEventListener("tecpro:ir-para-tempo", irPara);
+    return () => {
+      window.removeEventListener("tecpro:parar-aula", parar);
+      window.removeEventListener("tecpro:ir-para-tempo", irPara);
+    };
   }, []);
 
   useEffect(() => { iniciarAula(p.slug, p.aulaId).catch(() => {}); }, [p.slug, p.aulaId]);
@@ -202,6 +219,8 @@ export function AulaInterativa(p: Props) {
           </div>
         </div>
       )}
+
+      {p.estudo}
 
       {/* Sem prova: o botão fica logo abaixo do vídeo. Com prova: fica depois da prova, onde o aluno termina. */}
       {p.perguntas.length === 0 && children(p, pronto, pendencias, aviso, trechoQueFalta)}
