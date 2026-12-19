@@ -27,6 +27,7 @@ import { registrarCadastroGratis } from "@/lib/dados/links-divulgacao";
 import type { Curso } from "@/lib/types";
 import { registrarAceiteTermos, type OndeAceitou } from "@/lib/dados/aceite-termos";
 import { VERSAO_TERMOS } from "@/lib/termos";
+import { dadosMatriculaRapida } from "@/lib/matricula-rapida";
 import {
   cartaoValido, cepValido, cpfValido, emailValido, soDigitos, telefoneValido, validadeValida,
 } from "@/lib/validacao";
@@ -95,10 +96,10 @@ function lerComprador(f: FormData, cpfOpcional = false) {
 const MSG_TERMOS = "Para continuar, marque que leu e concorda com os termos.";
 
 /** Guarda a prova do aceite: e-mail, curso, versão dos termos, data/hora, IP e navegador. */
-async function guardarAceite(f: FormData, email: string, cursoId: string, onde: OndeAceitou) {
+async function guardarAceite(f: FormData, email: string, cursoId: string, onde: OndeAceitou, reaproveitado = false) {
   const h = await headers();
   await registrarAceiteTermos({
-    email, cursoId, onde,
+    email, cursoId, onde, ...(reaproveitado ? { reaproveitado: true } : {}),
     versao: texto(f, "termosVersao").slice(0, 20) || VERSAO_TERMOS,
     ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null,
     navegador: (h.get("user-agent") ?? "").slice(0, 300) || null,
@@ -258,6 +259,8 @@ export interface EstadoGratis {
   slug?: string;
   /** A Escola Avançada recusou o cadastro sem CPF: o formulário passa a mostrar o campo. */
   pedirCpf?: boolean;
+  /** Matrícula com 1 toque não deu (dados do cadastro incompletos): mostrar o formulário. */
+  pedirFormulario?: boolean;
 }
 
 /** Cidade e estado aproximados pelo IP (cabeçalhos da Vercel). Só para conexões do Brasil. */
@@ -277,8 +280,20 @@ export async function matricularGratis(_anterior: EstadoGratis, f: FormData): Pr
   // O servidor confere de novo que o curso é mesmo gratuito e está na vitrine.
   if (!curso || !curso.visivel || !curso.gratuito) return { erro: "Este curso não está disponível para matrícula gratuita." };
 
-  // O CPF não é pedido no cadastro grátis (só no pagamento). Só aparece se a Escola Avançada recusar sem ele.
-  const { comprador, campos } = lerComprador(f, true);
+  // Matrícula com 1 toque (aluno logado, com nome e celular no cadastro e Termos já aceitos):
+  // os dados vêm do cadastro, conferidos aqui no servidor, nunca do navegador.
+  const rapida = texto(f, "rapido") === "1";
+  let comprador: { nome: string; email: string; cpf: string; telefone: string };
+  let campos: Record<string, string>;
+  if (rapida) {
+    const dados = await dadosMatriculaRapida();
+    if (!dados) return { erro: "Confira seus dados para concluir a matrícula.", pedirFormulario: true };
+    comprador = dados;
+    campos = {};
+  } else {
+    // O CPF não é pedido no cadastro grátis (só no pagamento). Só aparece se a Escola Avançada recusar sem ele.
+    ({ comprador, campos } = lerComprador(f, true));
+  }
   // Cidade e estado não são mais pedidos no formulário grátis: vêm da localização aproximada
   // da conexão (a Vercel informa pelo IP). Se vierem no formulário, valem esses.
   const local = await localidadeDaConexao();
@@ -287,9 +302,10 @@ export async function matricularGratis(_anterior: EstadoGratis, f: FormData): Pr
   const digitou = estadoValido(estadoDigitado) && cidadeDigitada.length >= 2;
   const estado = digitou ? estadoDigitado : local.estado;
   const cidade = digitou ? cidadeDigitada : local.cidade;
-  if (f.get("termos") !== "on") campos.termos = MSG_TERMOS;
+  if (!rapida && f.get("termos") !== "on") campos.termos = MSG_TERMOS;
   if (Object.keys(campos).length) return { erro: "Confira os campos destacados.", campos };
-  await guardarAceite(f, comprador.email, curso.id, "matricula-gratis");
+  // Na matrícula com 1 toque, o aceite registrado é o que o aluno já deu antes (marcado como "reaproveitado").
+  await guardarAceite(f, comprador.email, curso.id, "matricula-gratis", rapida);
 
   await registrarCarrinho({
     email: comprador.email, cursoId: curso.id, tipo: "curso", etapa: "contato", nome: comprador.nome, telefone: comprador.telefone,
