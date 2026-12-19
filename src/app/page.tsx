@@ -5,6 +5,7 @@ import { getCursosPublicos } from "@/lib/cursos";
 import { formatarPreco } from "@/lib/formatar";
 import { CartaoCurso } from "@/components/CartaoCurso";
 import { Duvidas } from "@/components/Duvidas";
+import { PERGUNTAS_FREQUENTES } from "@/lib/duvidas";
 import { numerosDaVitrine, obterConfigLoja } from "@/lib/dados";
 import { AREAS } from "@/lib/areas";
 import { idsCursosMaisProcurados } from "@/lib/dados/mais-procurados";
@@ -21,14 +22,7 @@ const passos = [
   { icone: IconeCertificado, titulo: "Receba o certificado", texto: "Ao concluir o curso, emita seu certificado direto na área do aluno." },
 ];
 
-const perguntas = [
-  { p: "Os cursos grátis são grátis mesmo?", r: "Sim. Nos cursos marcados como grátis, a matrícula e todas as aulas não custam nada. Ao concluir, você tem a opção de emitir o certificado na área do aluno." },
-  { p: "Como recebo o acesso ao curso?", r: "No curso grátis, o acesso é liberado na hora, assim que você faz a matrícula. No curso pago, assim que o pagamento é confirmado (no Pix e no cartão, costuma levar poucos minutos). Os dados de acesso também chegam por e-mail." },
-  { p: "Por quanto tempo posso assistir às aulas?", r: "Você estuda no seu ritmo, nos horários que preferir. O prazo de acesso aparece na página de cada curso." },
-  { p: "O curso tem certificado?", r: "Sim. Ao concluir todas as aulas, você emite o certificado de conclusão na área do aluno." },
-  { p: "Posso estudar pelo celular?", r: "Pode. A plataforma funciona no celular, tablet e computador, com qualquer navegador." },
-  { p: "Quais as formas de pagamento dos cursos pagos?", r: "Pix, boleto bancário e cartão de crédito." },
-];
+const perguntas = PERGUNTAS_FREQUENTES.slice(0, 6);
 
 export default async function Inicio() {
   const [cursos, loja, { lista: depoimentos }, numeros, procurados] = await Promise.all([

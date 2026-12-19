@@ -18,15 +18,16 @@ export async function Rodape() {
           <p className="font-semibold text-white">Cursos</p>
           <ul className="mt-4 space-y-3">
             <li><Link href="/cursos" className="hover:text-white">Todos os cursos</Link></li>
-            <li><Link href="/#certificado" className="hover:text-white">Certificado</Link></li>
+            <li><Link href="/certificado" className="hover:text-white">Certificado</Link></li>
             <li><Link href="/validar" className="hover:text-white">Validar certificado</Link></li>
+            <li><Link href="/como-funciona" className="hover:text-white">Como funciona</Link></li>
           </ul>
         </div>
         <div className="text-sm">
           <p className="font-semibold text-white">Aluno</p>
           <ul className="mt-4 space-y-3">
             <li><Link href="/minha-conta" className="hover:text-white">Área do aluno</Link></li>
-            <li><Link href="/#duvidas" className="hover:text-white">Dúvidas frequentes</Link></li>
+            <li><Link href="/duvidas" className="hover:text-white">Dúvidas frequentes</Link></li>
             <li><Link href="/termos" className="hover:text-white">Termos de uso</Link></li>
             <li><Link href="/privacidade" className="hover:text-white">Política de privacidade</Link></li>
           </ul>

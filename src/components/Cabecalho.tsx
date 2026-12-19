@@ -2,11 +2,13 @@ import Link from "next/link";
 import { LogoComParceiro } from "./LogoComParceiro";
 import { MenuCelular } from "./MenuCelular";
 
+// Cada item abre a sua própria página (antes eram âncoras da página inicial, que fora dela caíam no topo da loja).
 const links = [
   { href: "/cursos", rotulo: "Cursos" },
-  { href: "/#como-funciona", rotulo: "Como funciona" },
-  { href: "/#certificado", rotulo: "Certificado" },
-  { href: "/#duvidas", rotulo: "Dúvidas" },
+  { href: "/como-funciona", rotulo: "Como funciona" },
+  { href: "/certificado", rotulo: "Certificado" },
+  { href: "/duvidas", rotulo: "Dúvidas" },
+  { href: "/carteirinha", rotulo: "Carteirinha", selo: "Em breve" },
 ];
 
 export function Cabecalho() {
@@ -21,6 +23,7 @@ export function Cabecalho() {
           {links.map((l) => (
             <Link key={l.href} href={l.href} className="transition hover:text-white">
               {l.rotulo}
+              {l.selo && <span className="ml-1.5 rounded-full bg-laranja-500 px-1.5 py-0.5 align-middle text-[10px] font-bold text-marca-900">{l.selo}</span>}
             </Link>
           ))}
         </nav>
