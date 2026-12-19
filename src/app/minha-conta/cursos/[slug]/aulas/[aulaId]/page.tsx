@@ -118,7 +118,7 @@ export default async function Aula({ params, searchParams }: Props) {
           proximaId={proxima?.id ?? null}
           perguntas={prova}
           apostila={apostila}
-          estudo={estudo ? <EstudoAula key={aula.id} slug={slug} aulaId={aula.id} resumo={estudo.resumo} glossario={estudo.glossario} anotacao={anotacao} /> : undefined}
+          estudo={estudo ? <EstudoAula key={aula.id} slug={slug} aulaId={aula.id} resumo={estudo.resumo} glossario={estudo.glossario} anotacao={anotacao} temVideo={sit.tipo === "panda" && Boolean(conteudo?.embed)} /> : undefined}
         />
 
         {c.total > 0 && c.feitas === c.total && !proxima && videoParabens && (

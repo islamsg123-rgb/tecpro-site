@@ -136,7 +136,22 @@ export function AulaInterativa(p: Props) {
       setParado(true);
     };
     window.addEventListener("tecpro:parar-aula", parar);
-    return () => window.removeEventListener("tecpro:parar-aula", parar);
+    // Minuto marcado nas anotações: leva o vídeo até ele.
+    const irPara = (ev: Event) => {
+      const t = Number((ev as CustomEvent<number>).detail);
+      if (!Number.isFinite(t) || t < 0) return;
+      setParado(false);
+      try {
+        player.current?.contentWindow?.postMessage({ type: "currentTime", parameter: t }, "*");
+        player.current?.contentWindow?.postMessage({ type: "play" }, "*");
+      } catch { /* sem acesso ao player */ }
+      player.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    window.addEventListener("tecpro:ir-para-tempo", irPara);
+    return () => {
+      window.removeEventListener("tecpro:parar-aula", parar);
+      window.removeEventListener("tecpro:ir-para-tempo", irPara);
+    };
   }, []);
 
   useEffect(() => { iniciarAula(p.slug, p.aulaId).catch(() => {}); }, [p.slug, p.aulaId]);
