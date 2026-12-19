@@ -1,596 +1,1042 @@
 {
   "curso": "Excel Básico e Avançado",
+  "fonte": "Apostila do curso (Escola Avançada), dividida pelas 38 aulas",
   "aulas": [
     {
       "titulo": "Introdução ao Excel: Requisitos do Sistema",
       "resumo": [
-        "O Excel é o programa de planilhas da Microsoft: serve para organizar dados, fazer cálculos e criar gráficos.",
-        "Ele é usado em quase todo tipo de empresa: controle de estoque, vendas, folha de ponto, orçamento e muito mais.",
-        "O Excel não é feito para escrever textos longos, como redações: para isso existe o Word.",
-        "Para instalar a versão mais atual, o computador precisa de pelo menos 4 GB de memória RAM.",
-        "Também é preciso um sistema atualizado (Windows 10 ou 11, ou macOS recente) e espaço livre no disco."
+        "Antes de instalar o Excel, confira se o computador atende aos requisitos mínimos.",
+        "Os itens mais importantes são: sistema operacional, processador, memória RAM, espaço em disco e resolução de tela.",
+        "Pela Microsoft (Office 2019): processador de 1,1 GHz com 2 núcleos, 4 GB de RAM, 4 GB livres no disco e tela de pelo menos 1280 × 768.",
+        "Para ver processador e memória: Iniciar > Configurações > Sistema > Sobre. Para ver o espaço livre: Explorador de Arquivos > Este Computador.",
+        "Teste rápido: abra o Excel, clique em A1 e digite =10+5. Se aparecer 15, está tudo funcionando.",
+        "Cuidado para não confundir memória RAM com espaço no disco: são coisas diferentes."
       ],
       "glossario": [
-        { "termo": "Planilha", "explicacao": "Uma tabela formada por linhas e colunas, onde você digita números, textos e fórmulas." },
-        { "termo": "Software", "explicacao": "Programa de computador. O Excel é um software da Microsoft." },
-        { "termo": "Memória RAM", "explicacao": "A memória que o computador usa para abrir e rodar os programas. Quanto mais, mais rápido ele trabalha." },
-        { "termo": "Requisitos do sistema", "explicacao": "O mínimo que o computador precisa ter para o programa funcionar bem." }
+        {
+          "termo": "Sistema operacional",
+          "explicacao": "O programa principal do computador, como o Windows."
+        },
+        {
+          "termo": "Processador",
+          "explicacao": "A peça que executa as tarefas. Quanto melhor, mais rápido o Excel calcula."
+        },
+        {
+          "termo": "Memória RAM",
+          "explicacao": "Memória que mantém os programas abertos. Não é o mesmo que espaço no disco."
+        },
+        {
+          "termo": "Resolução de tela",
+          "explicacao": "Quantidade de pontos (pixels) que a tela mostra. Influencia o tamanho dos menus e células."
+        }
       ]
     },
     {
       "titulo": "Acesso ao Software, Interface e Saindo do Excel",
       "resumo": [
-        "O Excel faz parte do pacote Microsoft 365, que é uma assinatura (paga por mês ou por ano).",
-        "Ao abrir o programa, você pode começar uma pasta de trabalho em branco ou usar um modelo pronto.",
-        "No topo fica a Faixa de Opções, dividida em guias: Página Inicial, Inserir, Layout da Página, Fórmulas, Dados, Revisão e Exibir.",
-        "A guia Inserir serve para colocar itens na planilha, como imagens, formas, tabelas e gráficos.",
-        "As cores do texto e do fundo das células ficam na guia Página Inicial, em Cores do Tema.",
-        "Para sair, clique no X no canto da janela. Se houver algo sem salvar, o Excel pergunta se você quer salvar antes."
+        "Para abrir o Excel: Iniciar, digite Excel e clique no programa. Depois escolha Pasta de trabalho em branco.",
+        "No topo fica a Faixa de Opções, com as guias Arquivo, Página Inicial, Inserir, Layout da Página, Fórmulas, Dados, Revisão e Exibir.",
+        "A Caixa de Nome mostra o endereço da célula selecionada (como A1), e a Barra de Fórmulas mostra o que está dentro dela.",
+        "Colunas são identificadas por letras e linhas por números. O encontro dos dois forma o endereço da célula.",
+        "Antes de sair, salve pela guia Arquivo. Para fechar, clique no X; se houver algo sem salvar, o Excel pergunta se quer salvar."
       ],
       "glossario": [
-        { "termo": "Interface", "explicacao": "Tudo o que aparece na tela do programa: menus, botões e a área da planilha." },
-        { "termo": "Faixa de Opções", "explicacao": "A barra no topo do Excel com todos os botões, organizados em guias." },
-        { "termo": "Guia", "explicacao": "Cada aba da Faixa de Opções (Página Inicial, Inserir, Dados...). Cada guia junta ferramentas parecidas." },
-        { "termo": "Microsoft 365", "explicacao": "Assinatura da Microsoft que dá acesso ao Excel, Word, PowerPoint e outros programas." }
+        {
+          "termo": "Faixa de Opções",
+          "explicacao": "Área no topo do Excel onde ficam as guias e as ferramentas."
+        },
+        {
+          "termo": "Caixa de Nome",
+          "explicacao": "Campo que mostra o endereço da célula selecionada."
+        },
+        {
+          "termo": "Barra de Fórmulas",
+          "explicacao": "Local onde você vê ou edita o conteúdo da célula."
+        },
+        {
+          "termo": "Guia Arquivo",
+          "explicacao": "Menu para salvar, abrir, imprimir e fechar arquivos."
+        }
       ]
     },
     {
       "titulo": "Office Online",
       "resumo": [
-        "Existe uma versão gratuita do Excel que funciona direto no navegador, sem instalar nada: o Office Online.",
-        "Para usar, basta criar uma conta Microsoft (pode ser um e-mail Outlook ou Hotmail).",
-        "A conta gratuita vem com 5 GB de espaço no OneDrive para guardar seus arquivos.",
-        "As planilhas ficam salvas na nuvem, então você pode abrir de qualquer computador ou do celular.",
-        "A versão online tem menos recursos que a instalada, mas resolve bem o dia a dia."
+        "O Office Online permite usar Excel, Word e PowerPoint direto pelo navegador, sem instalar nada.",
+        "Para entrar, acesse office.com e faça login com uma conta Microsoft (é gratuita).",
+        "No Excel Online dá para criar planilhas, digitar dados, usar fórmulas simples e formatar células.",
+        "Os arquivos ficam salvos no OneDrive, a nuvem da Microsoft, e o salvamento é automático.",
+        "Você pode compartilhar a planilha com outras pessoas, escolhendo se elas podem só ver ou também editar.",
+        "Em computador de outra pessoa, lembre de sair da conta no fim."
       ],
       "glossario": [
-        { "termo": "Office Online", "explicacao": "Versão gratuita do Excel, Word e PowerPoint que funciona pelo navegador." },
-        { "termo": "Conta Microsoft", "explicacao": "Cadastro gratuito na Microsoft (e-mail e senha) que dá acesso ao Office Online e ao OneDrive." },
-        { "termo": "Nuvem", "explicacao": "Guardar arquivos na internet, em vez de só no computador. Você acessa de qualquer lugar." },
-        { "termo": "OneDrive", "explicacao": "O espaço de arquivos na nuvem da Microsoft. Na conta grátis, são 5 GB." }
+        {
+          "termo": "Office Online",
+          "explicacao": "Versão dos programas da Microsoft que funciona pelo navegador."
+        },
+        {
+          "termo": "Conta Microsoft",
+          "explicacao": "Cadastro gratuito usado para entrar no Office Online, Outlook e OneDrive."
+        },
+        {
+          "termo": "OneDrive",
+          "explicacao": "Espaço da Microsoft na internet onde os arquivos ficam guardados."
+        },
+        {
+          "termo": "Salvamento automático",
+          "explicacao": "Recurso que salva o arquivo sozinho, sem precisar clicar em Salvar."
+        }
       ]
     },
     {
       "titulo": "Criando e Salvando uma Planilha",
       "resumo": [
-        "Para criar uma planilha nova, abra o Excel e escolha Pasta de trabalho em branco.",
-        "Salve logo no começo, em Arquivo > Salvar como, escolhendo a pasta e o nome do arquivo.",
-        "Salvar evita perder o trabalho se o computador desligar ou o programa fechar.",
-        "Depois do primeiro salvamento, use Ctrl + B (Excel em português) para salvar de novo rapidamente.",
-        "Com o arquivo salvo, o Excel guarda as alterações e mostra o arquivo na lista de Recentes ao abrir o programa."
+        "Para criar uma planilha nova, abra o Excel e clique em Pasta de trabalho em branco.",
+        "Digite os primeiros dados e salve logo no começo, para não perder nada.",
+        "Na primeira vez use Arquivo > Salvar como: escolha a pasta, dê um nome ao arquivo e clique em Salvar.",
+        "Depois disso, para salvar as alterações basta clicar em Salvar ou apertar Ctrl + B.",
+        "O formato padrão do Excel é o .xlsx.",
+        "Dê nomes claros aos arquivos (ex.: controle_de_gastos) e guarde em uma pasta fácil de achar."
       ],
       "glossario": [
-        { "termo": "Salvar como", "explicacao": "Salva o arquivo escolhendo o nome, a pasta e o formato. Use na primeira vez." },
-        { "termo": "Recentes", "explicacao": "Lista dos últimos arquivos abertos, que aparece quando você abre o Excel." },
-        { "termo": "Ctrl + B", "explicacao": "Atalho para salvar no Excel em português (no Excel em inglês é Ctrl + S)." }
+        {
+          "termo": "Salvar como",
+          "explicacao": "Salva escolhendo nome, pasta e formato. Use na primeira vez."
+        },
+        {
+          "termo": "Salvar",
+          "explicacao": "Guarda as alterações em um arquivo que já foi salvo antes."
+        },
+        {
+          "termo": "Ctrl + B",
+          "explicacao": "Atalho para salvar no Excel em português."
+        },
+        {
+          "termo": ".xlsx",
+          "explicacao": "Formato padrão dos arquivos do Excel."
+        }
       ]
     },
     {
       "titulo": "Conceito de Planilha Eletrônica e Pasta de Trabalho",
       "resumo": [
-        "Planilha é a página onde você trabalha: digita números, textos e cria gráficos.",
-        "Pasta de trabalho é o arquivo do Excel. Uma pasta de trabalho pode ter várias planilhas dentro.",
+        "Planilha eletrônica é a área de linhas e colunas onde você digita e calcula os dados.",
+        "Pasta de trabalho é o arquivo do Excel. Uma pasta pode ter várias planilhas dentro.",
         "As planilhas aparecem como abas na parte de baixo da tela (Planilha1, Planilha2...).",
-        "Para criar uma planilha nova, clique no sinal de + ao lado das abas.",
-        "Para renomear, clique com o botão direito na aba e escolha Renomear."
+        "Para criar mais uma planilha, clique no botão + ao lado das abas. Para renomear, clique com o botão direito na aba e escolha Renomear.",
+        "Exemplo da aula: uma pasta com as abas Janeiro, Fevereiro, Março e Resumo Anual."
       ],
       "glossario": [
-        { "termo": "Planilha eletrônica", "explicacao": "Tabela digital que faz cálculos sozinha, como a do Excel." },
-        { "termo": "Pasta de trabalho", "explicacao": "O arquivo do Excel inteiro, que junta uma ou mais planilhas." },
-        { "termo": "Aba", "explicacao": "A etiqueta com o nome de cada planilha, na parte de baixo da tela." },
-        { "termo": "Célula", "explicacao": "Cada quadradinho da planilha, onde uma linha encontra uma coluna (ex.: A1)." }
+        {
+          "termo": "Planilha eletrônica",
+          "explicacao": "Área em linhas e colunas usada para inserir e trabalhar com dados."
+        },
+        {
+          "termo": "Pasta de trabalho",
+          "explicacao": "O arquivo do Excel, que junta uma ou mais planilhas."
+        },
+        {
+          "termo": "Guia da planilha",
+          "explicacao": "A aba na parte de baixo da tela que abre cada planilha."
+        }
       ]
     },
     {
       "titulo": "Fontes",
       "resumo": [
-        "Fonte é o tipo de letra usado no texto. Ela fica na guia Página Inicial, no grupo Fonte.",
-        "Ali você muda o tipo de letra, o tamanho, a cor e aplica negrito, itálico ou sublinhado.",
-        "Existem fontes gratuitas e fontes pagas; o Excel já vem com várias fontes gratuitas instaladas.",
-        "Use poucas fontes na mesma planilha: uma para títulos e outra para os dados já deixa tudo organizado.",
-        "Negrito (Ctrl + N) é útil para destacar cabeçalhos e totais."
+        "As ferramentas de texto ficam na guia Página Inicial, no grupo Fonte.",
+        "Ali você muda o tipo de letra (Calibri, Arial, Verdana...), o tamanho e a cor.",
+        "Negrito, Itálico e Sublinhado servem para destacar títulos, cabeçalhos e totais.",
+        "Os botões Aumentar Fonte e Diminuir Fonte mudam o tamanho de pouco em pouco.",
+        "Use poucas fontes e cores na mesma planilha para ela ficar com cara profissional e fácil de ler."
       ],
       "glossario": [
-        { "termo": "Fonte", "explicacao": "O estilo das letras, como Arial ou Calibri." },
-        { "termo": "Negrito", "explicacao": "Deixa a letra mais grossa para destacar. Atalho: Ctrl + N." },
-        { "termo": "Itálico", "explicacao": "Deixa a letra inclinada. Atalho: Ctrl + I." },
-        { "termo": "Cabeçalho", "explicacao": "A primeira linha de uma tabela, com o nome de cada coluna." }
+        {
+          "termo": "Fonte",
+          "explicacao": "O estilo das letras dentro da célula."
+        },
+        {
+          "termo": "Grupo Fonte",
+          "explicacao": "Conjunto de botões da Página Inicial que muda a aparência do texto."
+        },
+        {
+          "termo": "Negrito",
+          "explicacao": "Deixa o texto mais grosso, para destacar."
+        },
+        {
+          "termo": "Itálico",
+          "explicacao": "Deixa o texto inclinado para a direita."
+        }
       ]
     },
     {
       "titulo": "Alinhamento",
       "resumo": [
-        "O alinhamento define a posição do texto dentro da célula.",
-        "Na horizontal: à esquerda, centralizado ou à direita. Na vertical: em cima, no meio ou embaixo.",
-        "Também é possível inclinar o texto (orientação), por exemplo no sentido anti-horário.",
-        "Quebrar texto automaticamente faz o texto longo ocupar mais de uma linha dentro da mesma célula.",
-        "Mesclar e centralizar junta várias células em uma só, muito usado em títulos."
+        "Alinhamento é a posição do conteúdo dentro da célula.",
+        "Na horizontal: esquerda, centro ou direita. Na vertical: em cima, no meio ou embaixo.",
+        "Quebrar Texto Automaticamente faz um texto longo ocupar várias linhas dentro da mesma célula.",
+        "Mesclar e Centralizar junta várias células em uma só e centraliza o conteúdo; muito usado em títulos.",
+        "Orientação gira ou inclina o texto, e Recuo dá um espaço entre o texto e a borda da célula."
       ],
       "glossario": [
-        { "termo": "Alinhamento", "explicacao": "Posição do conteúdo dentro da célula (esquerda, centro, direita, cima, meio, baixo)." },
-        { "termo": "Orientação", "explicacao": "Inclina ou gira o texto dentro da célula." },
-        { "termo": "Quebrar texto", "explicacao": "Faz o texto continuar na linha de baixo, dentro da mesma célula." },
-        { "termo": "Mesclar e centralizar", "explicacao": "Junta células selecionadas em uma só e centraliza o conteúdo." }
+        {
+          "termo": "Alinhamento horizontal",
+          "explicacao": "Coloca o conteúdo à esquerda, no centro ou à direita."
+        },
+        {
+          "termo": "Alinhamento vertical",
+          "explicacao": "Coloca o conteúdo em cima, no meio ou embaixo."
+        },
+        {
+          "termo": "Mesclar",
+          "explicacao": "Juntar duas ou mais células em uma célula maior."
+        },
+        {
+          "termo": "Orientação",
+          "explicacao": "Gira ou inclina o texto dentro da célula."
+        }
       ]
     },
     {
       "titulo": "Linhas e colunas",
       "resumo": [
-        "Linha é o conjunto de células na horizontal; ela é identificada por um número (1, 2, 3...).",
-        "Coluna é o conjunto de células na vertical; ela é identificada por uma letra (A, B, C...).",
-        "Cada célula tem um endereço: letra da coluna + número da linha, como B3.",
-        "Para aumentar a largura ou a altura, arraste a borda entre as letras ou números. Dois cliques ajustam ao conteúdo.",
-        "Dá para ajustar várias linhas ou colunas de uma vez: selecione todas e arraste uma delas.",
-        "Clique com o botão direito no cabeçalho para inserir ou excluir linhas e colunas."
+        "Colunas são identificadas por letras (A, B, C...) e linhas por números (1, 2, 3...).",
+        "O encontro de uma linha com uma coluna forma a célula, como A1 ou C3.",
+        "Para mudar a largura ou altura, arraste a divisa entre as letras ou números. Dois cliques fazem o ajuste automático.",
+        "Clique com o botão direito no número da linha ou na letra da coluna para Inserir ou Excluir.",
+        "Ocultar esconde uma linha ou coluna sem apagar os dados; Reexibir mostra de novo."
       ],
       "glossario": [
-        { "termo": "Linha", "explicacao": "Fileira de células na horizontal, numerada (1, 2, 3...)." },
-        { "termo": "Coluna", "explicacao": "Fileira de células na vertical, identificada por letras (A, B, C...)." },
-        { "termo": "Endereço da célula", "explicacao": "O nome da célula, formado pela coluna e pela linha. Ex.: C5." },
-        { "termo": "Autoajuste", "explicacao": "Dois cliques na borda da coluna ajustam a largura ao maior conteúdo." }
+        {
+          "termo": "Linha",
+          "explicacao": "Sequência horizontal de células, identificada por números."
+        },
+        {
+          "termo": "Coluna",
+          "explicacao": "Sequência vertical de células, identificada por letras."
+        },
+        {
+          "termo": "Ocultar",
+          "explicacao": "Esconder uma linha ou coluna sem apagar o que tem nela."
+        },
+        {
+          "termo": "Ajuste automático",
+          "explicacao": "Adapta a largura ou altura ao tamanho do conteúdo."
+        }
       ]
     },
     {
       "titulo": "Formato das Células e Tipos de Dados",
       "resumo": [
-        "O formato diz como o Excel mostra o que está na célula: número, moeda, data, porcentagem, texto etc.",
-        "Os formatos Moeda e Contábil transformam números em dinheiro (R$).",
-        "Data abreviada mostra 02/03/2022; Data completa mostra quarta-feira, 2 de março de 2022.",
-        "Porcentagem multiplica o valor por 100 e coloca o símbolo %.",
-        "Os formatos ficam na guia Página Inicial, no grupo Número, ou com o botão direito > Formatar células."
+        "Cada célula pode guardar tipos diferentes de dados: texto, número, moeda, data, hora e porcentagem.",
+        "O formato muda só a forma como o valor aparece, não o valor em si (1500 pode aparecer como R$ 1.500,00).",
+        "Os formatos ficam na guia Página Inicial, grupo Número, ou com botão direito > Formatar Células.",
+        "Os botões de casas decimais aumentam ou diminuem os números depois da vírgula.",
+        "Códigos, CPF e telefone devem ficar como texto, para o Excel não apagar zeros do começo.",
+        "O Pincel de Formatação copia a aparência de uma célula para outra."
       ],
       "glossario": [
-        { "termo": "Tipo de dado", "explicacao": "O que a célula guarda: número, texto, data, hora, moeda..." },
-        { "termo": "Moeda", "explicacao": "Formato que mostra o número como dinheiro, com R$ colado ao valor." },
-        { "termo": "Contábil", "explicacao": "Também mostra dinheiro, mas alinha o R$ na esquerda da célula, como em relatórios." },
-        { "termo": "Formatar células", "explicacao": "Janela com todas as opções de formato da célula (número, alinhamento, borda, cor)." }
+        {
+          "termo": "Formato da célula",
+          "explicacao": "Configuração que define como o conteúdo aparece."
+        },
+        {
+          "termo": "Geral",
+          "explicacao": "Formato padrão: o Excel tenta descobrir sozinho o tipo de dado."
+        },
+        {
+          "termo": "Casas decimais",
+          "explicacao": "Números que aparecem depois da vírgula."
+        },
+        {
+          "termo": "Pincel de Formatação",
+          "explicacao": "Copia a formatação de uma célula para outra."
+        }
       ]
     },
     {
       "titulo": "Operadores Matemáticos e Cálculos Básicos",
       "resumo": [
-        "Todo cálculo no Excel começa com o sinal de igual (=).",
-        "Os operadores são: + soma, - subtração, * multiplicação, / divisão e ^ potência.",
-        "Exemplos: =8+2 dá 10; =10/2 dá 5; =10*(5-4) dá 10.",
-        "Assim como na matemática, multiplicação e divisão são feitas antes da soma e da subtração.",
-        "Use parênteses para escolher o que é calculado primeiro."
+        "Toda fórmula começa com o sinal de igual (=).",
+        "Operadores: + soma, - subtração, * multiplicação, / divisão, % porcentagem e ^ potência.",
+        "Exemplos: =10+5, =10*5, =100*10% (dá 10).",
+        "Use o endereço das células na conta, como =B2*C2. Assim o resultado muda sozinho quando o valor muda.",
+        "Os parênteses definem o que é calculado primeiro: =(A1+B1)/2.",
+        "Arraste a alça de preenchimento para copiar a fórmula para as linhas de baixo."
       ],
       "glossario": [
-        { "termo": "Operador", "explicacao": "Símbolo que indica a conta: + - * / ^." },
-        { "termo": "Asterisco (*)", "explicacao": "Símbolo de multiplicação no Excel." },
-        { "termo": "Barra (/)", "explicacao": "Símbolo de divisão no Excel." },
-        { "termo": "Ordem das operações", "explicacao": "Primeiro parênteses, depois potência, depois multiplicação e divisão, por fim soma e subtração." }
+        {
+          "termo": "Operador matemático",
+          "explicacao": "Símbolo que indica a conta: + - * / % ^."
+        },
+        {
+          "termo": "Referência de célula",
+          "explicacao": "O endereço da célula usado na fórmula, como B2."
+        },
+        {
+          "termo": "Parênteses",
+          "explicacao": "Controlam a ordem em que a conta é feita."
+        },
+        {
+          "termo": "Alça de preenchimento",
+          "explicacao": "Quadradinho no canto da célula; arraste para copiar a fórmula."
+        }
       ]
     },
     {
       "titulo": "Inserção de Imagens",
       "resumo": [
-        "Para colocar uma imagem do computador: guia Inserir > Imagens > Este dispositivo.",
-        "Para buscar uma imagem na internet: Inserir > Imagens > Imagens online.",
-        "Ao clicar na imagem aparece a guia Formatar (Formato da Imagem), com as ferramentas de edição.",
-        "Em Correções você ajusta brilho e contraste; também dá para recortar e colocar bordas.",
-        "Arraste os cantos da imagem para mudar o tamanho sem deformar."
+        "Imagens deixam a planilha mais clara: logotipos, fotos de produtos, ilustrações e mapas.",
+        "Para inserir: guia Inserir > Imagens > Este Dispositivo, e escolha o arquivo.",
+        "Arraste para mover; use as alças dos cantos para mudar o tamanho sem deformar; a seta curva gira a imagem.",
+        "Ao clicar na imagem aparece a guia Formato da Imagem, com Correções (brilho e contraste), estilos, bordas e Recortar.",
+        "Para excluir, clique na imagem e aperte Delete."
       ],
       "glossario": [
-        { "termo": "Inserir", "explicacao": "Guia onde ficam imagens, formas, ícones, tabelas e gráficos." },
-        { "termo": "Formatar (imagem)", "explicacao": "Guia que aparece ao clicar na imagem, com as ferramentas de edição dela." },
-        { "termo": "Correções", "explicacao": "Ferramenta para ajustar brilho, contraste e nitidez da imagem." },
-        { "termo": "Recortar", "explicacao": "Corta as bordas da imagem para mostrar só a parte que interessa." }
+        {
+          "termo": "Formato da Imagem",
+          "explicacao": "Guia que aparece ao clicar na imagem, com as ferramentas de edição."
+        },
+        {
+          "termo": "Alças de redimensionamento",
+          "explicacao": "Quadradinhos em volta da imagem que mudam o tamanho."
+        },
+        {
+          "termo": "Recortar",
+          "explicacao": "Remove partes da imagem que você não quer mostrar."
+        },
+        {
+          "termo": "Estilos de Imagem",
+          "explicacao": "Efeitos prontos, como moldura e sombra."
+        }
       ]
     },
     {
       "titulo": "Trabalhando com Formas e Ícones",
       "resumo": [
-        "Formas (setas, retângulos, círculos) ficam em Inserir > Formas.",
-        "Para desenhar, clique na forma, depois clique e arraste na planilha até o tamanho desejado.",
-        "Depois de desenhada, a forma pode mudar de cor, contorno e espessura, e receber texto.",
-        "Ícones prontos ficam em Inserir > Ícones, disponível a partir do Excel 2019 (e no Microsoft 365).",
-        "Formas e ícones ajudam a deixar relatórios e painéis mais fáceis de entender."
+        "Formas (setas, retângulos, balões) e ícones deixam a planilha mais fácil de entender.",
+        "Para inserir: guia Inserir > Formas ou Inserir > Ícones. Clique e arraste na planilha para desenhar a forma.",
+        "Dá para escrever dentro da forma e mudar a cor de preenchimento, o contorno e os efeitos.",
+        "Use Alinhar para organizar vários objetos e Agrupar para mover todos juntos.",
+        "Use com equilíbrio: poucos elementos bem colocados deixam relatórios e painéis mais profissionais."
       ],
       "glossario": [
-        { "termo": "Forma", "explicacao": "Desenho pronto (seta, caixa, círculo) que você coloca por cima da planilha." },
-        { "termo": "Ícone", "explicacao": "Pequeno símbolo pronto (telefone, pessoa, carrinho) para ilustrar a planilha." },
-        { "termo": "Contorno", "explicacao": "A linha em volta da forma. Pode mudar de cor e de espessura." }
+        {
+          "termo": "Forma",
+          "explicacao": "Desenho pronto, como retângulo, seta ou balão."
+        },
+        {
+          "termo": "Ícone",
+          "explicacao": "Imagem simples que representa uma ideia ou ação."
+        },
+        {
+          "termo": "Contorno da Forma",
+          "explicacao": "A borda em volta da forma."
+        },
+        {
+          "termo": "Agrupar",
+          "explicacao": "Juntar objetos para mover ou formatar todos de uma vez."
+        }
       ]
     },
     {
       "titulo": "Formatos de arquivo – Salvar como e Impressão",
       "resumo": [
-        "Para salvar em uma pasta específica: Arquivo > Salvar como > escolha a pasta.",
-        "O formato padrão do Excel (desde a versão 2007) é o .xlsx.",
-        "Salvar em PDF é mais seguro quando você quer enviar sem que a pessoa altere os dados.",
-        "Para a impressão ou o PDF mostrarem as linhas da tabela, aplique Bordas nas células.",
-        "Em Arquivo > Imprimir você escolhe a orientação (Retrato ou Paisagem) e vê como vai ficar antes de imprimir."
+        "Use Arquivo > Salvar como para escolher o nome, a pasta e o formato do arquivo.",
+        ".xlsx é o formato para continuar editando; PDF é para enviar ou imprimir sem alterações; .xls é para versões antigas.",
+        "Em Arquivo > Imprimir você escolhe impressora, orientação (Retrato ou Paisagem), margens e tamanho do papel.",
+        "A Escala ajusta o conteúdo para caber na página, evitando colunas cortadas.",
+        "Área de Impressão imprime só a parte selecionada; Quebra de Página define onde cada página termina.",
+        "Coloque Bordas nas células para as linhas da tabela aparecerem no papel ou no PDF."
       ],
       "glossario": [
-        { "termo": ".xlsx", "explicacao": "O formato normal de arquivo do Excel." },
-        { "termo": "PDF", "explicacao": "Formato de documento para ler e imprimir, difícil de alterar. Bom para enviar relatórios." },
-        { "termo": "Bordas", "explicacao": "Linhas desenhadas em volta das células, que aparecem na impressão." },
-        { "termo": "Paisagem", "explicacao": "Página deitada, mais larga que alta. Boa para tabelas com muitas colunas." }
+        {
+          "termo": "PDF",
+          "explicacao": "Formato que mantém a aparência original. Bom para enviar e imprimir."
+        },
+        {
+          "termo": "Orientação Paisagem",
+          "explicacao": "Página deitada (horizontal), boa para tabelas largas."
+        },
+        {
+          "termo": "Escala",
+          "explicacao": "Aumenta ou diminui o conteúdo para caber na página."
+        },
+        {
+          "termo": "Área de Impressão",
+          "explicacao": "A parte da planilha escolhida para imprimir."
+        }
       ]
     },
     {
       "titulo": "Exercício prático com operadores matemáticos",
       "resumo": [
-        "Nesta aula você monta uma tabela e faz contas usando os endereços das células.",
-        "Exemplo: para somar F12 com G12, digite =F12+G12.",
-        "Usar o endereço em vez do número faz o resultado mudar sozinho quando o valor da célula muda.",
-        "Use Mesclar e centralizar para criar o título da tabela.",
-        "Tab vai para a célula da direita depois de digitar; Enter vai para a de baixo. Ctrl + Z desfaz o último passo."
+        "Nesta aula você monta uma planilha de vendas e calcula total, desconto e total final.",
+        "Total = quantidade × valor unitário, por exemplo =B2*C2.",
+        "O desconto e o total final usam subtração e porcentagem.",
+        "Escreva a fórmula na primeira linha e arraste a alça de preenchimento para as outras.",
+        "Formate os valores como Moeda e os descontos como Porcentagem.",
+        "Erros comuns: esquecer o =, usar x em vez de * e selecionar a célula errada."
       ],
       "glossario": [
-        { "termo": "Referência de célula", "explicacao": "Usar o endereço (como F12) dentro da conta, em vez do número." },
-        { "termo": "Tab", "explicacao": "Tecla que confirma o que você digitou e pula para a célula da direita." },
-        { "termo": "Ctrl + Z", "explicacao": "Desfaz a última ação." }
+        {
+          "termo": "Total",
+          "explicacao": "Resultado da quantidade multiplicada pelo valor unitário."
+        },
+        {
+          "termo": "Desconto",
+          "explicacao": "Valor tirado do total da venda."
+        },
+        {
+          "termo": "Asterisco (*)",
+          "explicacao": "Símbolo de multiplicação no Excel. A letra x não funciona."
+        }
       ]
     },
     {
       "titulo": "Movimentação do Cursor pelo Teclado",
       "resumo": [
-        "As setas do teclado movem a seleção uma célula por vez.",
-        "Ctrl + seta pula direto para o fim (ou começo) dos dados naquela direção.",
-        "Shift + seta seleciona várias células a partir de onde você está.",
-        "Ctrl + Shift + seta seleciona tudo até o fim dos dados de uma vez.",
-        "Clique em uma célula, segure Shift e clique em outra para selecionar todo o intervalo entre elas.",
-        "Ctrl + Home volta para a célula A1."
+        "O cursor é a célula ativa: mostra em qual célula você está trabalhando.",
+        "As setas movem uma célula por vez. Enter vai para baixo e Tab vai para a direita.",
+        "Home leva ao início da linha; Ctrl + Home leva direto para a célula A1.",
+        "Ctrl + End leva à última célula usada da planilha.",
+        "Page Up e Page Down sobem e descem a tela de uma vez.",
+        "Ctrl + setas pulam até o fim da área preenchida, ótimo em tabelas grandes."
       ],
       "glossario": [
-        { "termo": "Cursor", "explicacao": "A marcação que mostra qual célula está selecionada." },
-        { "termo": "Intervalo", "explicacao": "Um grupo de células seguidas, como A1:A10 (de A1 até A10)." },
-        { "termo": "Atalho", "explicacao": "Combinação de teclas que faz uma ação mais rápido que pelo mouse." }
+        {
+          "termo": "Célula ativa",
+          "explicacao": "A célula selecionada no momento."
+        },
+        {
+          "termo": "Tab",
+          "explicacao": "Confirma a digitação e vai para a célula da direita."
+        },
+        {
+          "termo": "Ctrl + Home",
+          "explicacao": "Vai direto para a célula A1."
+        },
+        {
+          "termo": "Ctrl + End",
+          "explicacao": "Vai para a última célula usada da planilha."
+        }
       ]
     },
     {
       "titulo": "Copiando, recortando, colando dados",
       "resumo": [
-        "Ctrl + C copia, Ctrl + X recorta e Ctrl + V cola.",
-        "Copiar mantém o conteúdo no lugar de origem; recortar tira de lá e leva para o novo lugar.",
-        "Colar especial permite escolher o que colar: só valores, só fórmulas, só a formatação.",
-        "Quando a célula copiada tem fórmula e você quer só o resultado, use Colar valores.",
-        "Para levar a própria fórmula para outra célula, use Colar fórmulas."
+        "Copiar (Ctrl + C) mantém o conteúdo no lugar e cria uma cópia em outro.",
+        "Recortar (Ctrl + X) tira o conteúdo de um lugar para levar a outro.",
+        "Colar (Ctrl + V) coloca o conteúdo onde você escolher.",
+        "Colar Especial deixa escolher o que colar: tudo, só valores, só fórmulas ou só a formatação.",
+        "Use Colar Valores quando quiser só o resultado de uma fórmula. Colou no lugar errado? Ctrl + Z."
       ],
       "glossario": [
-        { "termo": "Recortar", "explicacao": "Tira o conteúdo da célula para colar em outro lugar. Atalho: Ctrl + X." },
-        { "termo": "Colar valores", "explicacao": "Cola só o resultado da conta, sem a fórmula." },
-        { "termo": "Colar especial", "explicacao": "Menu com as opções de colagem (valores, fórmulas, formatação...)." },
-        { "termo": "Área de transferência", "explicacao": "Memória temporária onde fica o que você copiou ou recortou." }
+        {
+          "termo": "Recortar",
+          "explicacao": "Mover o conteúdo de uma célula para outra."
+        },
+        {
+          "termo": "Área de Transferência",
+          "explicacao": "Lugar temporário onde fica o que você copiou ou recortou."
+        },
+        {
+          "termo": "Colar Especial",
+          "explicacao": "Permite escolher o tipo de colagem."
+        },
+        {
+          "termo": "Intervalo",
+          "explicacao": "Conjunto de células selecionadas."
+        }
       ]
     },
     {
       "titulo": "Distribuindo dados na planilha",
       "resumo": [
-        "Para criar uma sequência (1, 2, 3...), digite 1 e 2, selecione as duas e arraste a alça para baixo.",
-        "A alça de preenchimento é o quadradinho no canto inferior direito da célula selecionada.",
-        "A alça também completa dias da semana, meses e datas automaticamente.",
-        "Ctrl + D copia o conteúdo da célula de cima para as células selecionadas abaixo.",
-        "Arrastar uma fórmula pela alça copia a fórmula ajustando os endereços para cada linha."
+        "Distribuir dados é organizar as informações em linhas e colunas de forma lógica.",
+        "Cada tipo de informação fica em uma coluna própria, com título claro na primeira linha.",
+        "Preencha um registro por linha, em sequência, sem deixar linhas vazias no meio.",
+        "O AutoPreenchimento completa sequências: digite 1 e 2, selecione e arraste a alça para baixo.",
+        "Para transformar em tabela: selecione os dados, Inserir > Tabela e marque Minha tabela tem cabeçalhos."
       ],
       "glossario": [
-        { "termo": "Alça de preenchimento", "explicacao": "Quadradinho no canto da célula; arraste para copiar ou continuar uma sequência." },
-        { "termo": "Sequência", "explicacao": "Lista que segue um padrão, como 1, 2, 3 ou jan, fev, mar." },
-        { "termo": "Ctrl + D", "explicacao": "Preenche para baixo, repetindo o conteúdo da primeira célula selecionada." }
+        {
+          "termo": "Cabeçalho",
+          "explicacao": "Título que identifica o conteúdo de cada coluna."
+        },
+        {
+          "termo": "AutoPreenchimento",
+          "explicacao": "Recurso que completa sequências sozinho."
+        },
+        {
+          "termo": "Tabela",
+          "explicacao": "Recurso que organiza os dados com filtros, estilos e estrutura própria."
+        },
+        {
+          "termo": "AutoAjuste",
+          "explicacao": "Ajusta a largura da coluna ao conteúdo."
+        }
       ]
     },
     {
       "titulo": "Criando Planilhas com Tipos de Dados Variados",
       "resumo": [
-        "Uma mesma tabela pode ter textos, números, datas e valores em dinheiro, cada um com seu formato.",
-        "Média na mão: some as células e divida pela quantidade. Ex.: =(A2+A3+A4)/3.",
-        "Ao arrastar uma fórmula, os endereços mudam sozinhos (referência relativa).",
-        "O símbolo $ trava a célula na fórmula, para ela não mudar ao arrastar. Ex.: $B$1.",
-        "Use referência travada para valores fixos, como uma taxa ou porcentagem usada em todas as linhas."
+        "Uma mesma planilha pode ter texto, número, data, hora, moeda, porcentagem e fórmula ao mesmo tempo.",
+        "Texto serve para identificar (nomes, cidades); número é usado em cálculos.",
+        "Datas e horas servem para agenda e controle de ponto; moeda para valores em R$.",
+        "Porcentagem é usada em descontos, juros e comissões.",
+        "Formate cada coluna com o tipo certo para os cálculos, filtros e gráficos funcionarem sem erro."
       ],
       "glossario": [
-        { "termo": "Referência relativa", "explicacao": "Endereço que muda ao copiar a fórmula (A1 vira A2, A3...)." },
-        { "termo": "Referência absoluta", "explicacao": "Endereço travado com $ (como $A$1), que não muda ao copiar." },
-        { "termo": "$ (cifrão)", "explicacao": "Na fórmula, trava a coluna, a linha ou as duas. Atalho: F4." }
+        {
+          "termo": "Data",
+          "explicacao": "Informação que representa um dia específico."
+        },
+        {
+          "termo": "Hora",
+          "explicacao": "Registro de um horário."
+        },
+        {
+          "termo": "Formatação",
+          "explicacao": "Muda a aparência dos dados sem mudar o conteúdo."
+        },
+        {
+          "termo": "Fórmula",
+          "explicacao": "Conta que começa com = e calcula sozinha."
+        }
       ]
     },
     {
       "titulo": "Criando Fórmulas no Excel: Fórmulas Conceito",
       "resumo": [
-        "Fórmula é uma equação que faz o Excel calcular algo e mostrar o resultado na célula.",
-        "Toda fórmula começa com =.",
-        "Uma fórmula pode ter funções (como SOMA), operadores (+ - * /), referências (A1) e valores fixos (10).",
-        "A célula mostra o resultado; a fórmula aparece na Barra de Fórmulas, acima das colunas.",
-        "Se um valor usado na fórmula mudar, o resultado é recalculado na hora."
+        "Fórmulas fazem os cálculos automaticamente: somar, subtrair, multiplicar e dividir.",
+        "Toda fórmula começa com o sinal de igual (=).",
+        "Use os endereços das células na fórmula, como =B2*C2, em vez de digitar os números.",
+        "Quando um valor muda, o resultado da fórmula se atualiza sozinho.",
+        "A célula mostra o resultado; a fórmula aparece na Barra de Fórmulas, onde também dá para editar."
       ],
       "glossario": [
-        { "termo": "Fórmula", "explicacao": "Conta escrita na célula, começando com =." },
-        { "termo": "Função", "explicacao": "Fórmula pronta do Excel com nome, como SOMA, MÉDIA ou SE." },
-        { "termo": "Barra de Fórmulas", "explicacao": "Faixa acima da planilha que mostra o conteúdo real da célula selecionada." },
-        { "termo": "Constante", "explicacao": "Um valor fixo escrito direto na fórmula, como o 10 em =A1*10." }
+        {
+          "termo": "Fórmula",
+          "explicacao": "Comando usado para fazer cálculos no Excel."
+        },
+        {
+          "termo": "Sinal de igual",
+          "explicacao": "O símbolo = que começa toda fórmula."
+        },
+        {
+          "termo": "Barra de Fórmulas",
+          "explicacao": "Mostra e permite editar a fórmula da célula selecionada."
+        },
+        {
+          "termo": "Resultado",
+          "explicacao": "O valor que aparece depois que o Excel calcula a fórmula."
+        }
       ]
     },
     {
       "titulo": "Fórmulas Básicas I",
       "resumo": [
-        "=SOMA(A1:A10) soma todos os valores do intervalo.",
-        "=MÉDIA(A1:A10) calcula a média dos valores.",
-        "=MÁXIMO(A1:A10) mostra o maior valor; =MÍNIMO(A1:A10) mostra o menor.",
-        "Os dois-pontos (:) indicam um intervalo: A1:A10 é de A1 até A10.",
-        "No Excel em português, os argumentos das funções são separados por ponto e vírgula (;)."
+        "Nesta aula você pratica as quatro operações: adição, subtração, multiplicação e divisão.",
+        "Dá para montar a fórmula digitando os endereços ou clicando nas células com o mouse.",
+        "Exemplos: soma =A2+B2; desconto =A2-B2; total =A2*B2; valor da parcela =A2/B2.",
+        "Mude um valor e veja o resultado mudar sozinho: é o cálculo automático.",
+        "Confira sempre na Barra de Fórmulas se a fórmula está usando as células certas."
       ],
       "glossario": [
-        { "termo": "SOMA", "explicacao": "Função que soma os valores das células indicadas." },
-        { "termo": "MÉDIA", "explicacao": "Função que soma os valores e divide pela quantidade." },
-        { "termo": "MÁXIMO / MÍNIMO", "explicacao": "Funções que mostram o maior e o menor valor de um intervalo." },
-        { "termo": "Argumento", "explicacao": "O que vai dentro dos parênteses da função, como o intervalo A1:A10." }
+        {
+          "termo": "Adição",
+          "explicacao": "Soma, feita com o sinal +."
+        },
+        {
+          "termo": "Divisão",
+          "explicacao": "Feita com a barra /. Ex.: valor total dividido pelo número de parcelas."
+        },
+        {
+          "termo": "Cálculo automático",
+          "explicacao": "O Excel refaz a conta sempre que um valor usado muda."
+        }
       ]
     },
     {
       "titulo": "Exercício com Fórmulas Básicas I",
       "resumo": [
-        "Nesta aula você aplica SOMA, MÉDIA, MÁXIMO e MÍNIMO em uma tabela de exemplo.",
-        "Escreva a fórmula na primeira linha e arraste para as outras, sem digitar de novo.",
-        "SOMA faz a adição de todas as células selecionadas; MÉDIA mostra o valor médio.",
-        "Confira o resultado selecionando as células: a barra de status, embaixo da tela, mostra soma e média.",
-        "Com fórmulas você evita erros de conta e ganha tempo quando os dados mudam."
+        "Nesta aula você monta uma planilha de vendas completa: produto, quantidade, valor unitário, total, desconto e valor final.",
+        "Total = quantidade × valor unitário (ex.: =B2*C2).",
+        "Valor final = total - desconto (ex.: =D2-E2).",
+        "Escreva a fórmula uma vez e copie para as outras linhas.",
+        "Altere uma quantidade e confira se o total e o valor final mudam sozinhos."
       ],
       "glossario": [
-        { "termo": "Barra de status", "explicacao": "Faixa embaixo da tela que mostra soma, média e contagem das células selecionadas." },
-        { "termo": "Total", "explicacao": "Resultado da soma de uma coluna ou linha, geralmente no fim da tabela." }
+        {
+          "termo": "Valor Final",
+          "explicacao": "Resultado depois de tirar o desconto do total."
+        },
+        {
+          "termo": "Referência de célula",
+          "explicacao": "Endereço da célula usado na fórmula, como C5."
+        },
+        {
+          "termo": "Cálculo automático",
+          "explicacao": "Atualização sozinha dos resultados quando um dado muda."
+        }
       ]
     },
     {
       "titulo": "Exercício com operadores matemáticos II",
       "resumo": [
-        "Nesta aula você calcula metas e comissões de vendas.",
-        "Diferença para a meta: =venda do mês - meta do mês.",
-        "Para calcular porcentagem, multiplique: =valor * porcentagem (ex.: =B2*5%).",
-        "Comissão: =valor de referência * porcentagem da comissão.",
-        "Formate os resultados como Moeda e as taxas como Porcentagem para facilitar a leitura."
+        "Nesta aula você combina vários operadores na mesma fórmula.",
+        "Exemplo: =(B2*C2)-D2 calcula o total e já tira o desconto.",
+        "Os parênteses dizem ao Excel o que calcular primeiro.",
+        "Valor por unidade: divida o valor final pela quantidade (ex.: =F2/B2).",
+        "Média simples de duas notas: =(A2+B2)/2."
       ],
       "glossario": [
-        { "termo": "Meta", "explicacao": "O valor que se espera alcançar em um período, como vendas do mês." },
-        { "termo": "Comissão", "explicacao": "Valor pago ao vendedor, calculado como uma porcentagem das vendas." },
-        { "termo": "Porcentagem (%)", "explicacao": "Parte de 100. No Excel, 5% é o mesmo que 0,05." }
+        {
+          "termo": "Agrupamento",
+          "explicacao": "Usar parênteses para juntar partes da conta que vêm primeiro."
+        },
+        {
+          "termo": "Total Bruto",
+          "explicacao": "Valor antes de qualquer desconto."
+        },
+        {
+          "termo": "Média",
+          "explicacao": "Soma dos valores dividida pela quantidade de valores."
+        }
       ]
     },
     {
       "titulo": "Desfazer Conteúdos",
       "resumo": [
-        "Desfazer volta a última ação: atalho Ctrl + Z.",
-        "Refazer repete o que foi desfeito: atalho Ctrl + Y.",
-        "O Excel guarda um histórico das últimas ações, então dá para desfazer vários passos seguidos.",
-        "Os botões de desfazer e refazer também ficam no topo da janela, perto do botão de salvar.",
-        "Depois de fechar o arquivo, o histórico de desfazer é perdido."
+        "Desfazer cancela a última ação: digitação errada, dado apagado sem querer ou formatação errada.",
+        "Atalho: Ctrl + Z. Apertando várias vezes, você volta vários passos.",
+        "O botão Desfazer (seta para a esquerda) fica no topo da tela, na Barra de Ferramentas de Acesso Rápido.",
+        "Refazer (Ctrl + Y) aplica de novo o que foi desfeito.",
+        "Depois de fechar o arquivo, não dá mais para desfazer as ações antigas."
       ],
       "glossario": [
-        { "termo": "Desfazer", "explicacao": "Volta a planilha como estava antes da última ação. Atalho: Ctrl + Z." },
-        { "termo": "Refazer", "explicacao": "Aplica de novo o que você desfez. Atalho: Ctrl + Y." },
-        { "termo": "Histórico", "explicacao": "Lista das últimas ações feitas, usada pelo Desfazer." }
+        {
+          "termo": "Desfazer",
+          "explicacao": "Comando que cancela a última ação."
+        },
+        {
+          "termo": "Ctrl + Z",
+          "explicacao": "Atalho para desfazer."
+        },
+        {
+          "termo": "Barra de Ferramentas de Acesso Rápido",
+          "explicacao": "Área no topo com Salvar, Desfazer e Refazer."
+        }
       ]
     },
     {
       "titulo": "Classificação",
       "resumo": [
-        "Classificar é colocar os dados em ordem: alfabética, do menor para o maior, por data etc.",
-        "A a Z (crescente) e Z a A (decrescente) ficam em Página Inicial > Classificar e Filtrar, ou na guia Dados.",
-        "Selecione uma célula da coluna que quer ordenar antes de classificar.",
-        "Se o Excel perguntar, escolha Expandir a seleção para que o resto de cada linha acompanhe.",
-        "Classificação personalizada permite ordenar por mais de uma coluna (ex.: setor e depois nome)."
+        "Classificar é colocar os dados em ordem: alfabética, numérica ou por data.",
+        "Fica na guia Dados, grupo Classificar e Filtrar.",
+        "A até Z ordena do menor para o maior; Z até A, do maior para o menor.",
+        "O Excel reorganiza a linha inteira, então os dados de cada pessoa ou produto continuam juntos.",
+        "Classificação personalizada usa mais de um critério (ex.: por cidade e depois por nome)."
       ],
       "glossario": [
-        { "termo": "Classificar", "explicacao": "Ordenar os dados de uma coluna." },
-        { "termo": "Crescente (A a Z)", "explicacao": "Do menor para o maior, ou em ordem alfabética." },
-        { "termo": "Decrescente (Z a A)", "explicacao": "Do maior para o menor, ou alfabética invertida." },
-        { "termo": "Expandir a seleção", "explicacao": "Faz as outras colunas acompanharem a ordenação, sem misturar os dados das linhas." }
+        {
+          "termo": "Ordem crescente",
+          "explicacao": "Do menor para o maior, ou de A até Z."
+        },
+        {
+          "termo": "Ordem decrescente",
+          "explicacao": "Do maior para o menor, ou de Z até A."
+        },
+        {
+          "termo": "Critério",
+          "explicacao": "A coluna escolhida para ordenar a tabela."
+        },
+        {
+          "termo": "Nível de classificação",
+          "explicacao": "Cada critério extra usado para ordenar."
+        }
       ]
     },
     {
       "titulo": "Conectando planilhas",
       "resumo": [
-        "Dá para usar o valor de uma planilha em outra do mesmo arquivo.",
-        "O formato é =NomeDaPlanilha!Célula. Ex.: =Dados!C6 traz o valor da célula C6 da planilha Dados.",
-        "Também funciona clicando: digite =, vá até a outra aba, clique na célula e aperte Enter.",
-        "Se o valor mudar na planilha de origem, ele muda também onde foi ligado.",
-        "=MÁXIMO(intervalo) mostra o maior valor de uma coluna, inclusive de outra planilha."
+        "Conectar planilhas é usar dados de uma aba em outra, sem digitar de novo.",
+        "A fórmula usa o nome da aba, um ponto de exclamação e a célula. Ex.: =Vendas!B2.",
+        "Também funciona com funções: =SOMA(Vendas!B2:B4).",
+        "Quando o valor muda na aba de origem, ele muda também onde está conectado.",
+        "Erros comuns: nome da aba errado, esquecer o ! e excluir ou renomear a aba de origem."
       ],
       "glossario": [
-        { "termo": "! (exclamação)", "explicacao": "Separa o nome da planilha do endereço da célula, como em Dados!C6." },
-        { "termo": "Vínculo", "explicacao": "Ligação entre células de planilhas diferentes. Atualiza sozinho." },
-        { "termo": "Planilha de origem", "explicacao": "A planilha de onde o dado está vindo." }
+        {
+          "termo": "Planilha de origem",
+          "explicacao": "Onde estão os dados originais."
+        },
+        {
+          "termo": "Planilha de destino",
+          "explicacao": "A que recebe os dados conectados."
+        },
+        {
+          "termo": "! (exclamação)",
+          "explicacao": "Separa o nome da aba do endereço da célula, como em Vendas!B2."
+        }
       ]
     },
     {
       "titulo": "Filtro",
       "resumo": [
-        "O Filtro mostra só as linhas que interessam e esconde o resto, sem apagar nada.",
-        "Fica na guia Dados e tem o ícone de um funil.",
-        "Ao ligar, aparece uma setinha no cabeçalho de cada coluna.",
-        "Clique na setinha e marque só os itens que quer ver (ex.: só o setor Vendas).",
-        "Para mostrar tudo de novo, use Limpar filtro."
+        "O Filtro mostra só as linhas que atendem a um critério e esconde as outras, sem apagar nada.",
+        "Para ligar: clique na tabela e vá em Dados > Filtro (ícone de funil).",
+        "Aparece uma setinha em cada cabeçalho; clique nela e marque só os itens que quer ver.",
+        "Filtros de Número (maior que, menor que...) e Filtros de Texto ajudam em buscas mais específicas.",
+        "Para mostrar tudo de novo, use Limpar Filtro."
       ],
       "glossario": [
-        { "termo": "Filtro", "explicacao": "Ferramenta que esconde temporariamente as linhas que você não quer ver." },
-        { "termo": "Funil", "explicacao": "Ícone do Filtro. Aparece também na coluna que está filtrada." },
-        { "termo": "Limpar filtro", "explicacao": "Volta a mostrar todas as linhas." }
+        {
+          "termo": "Filtro",
+          "explicacao": "Mostra só os dados que atendem a um critério."
+        },
+        {
+          "termo": "Critério",
+          "explicacao": "A condição que decide quais linhas aparecem."
+        },
+        {
+          "termo": "Limpar Filtro",
+          "explicacao": "Remove o filtro e mostra todas as linhas."
+        },
+        {
+          "termo": "Dados ocultos",
+          "explicacao": "Linhas escondidas temporariamente pelo filtro."
+        }
       ]
     },
     {
       "titulo": "Formatação Condicional",
       "resumo": [
-        "A formatação condicional muda a aparência da célula conforme o valor dela.",
-        "Ela facilita realçar certos valores, como notas abaixo da média ou contas vencidas.",
-        "Pode mudar a cor da fonte, a cor do fundo ou aplicar ícones e barras.",
-        "Fica na guia Página Inicial > Formatação Condicional.",
-        "Se o valor mudar, a cor muda sozinha."
+        "A Formatação Condicional destaca células sozinha, conforme regras que você define.",
+        "Serve para achar rápido valores altos ou baixos, atrasos, metas batidas e repetidos.",
+        "Fica em Página Inicial > Formatação Condicional.",
+        "Realçar Regras das Células destaca valores maiores, menores ou iguais a um número.",
+        "Barras de Dados e Escalas de Cor mostram visualmente o tamanho de cada valor.",
+        "Para tirar: Formatação Condicional > Limpar Regras."
       ],
       "glossario": [
-        { "termo": "Formatação condicional", "explicacao": "Cor ou destaque que aparece sozinho quando a célula atende a uma condição." },
-        { "termo": "Condição", "explicacao": "A regra que decide se a célula será destacada, como \"maior que 100\"." },
-        { "termo": "Realçar", "explicacao": "Destacar uma célula com cor para chamar atenção." }
+        {
+          "termo": "Formatação Condicional",
+          "explicacao": "Muda a aparência da célula conforme uma condição."
+        },
+        {
+          "termo": "Regra",
+          "explicacao": "O critério que decide quando a cor é aplicada."
+        },
+        {
+          "termo": "Barras de Dados",
+          "explicacao": "Barras dentro da célula, proporcionais ao valor."
+        },
+        {
+          "termo": "Escala de Cores",
+          "explicacao": "Cores diferentes conforme o valor."
+        }
       ]
     },
     {
       "titulo": "Criando Formatação Condicional I",
       "resumo": [
-        "Selecione as células e vá em Página Inicial > Formatação Condicional.",
-        "Realçar Regras das Células: destaca valores maiores, menores, iguais, entre dois valores ou com certo texto.",
-        "Barras de Dados mostram uma barra dentro da célula, proporcional ao valor.",
-        "Escalas de Cor pintam do menor para o maior valor (ex.: vermelho até verde).",
-        "Conjuntos de Ícones colocam setas, sinais ou bolinhas conforme o valor."
+        "Nesta aula você usa regras mais avançadas de Formatação Condicional.",
+        "Valores Duplicados destaca o que aparece mais de uma vez; Valores Exclusivos, o que aparece só uma vez.",
+        "Texto que Contém destaca células com uma palavra específica.",
+        "Conjuntos de Ícones colocam setas, semáforos ou estrelas conforme o valor.",
+        "O Gerenciador de Regras permite ver, editar, reordenar e excluir as regras criadas."
       ],
       "glossario": [
-        { "termo": "Barras de Dados", "explicacao": "Barra colorida dentro da célula; quanto maior o valor, maior a barra." },
-        { "termo": "Escala de Cor", "explicacao": "Pinta as células com tons que mudam do menor para o maior valor." },
-        { "termo": "Conjunto de Ícones", "explicacao": "Setas ou símbolos que indicam se o valor é alto, médio ou baixo." }
+        {
+          "termo": "Valores Duplicados",
+          "explicacao": "Informações que aparecem mais de uma vez."
+        },
+        {
+          "termo": "Conjuntos de Ícones",
+          "explicacao": "Símbolos (setas, semáforos) que representam os valores."
+        },
+        {
+          "termo": "Gerenciador de Regras",
+          "explicacao": "Ferramenta para editar e excluir regras."
+        },
+        {
+          "termo": "Prioridade da Regra",
+          "explicacao": "Ordem em que o Excel aplica as regras."
+        }
       ]
     },
     {
       "titulo": "Criando Formatação Condicional II",
       "resumo": [
-        "Para criar sua própria regra: Página Inicial > Formatação Condicional > Nova Regra.",
-        "Regras de Primeiros/Últimos destacam, por exemplo, os 10 maiores ou menores valores.",
-        "Também é possível destacar valores acima ou abaixo da média.",
-        "Gerenciar Regras mostra todas as regras da planilha para editar ou excluir.",
-        "Para tirar as cores: Formatação Condicional > Limpar Regras."
+        "Agora você cria regras personalizadas com fórmulas: Formatação Condicional > Nova Regra > Usar uma fórmula.",
+        "Exemplo: pintar a linha inteira de quem é do setor Financeiro.",
+        "O $ trava a coluna na fórmula (ex.: $B2), para a regra valer para a linha toda.",
+        "A função E() junta duas condições, como setor Financeiro E salário acima de R$ 5.000.",
+        "Também dá para destacar células vazias.",
+        "No Gerenciador de Regras você define a prioridade e pode usar Parar Se Verdadeiro."
       ],
       "glossario": [
-        { "termo": "Nova Regra", "explicacao": "Cria uma formatação condicional com a condição e as cores que você escolher." },
-        { "termo": "Primeiros/Últimos", "explicacao": "Regra que destaca os maiores ou os menores valores da seleção." },
-        { "termo": "Limpar Regras", "explicacao": "Remove a formatação condicional das células selecionadas ou da planilha inteira." }
+        {
+          "termo": "Regra baseada em fórmula",
+          "explicacao": "Formatação aplicada quando uma fórmula dá verdadeiro."
+        },
+        {
+          "termo": "Referência absoluta",
+          "explicacao": "Endereço travado com $, como $B$2."
+        },
+        {
+          "termo": "Referência mista",
+          "explicacao": "Só a coluna ou só a linha travada, como $B2."
+        },
+        {
+          "termo": "Função E()",
+          "explicacao": "Dá verdadeiro só quando todas as condições são verdadeiras."
+        }
       ]
     },
     {
       "titulo": "Fórmulas Avançadas: Função “SE” - Conceito",
       "resumo": [
-        "A função SE faz um teste e mostra uma resposta se for verdadeiro e outra se for falso.",
-        "Formato: =SE(teste_lógico; valor_se_verdadeiro; valor_se_falso).",
-        "Exemplo: =SE(10<=10;\"correto\";\"falso\") mostra correto, porque 10 é menor ou igual a 10.",
-        "Os testes usam comparações: > maior, < menor, >= maior ou igual, <= menor ou igual, = igual, <> diferente.",
-        "É muito usada para aprovado/reprovado, bateu a meta/não bateu e pago/em aberto."
+        "A função SE faz o Excel tomar uma decisão: se a condição for verdadeira mostra uma coisa, se for falsa mostra outra.",
+        "Estrutura: =SE(teste_lógico; valor_se_verdadeiro; valor_se_falso).",
+        "Exemplo: =SE(B2>=7;\"Aprovado\";\"Reprovado\").",
+        "Comparações: = igual, > maior, < menor, >= maior ou igual, <= menor ou igual, <> diferente.",
+        "Escreva na primeira linha e arraste para copiar para os outros alunos.",
+        "Também dá para montar pelo botão Inserir Função (fx)."
       ],
       "glossario": [
-        { "termo": "SE", "explicacao": "Função que escolhe entre duas respostas conforme um teste dá verdadeiro ou falso." },
-        { "termo": "Teste lógico", "explicacao": "A pergunta da função, como A2>=7." },
-        { "termo": "Verdadeiro / Falso", "explicacao": "Os dois resultados possíveis de um teste lógico." },
-        { "termo": "<>", "explicacao": "Símbolo de \"diferente de\" no Excel." }
+        {
+          "termo": "Teste lógico",
+          "explicacao": "A comparação feita na fórmula, como B2>=7."
+        },
+        {
+          "termo": "Valor se verdadeiro",
+          "explicacao": "O que aparece quando a condição é atendida."
+        },
+        {
+          "termo": "Valor se falso",
+          "explicacao": "O que aparece quando a condição não é atendida."
+        },
+        {
+          "termo": "<>",
+          "explicacao": "Símbolo de \"diferente de\"."
+        }
       ]
     },
     {
       "titulo": "Criando Função “SE”",
       "resumo": [
-        "Nesta aula você escreve a função SE em uma tabela real.",
-        "Exemplo: =SE(B2>=7;\"Aprovado\";\"Reprovado\") olha a nota em B2 e escreve o resultado.",
-        "Em =SE(10>10;\"correto\";\"falso\") o resultado é falso, porque 10 não é maior que 10.",
-        "Depois de escrever na primeira linha, arraste a fórmula para as outras.",
-        "Respostas de texto vão entre aspas; números e endereços de célula não."
+        "A função SE também pode devolver números, não só textos. Ex.: bônus de 100 para quem vendeu 10 ou mais, e 0 para os demais.",
+        "Use referências de células nas fórmulas para elas se ajustarem sozinhas.",
+        "Para verificar célula vazia: =SE(A2=\"\";\"Preencher\";\"OK\").",
+        "Com datas: =SE(A2<HOJE();\"Vencido\";\"No prazo\"). HOJE() traz a data atual.",
+        "Para corrigir uma fórmula, clique na célula e aperte F2, ou edite na Barra de Fórmulas.",
+        "Textos sempre entre aspas; números e datas, sem aspas."
       ],
       "glossario": [
-        { "termo": "Aspas (\"\")", "explicacao": "Marcam um texto dentro da fórmula, como \"Aprovado\"." },
-        { "termo": "Valor se verdadeiro", "explicacao": "O que aparece quando o teste dá certo." },
-        { "termo": "Valor se falso", "explicacao": "O que aparece quando o teste não dá certo." }
+        {
+          "termo": "HOJE()",
+          "explicacao": "Função que mostra a data de hoje automaticamente."
+        },
+        {
+          "termo": "F2",
+          "explicacao": "Tecla que abre a fórmula da célula para editar."
+        },
+        {
+          "termo": "Célula vazia",
+          "explicacao": "Célula sem nenhum conteúdo, representada por \"\" na fórmula."
+        }
       ]
     },
     {
       "titulo": "Exercício com função “SE”",
       "resumo": [
-        "Depois de =SE, abra parênteses para começar o teste.",
-        "Textos começam e terminam com aspas.",
-        "Cada parte da função é separada por ponto e vírgula (;).",
-        "Feche os parênteses no final e aperte Enter.",
-        "Se aparecer erro, confira se não faltou aspas, ponto e vírgula ou parênteses."
+        "Nesta aula você pratica a função SE em situações reais.",
+        "Aprovação: =SE(B2>=7;\"Aprovado\";\"Reprovado\").",
+        "Estoque: =SE(B2<10;\"Repor estoque\";\"Estoque suficiente\").",
+        "Comissão: quem vendeu acima da meta recebe R$ 300; os demais, R$ 0.",
+        "Também há exercícios de frequência (75%), contas a vencer e bônus de funcionários.",
+        "Lembre: parênteses depois do SE, textos entre aspas e partes separadas por ponto e vírgula."
       ],
       "glossario": [
-        { "termo": "Ponto e vírgula (;)", "explicacao": "Separa as partes da função no Excel em português." },
-        { "termo": "Sintaxe", "explicacao": "A forma correta de escrever a função, com sinais e partes na ordem certa." },
-        { "termo": "#NOME?", "explicacao": "Erro que aparece quando o Excel não reconhece algo escrito, como um texto sem aspas." }
+        {
+          "termo": "Condição",
+          "explicacao": "A regra que a função SE vai verificar."
+        },
+        {
+          "termo": "Automação",
+          "explicacao": "Tarefas feitas sozinhas pela planilha, com fórmulas."
+        },
+        {
+          "termo": "Ponto e vírgula (;)",
+          "explicacao": "Separa as partes da função no Excel em português."
+        }
       ]
     },
     {
       "titulo": "Congelar Painéis",
       "resumo": [
-        "Congelar painéis deixa uma parte da planilha sempre visível enquanto você rola o resto.",
-        "Muito usado para manter o cabeçalho na tela em tabelas grandes.",
-        "Fica na guia Exibir > Congelar Painéis.",
+        "Congelar Painéis mantém títulos visíveis enquanto você rola uma planilha grande.",
+        "Fica na guia Exibir, grupo Janela, botão Congelar Painéis.",
         "Congelar Linha Superior trava a linha 1; Congelar Primeira Coluna trava a coluna A.",
-        "Para desfazer: Exibir > Congelar Painéis > Descongelar Painéis."
+        "Para travar linhas e colunas juntas, clique na célula logo abaixo e à direita do que quer travar e use Congelar Painéis.",
+        "Para desfazer: Exibir > Congelar Painéis > Descongelar Painéis.",
+        "Congelar não protege nem altera os dados: só muda a visualização."
       ],
       "glossario": [
-        { "termo": "Congelar Painéis", "explicacao": "Trava linhas ou colunas para elas não sumirem ao rolar a planilha." },
-        { "termo": "Exibir", "explicacao": "Guia com opções de visualização, como congelar painéis e zoom." },
-        { "termo": "Rolar", "explicacao": "Descer ou ir para o lado na planilha com o mouse ou o teclado." }
+        {
+          "termo": "Congelar Painéis",
+          "explicacao": "Mantém linhas ou colunas fixas na tela ao rolar."
+        },
+        {
+          "termo": "Linha Superior",
+          "explicacao": "A primeira linha, normalmente com os títulos das colunas."
+        },
+        {
+          "termo": "Descongelar Painéis",
+          "explicacao": "Remove o congelamento."
+        }
       ]
     },
     {
       "titulo": "Compartilhando e protegendo uma Pasta de Trabalho",
       "resumo": [
-        "Até o Excel 2016, o compartilhamento ficava na guia Revisão > Compartilhar pasta de trabalho.",
-        "Nas versões mais novas, você salva o arquivo na nuvem (OneDrive) e clica em Compartilhar.",
-        "A outra pessoa recebe um link e pode ver ou editar, conforme a permissão que você der.",
-        "Para impedir mudanças: Revisão > Proteger Planilha, com senha opcional.",
-        "Guarde bem a senha: sem ela, não é possível desproteger a planilha."
+        "Compartilhar permite que outras pessoas vejam ou editem o arquivo, por e-mail ou pelo OneDrive.",
+        "No OneDrive você escolhe a permissão: Pode exibir (só ver) ou Pode editar.",
+        "Revisão > Proteger Planilha bloqueia alterações nas células, com senha opcional.",
+        "Proteger Pasta de Trabalho impede incluir, excluir ou renomear abas.",
+        "Também dá para colocar senha para abrir ou para modificar o arquivo (Salvar como > Ferramentas > Opções gerais).",
+        "Anote a senha em lugar seguro: sem ela não dá para desproteger."
       ],
       "glossario": [
-        { "termo": "Compartilhar", "explicacao": "Dar acesso ao arquivo para outras pessoas, geralmente por link." },
-        { "termo": "Proteger Planilha", "explicacao": "Bloqueia alterações nas células. Fica na guia Revisão." },
-        { "termo": "Permissão", "explicacao": "O que a outra pessoa pode fazer: só ver ou também editar." },
-        { "termo": "Revisão", "explicacao": "Guia com ortografia, comentários e proteção da planilha." }
+        {
+          "termo": "Proteger Planilha",
+          "explicacao": "Bloqueia alterações em uma planilha."
+        },
+        {
+          "termo": "Proteger Pasta de Trabalho",
+          "explicacao": "Impede mudanças na estrutura do arquivo (abas)."
+        },
+        {
+          "termo": "Pode exibir",
+          "explicacao": "Permissão só para ver o arquivo."
+        },
+        {
+          "termo": "Pode editar",
+          "explicacao": "Permissão para alterar o arquivo."
+        }
       ]
     },
     {
       "titulo": "Cont. SE",
       "resumo": [
         "CONT.SE conta quantas células de um intervalo atendem a uma condição.",
-        "Formato: =CONT.SE(intervalo; critério).",
-        "Exemplo: =CONT.SE(B2:B30;\"A\") conta quantas células têm a letra A (útil em lista de presença).",
-        "Funciona com números também: =CONT.SE(C2:C30;\">=7\") conta notas de 7 para cima.",
-        "Combine com formatação condicional para colorir presenças e faltas na mesma lista."
+        "Estrutura: =CONT.SE(intervalo; critério). Ex.: =CONT.SE(B2:B30;\"A\") conta as células com a letra A.",
+        "Funciona com números: =CONT.SE(C2:C30;\">=7\") conta as notas de 7 para cima.",
+        "A apostila desta aula também ensina SE dentro de SE (aninhado) para mais de duas respostas: Aprovado, Recuperação ou Reprovado.",
+        "As funções E e OU juntam condições dentro do SE (todas verdadeiras / pelo menos uma verdadeira)."
       ],
       "glossario": [
-        { "termo": "CONT.SE", "explicacao": "Função que conta as células que atendem a uma condição." },
-        { "termo": "Critério", "explicacao": "A condição que a célula precisa atender para ser contada, como \"A\" ou \">=7\"." },
-        { "termo": "Intervalo", "explicacao": "As células onde a função vai procurar, como B2:B30." }
+        {
+          "termo": "CONT.SE",
+          "explicacao": "Conta as células que atendem a uma condição."
+        },
+        {
+          "termo": "Critério",
+          "explicacao": "A condição que a célula precisa atender para ser contada."
+        },
+        {
+          "termo": "SE aninhado",
+          "explicacao": "Uma função SE dentro de outra, para várias respostas."
+        },
+        {
+          "termo": "Função OU",
+          "explicacao": "Dá verdadeiro quando pelo menos uma condição é verdadeira."
+        }
       ]
     },
     {
       "titulo": "Fórmulas Avançadas III Procv - Conceito",
       "resumo": [
-        "PROCV significa procura vertical: procura um valor na primeira coluna de uma tabela e traz uma informação da mesma linha.",
-        "Formato: =PROCV(valor_procurado; tabela; número_da_coluna; FALSO).",
-        "Exemplo: procurar o código do produto e trazer o preço que está na 3ª coluna da tabela.",
-        "O valor procurado precisa estar na primeira coluna da tabela selecionada.",
-        "Use FALSO no final para buscar o valor exato."
+        "PROCV procura uma informação na primeira coluna de uma tabela e traz um dado da mesma linha.",
+        "Exemplo: digitar o código do produto e o Excel mostrar o nome ou o preço.",
+        "Estrutura: =PROCV(valor_procurado; matriz_tabela; núm_índice_coluna; FALSO).",
+        "O número da coluna conta a partir da primeira coluna da tabela selecionada (1, 2, 3...).",
+        "FALSO faz a busca exata. Se o valor não for encontrado, aparece #N/D.",
+        "O valor procurado precisa estar na primeira coluna da tabela."
       ],
       "glossario": [
-        { "termo": "PROCV", "explicacao": "Função que busca um valor em uma tabela e devolve outra informação da mesma linha." },
-        { "termo": "Vertical", "explicacao": "De cima para baixo. O PROCV procura descendo pela primeira coluna." },
-        { "termo": "Número da coluna", "explicacao": "Qual coluna da tabela tem a resposta, contando a partir da primeira (1, 2, 3...)." },
-        { "termo": "FALSO (correspondência exata)", "explicacao": "Faz o PROCV só aceitar o valor idêntico ao procurado." }
+        {
+          "termo": "Valor_procurado",
+          "explicacao": "A informação que você quer achar, como o código."
+        },
+        {
+          "termo": "Matriz_tabela",
+          "explicacao": "O intervalo onde o Excel vai procurar."
+        },
+        {
+          "termo": "Núm_índice_coluna",
+          "explicacao": "Número da coluna de onde vem a resposta."
+        },
+        {
+          "termo": "#N/D",
+          "explicacao": "Erro que aparece quando o valor procurado não é encontrado."
+        }
       ]
     },
     {
       "titulo": "Criação de Planilhas com Procv I",
       "resumo": [
-        "Nesta aula você monta uma tabela de consulta e usa o PROCV para buscar dados nela.",
-        "Comece a fórmula com =PROCV( e clique na célula com o valor que quer procurar.",
-        "Selecione a tabela inteira e trave com $ (F4) para poder arrastar a fórmula sem erro.",
-        "Informe o número da coluna da resposta e termine com FALSO.",
-        "Se aparecer #N/D, o valor procurado não foi encontrado na primeira coluna da tabela."
+        "Nesta aula você monta uma planilha de cadastro de produtos com uma área de consulta.",
+        "Ao digitar o código, o PROCV mostra sozinho o nome, o preço e o estoque do produto.",
+        "Cada informação usa uma fórmula PROCV com um número de coluna diferente (2 para nome, 3 para preço, 4 para estoque).",
+        "Sempre termine com FALSO para a busca ser exata.",
+        "Erros comuns: selecionar a tabela errada, número de coluna errado, código que não existe e mudar a ordem das colunas."
       ],
       "glossario": [
-        { "termo": "Tabela de consulta", "explicacao": "Lista de onde o PROCV tira as respostas, como uma tabela de produtos e preços." },
-        { "termo": "#N/D", "explicacao": "Erro que significa \"não disponível\": o valor procurado não foi encontrado." },
-        { "termo": "F4", "explicacao": "Tecla que coloca os $ no endereço e trava a referência." }
+        {
+          "termo": "Área de consulta",
+          "explicacao": "Parte da planilha onde você digita o código e vê o resultado."
+        },
+        {
+          "termo": "Cadastro",
+          "explicacao": "Tabela com os dados de todos os produtos."
+        },
+        {
+          "termo": "FALSO",
+          "explicacao": "Faz o PROCV aceitar só o valor exato."
+        }
       ]
     },
     {
       "titulo": "Gráficos no Excel",
       "resumo": [
-        "Gráficos mostram os números da tabela em forma de desenho, facilitando comparar valores.",
-        "Selecione os dados (com os títulos) e vá em Inserir > Gráficos.",
-        "Coluna e Barra comparam valores; Linha mostra evolução no tempo; Pizza mostra partes de um todo.",
-        "Existem versões em 3D, como Coluna 3D e Barra 3D.",
-        "Clique no gráfico para mudar título, cores e legenda nas guias de Design e Formatar.",
-        "Lembrete da aula: a média de um intervalo é =MÉDIA(A2:A6)."
+        "Gráficos mostram os números da tabela em forma visual, facilitando comparações.",
+        "Selecione os dados com os títulos e vá em Inserir > Gráfico de Colunas ou Barras > Colunas Agrupadas.",
+        "Colunas comparam valores; linhas mostram evolução no tempo; pizza mostra partes de um total.",
+        "Clique no título do gráfico para escrever o seu.",
+        "Em Design do Gráfico você usa Alterar Tipo de Gráfico e muda o estilo.",
+        "Rótulos de Dados mostram os números em cima das colunas."
       ],
       "glossario": [
-        { "termo": "Gráfico", "explicacao": "Desenho que representa os dados da tabela." },
-        { "termo": "Gráfico de pizza", "explicacao": "Círculo dividido em fatias, cada uma mostrando uma parte do total." },
-        { "termo": "Legenda", "explicacao": "Quadro que explica o que cada cor do gráfico representa." },
-        { "termo": "Eixo", "explicacao": "As linhas de referência do gráfico: horizontal (categorias) e vertical (valores)." }
+        {
+          "termo": "Colunas Agrupadas",
+          "explicacao": "Gráfico que compara valores lado a lado."
+        },
+        {
+          "termo": "Gráfico de Pizza",
+          "explicacao": "Gráfico redondo que mostra partes de um total."
+        },
+        {
+          "termo": "Rótulos de Dados",
+          "explicacao": "Números mostrados direto no gráfico."
+        },
+        {
+          "termo": "Eixo vertical",
+          "explicacao": "Linha lateral do gráfico, onde ficam os valores."
+        }
       ]
     }
   ]
