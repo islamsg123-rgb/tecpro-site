@@ -7,6 +7,14 @@ import { IconeCheck } from "@/components/Icones";
 const CHAVE = "tecpro:aviso-carteirinha";
 const DIAS_ESCONDIDO = 3;
 
+// Google Analytics: quantas vezes o aviso foi visto, clicado (Saiba mais) e fechado.
+type Janela = Window & { gtag?: (...a: unknown[]) => void };
+const evento = (nome: string) => {
+  try {
+    (window as Janela).gtag?.("event", nome);
+  } catch {}
+};
+
 /**
  * Faixa "Em breve: carteirinha de estudante" no topo de Meus cursos.
  * Mostra os 2 requisitos com o que o aluno já cumpriu. "Fechar" esconde por 3 dias neste aparelho.
@@ -16,7 +24,9 @@ export function AvisoCarteirinha({ temCertificado, estudando }: { temCertificado
 
   useEffect(() => {
     const ate = Number(localStorage.getItem(CHAVE) || 0);
-    setVisivel(!ate || Date.now() > ate);
+    const mostrar = !ate || Date.now() > ate;
+    setVisivel(mostrar);
+    if (mostrar) evento("aviso_carteirinha_visto");
   }, []);
 
   if (!visivel) return null;
@@ -24,6 +34,7 @@ export function AvisoCarteirinha({ temCertificado, estudando }: { temCertificado
   const fechar = () => {
     localStorage.setItem(CHAVE, String(Date.now() + DIAS_ESCONDIDO * 86_400_000));
     setVisivel(false);
+    evento("aviso_carteirinha_fechou");
   };
 
   const requisitos = [
@@ -54,7 +65,7 @@ export function AvisoCarteirinha({ temCertificado, estudando }: { temCertificado
           ))}
         </ul>
       </div>
-      <Link href="/carteirinha" className="mt-4 inline-flex items-center rounded-full bg-marca-900 px-6 py-3 text-sm font-bold text-white hover:bg-marca-800">
+      <Link href="/carteirinha" onClick={() => evento("aviso_carteirinha_clicou")} className="mt-4 inline-flex items-center rounded-full bg-marca-900 px-6 py-3 text-sm font-bold text-white hover:bg-marca-800">
         Saiba mais
       </Link>
     </section>
