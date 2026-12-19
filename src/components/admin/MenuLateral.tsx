@@ -80,6 +80,7 @@ export const MENU: Item[] = [
       { rotulo: "Suporte", href: "/admin/mensagens" },
       { rotulo: "Lembretes de estudo", href: "/admin/lembretes", secao: "alunos" },
       { rotulo: "E-mails do certificado", href: "/admin/mensagens/emails" },
+      { rotulo: "WhatsApp do certificado", href: "/admin/mensagens/whatsapp" },
     ],
   },
   {
