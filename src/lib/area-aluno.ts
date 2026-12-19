@@ -45,7 +45,7 @@ async function montar(email: string, curso: Curso): Promise<CursoDoAluno> {
 }
 
 /** IDs dos cursos do aluno, consultados na Escola Avançada (fonte oficial das matrículas). */
-async function idsDosCursos(email: string): Promise<string[]> {
+export async function idsDosCursos(email: string): Promise<string[]> {
   const aluno = await obterAluno(email);
   if (!aluno) return [];
   const [ids, removidos] = await Promise.all([idsNaEscola(aluno.eaUsuarioId), cursosRemovidos(email)]);

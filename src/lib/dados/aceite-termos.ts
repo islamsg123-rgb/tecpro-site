@@ -20,6 +20,8 @@ export interface AceiteTermos {
   em: string;
   ip: string | null;
   navegador: string | null;
+  /** Matrícula com 1 toque: o aluno já tinha aceitado esta versão antes e não marcou a caixinha de novo. */
+  reaproveitado?: boolean;
 }
 
 const PREFIXO = "aceite-termos:";

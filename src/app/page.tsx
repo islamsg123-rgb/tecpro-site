@@ -7,6 +7,7 @@ import { CartaoCurso } from "@/components/CartaoCurso";
 import { Duvidas } from "@/components/Duvidas";
 import { numerosDaVitrine, obterConfigLoja } from "@/lib/dados";
 import { AREAS } from "@/lib/areas";
+import { idsCursosMaisProcurados } from "@/lib/dados/mais-procurados";
 import { listarDepoimentos } from "@/lib/dados/painel";
 import {
   IconeBusca, IconeCadeado, IconeCategoria, IconeCelular, IconeCertificado, IconeChapeu,
@@ -14,29 +15,38 @@ import {
 } from "@/components/Icones";
 
 const passos = [
-  { icone: IconeCarrinho, titulo: "Escolha seu curso", texto: "Veja o conteúdo completo, a carga horária e o que você vai aprender antes de comprar." },
-  { icone: IconePix, titulo: "Pague como preferir", texto: "Pix, boleto ou cartão de crédito em ambiente seguro. O acesso é liberado após a confirmação." },
+  { icone: IconeCarrinho, titulo: "Escolha seu curso", texto: "Veja as aulas, a carga horária e o que você vai aprender. Temos cursos grátis e cursos pagos." },
+  { icone: IconePix, titulo: "Faça sua matrícula", texto: "No curso grátis, é só nome, e-mail e WhatsApp, em menos de 1 minuto. No pago, Pix, boleto ou cartão em ambiente seguro." },
   { icone: IconePlay, titulo: "Estude e conclua", texto: "Assista às aulas no celular ou no computador, no seu ritmo, e acompanhe seu progresso." },
   { icone: IconeCertificado, titulo: "Receba o certificado", texto: "Ao concluir o curso, emita seu certificado direto na área do aluno." },
 ];
 
 const perguntas = [
-  { p: "Como recebo o acesso ao curso?", r: "Assim que o pagamento é confirmado, você recebe por e-mail os dados de acesso à área do aluno. No Pix e no cartão, isso costuma levar poucos minutos." },
+  { p: "Os cursos grátis são grátis mesmo?", r: "Sim. Nos cursos marcados como grátis, a matrícula e todas as aulas não custam nada. Ao concluir, você tem a opção de emitir o certificado na área do aluno." },
+  { p: "Como recebo o acesso ao curso?", r: "No curso grátis, o acesso é liberado na hora, assim que você faz a matrícula. No curso pago, assim que o pagamento é confirmado (no Pix e no cartão, costuma levar poucos minutos). Os dados de acesso também chegam por e-mail." },
   { p: "Por quanto tempo posso assistir às aulas?", r: "Você estuda no seu ritmo, nos horários que preferir. O prazo de acesso aparece na página de cada curso." },
   { p: "O curso tem certificado?", r: "Sim. Ao concluir todas as aulas, você emite o certificado de conclusão na área do aluno." },
   { p: "Posso estudar pelo celular?", r: "Pode. A plataforma funciona no celular, tablet e computador, com qualquer navegador." },
-  { p: "Quais as formas de pagamento?", r: "Pix, boleto bancário e cartão de crédito." },
+  { p: "Quais as formas de pagamento dos cursos pagos?", r: "Pix, boleto bancário e cartão de crédito." },
 ];
 
 export default async function Inicio() {
-  const [cursos, loja, { lista: depoimentos }, numeros] = await Promise.all([
+  const [cursos, loja, { lista: depoimentos }, numeros, procurados] = await Promise.all([
     getCursosPublicos(),
     obterConfigLoja(),
     listarDepoimentos(true).catch(() => ({ lista: [] })),
     numerosDaVitrine(),
+    idsCursosMaisProcurados().catch(() => [] as string[]),
   ]);
-  const destaques = cursos.slice(0, 6);
-  const gratuitos = cursos.filter((c) => c.gratuito);
+  // "Mais procurados" de verdade: cursos com mais matrículas nos últimos 14 dias (os marcados como destaque no painel vêm antes).
+  const posicao = new Map(procurados.map((id, i) => [id, i]));
+  const porProcura = [...cursos].sort((a, b) =>
+    (a.destaque === b.destaque ? 0 : a.destaque ? -1 : 1) || (posicao.get(a.id) ?? 1e6) - (posicao.get(b.id) ?? 1e6));
+  const destaques = porProcura.slice(0, 6);
+  const idsDestaques = new Set(destaques.map((c) => c.id));
+  // A faixa "Cursos gratuitos" mostra outros cursos (sem repetir os mais procurados).
+  const gratuitos = porProcura.filter((c) => c.gratuito);
+  const gratuitosFaixa = gratuitos.filter((c) => !idsDestaques.has(c.id));
   const pagos = cursos.filter((c) => !c.gratuito);
   const areas = AREAS.map((a) => ({ area: a, qtd: cursos.filter((c) => c.area === a).length })).filter((a) => a.qtd > 0);
   // Números de verdade, contados no banco. Só aparecem quando já são expressivos.
@@ -57,16 +67,33 @@ export default async function Inicio() {
         <div className="relative mx-auto grid max-w-7xl gap-14 px-4 pb-24 pt-16 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:pt-24">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-semibold text-slate-200">
-              <IconeChapeu className="h-4 w-4 text-laranja-500" /> Cursos online com certificado
+              <IconeChapeu className="h-4 w-4 text-laranja-500" /> {gratuitos.length > 0 ? `${gratuitos.length} cursos grátis para começar hoje` : "Cursos online com certificado"}
             </span>
-            <h1 className="mt-6 text-4xl font-extrabold leading-[1.08] sm:text-5xl lg:text-6xl">
-              Aprenda hoje a profissão que vai <span className="text-laranja-500">mudar seu amanhã</span>
-            </h1>
+            {gratuitos.length > 0 ? (
+              <h1 className="mt-6 text-4xl font-extrabold leading-[1.08] sm:text-5xl lg:text-6xl">
+                Cursos online <span className="text-laranja-500">grátis</span> para aprender uma nova profissão
+              </h1>
+            ) : (
+              <h1 className="mt-6 text-4xl font-extrabold leading-[1.08] sm:text-5xl lg:text-6xl">
+                Aprenda hoje a profissão que vai <span className="text-laranja-500">mudar seu amanhã</span>
+              </h1>
+            )}
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-300">
-              Cursos práticos e diretos ao ponto, para você estudar no seu ritmo, de onde estiver, e sair com certificado.
+              {gratuitos.length > 0
+                ? "Faça a matrícula em menos de 1 minuto e comece hoje mesmo, pelo celular ou computador, no seu ritmo."
+                : "Cursos práticos e diretos ao ponto, para você estudar no seu ritmo, de onde estiver, e sair com certificado."}
             </p>
 
-            <form action="/cursos" className="mt-9 flex max-w-xl items-center gap-2 rounded-full bg-white p-2 shadow-2xl shadow-black/30">
+            {gratuitos.length > 0 && (
+              <Link
+                href="/cursos?tipo=gratuitos"
+                className="mt-8 inline-flex items-center gap-2 rounded-full bg-laranja-500 px-8 py-4 text-lg font-bold text-marca-900 shadow-xl shadow-laranja-500/30 transition hover:bg-laranja-400"
+              >
+                Ver cursos grátis <IconeSeta className="h-5 w-5" />
+              </Link>
+            )}
+
+            <form action="/cursos" className="mt-6 flex max-w-xl items-center gap-2 rounded-full bg-white p-2 shadow-2xl shadow-black/30">
               <IconeBusca className="ml-3 h-5 w-5 shrink-0 text-slate-400" />
               <input
                 name="busca"
@@ -81,7 +108,7 @@ export default async function Inicio() {
             </form>
 
             <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-300">
-              {["Acesso 24h", "Certificado de conclusão"].map((t) => (
+              {(gratuitos.length > 0 ? ["Matrícula em 1 minuto", "Aulas no celular", "Acesso 24h"] : ["Acesso 24h", "Certificado de conclusão"]).map((t) => (
                 <span key={t} className="flex items-center gap-2">
                   <IconeCheck className="h-5 w-5 text-laranja-500" /> {t}
                 </span>
@@ -177,7 +204,7 @@ export default async function Inicio() {
       <VitrineCursos
         titulo="Cursos gratuitos"
         subtitulo="Comece agora mesmo: é só fazer seu cadastro."
-        cursos={gratuitos.slice(0, 6)}
+        cursos={gratuitosFaixa.slice(0, 6)}
         link="/cursos?tipo=gratuitos"
         textoLink="Ver todos os gratuitos"
         fundoBranco

@@ -1,7 +1,12 @@
+import type { Curso } from "@/lib/types";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { precoDoCurso, getCursoPublicoPorSlug } from "@/lib/cursos";
+import { precoDoCurso, getCursoPublicoPorSlug, getCursosPublicos } from "@/lib/cursos";
+import { dadosMatriculaRapida } from "@/lib/matricula-rapida";
+import { idsCursosMaisProcurados } from "@/lib/dados/mais-procurados";
+import { cursosQueCombinam } from "@/lib/cursos-que-combinam";
+import { idsDosCursos } from "@/lib/area-aluno";
 import { opcoesParcelas } from "@/lib/config-loja";
 import { infoCheckout } from "@/lib/pagamentos";
 import { CapaCurso } from "@/components/CapaCurso";
@@ -25,6 +30,10 @@ export default async function Checkout({ params }: Props) {
   const registro = logado ? await obterAluno(logado.email).catch(() => null) : null;
   const pagamento = gratis ? null : await infoCheckout();
   const extras = registro ? await dadosExtrasAluno(registro.email ?? logado!.email).catch(() => null) : null;
+  // Aluno logado com cadastro completo e Termos já aceitos: matrícula grátis com 1 toque, sem formulário.
+  const rapida = gratis && logado ? await dadosMatriculaRapida() : null;
+  // Depois da matrícula grátis: até 3 cursos grátis da mesma área para matricular também, com 1 toque.
+  const sugestoes = gratis ? await sugestoesDepoisDaMatricula(curso, logado?.email ?? null) : [];
 
   return (
     <div className="bg-[#f3f6fb]">
@@ -32,10 +41,19 @@ export default async function Checkout({ params }: Props) {
         <Link href={`/cursos/${curso.slug}`} className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-marca-900">
           <IconeChevron className="h-4 w-4 rotate-90" /> Voltar para o curso
         </Link>
-        <h1 className="mt-4 text-3xl font-extrabold text-marca-900 sm:text-4xl">Finalizar matrícula</h1>
-        <p className="mt-2 flex items-center gap-2 text-sm text-slate-500">
-          <IconeCadeado className="h-4 w-4 text-green-600" /> Ambiente seguro. Seus dados são protegidos.
-        </p>
+        {gratis ? (
+          <>
+            <h1 className="mt-4 text-3xl font-extrabold text-marca-900 sm:text-4xl">Falta pouco para começar</h1>
+            <p className="mt-2 text-slate-600">{rapida ? "É só confirmar e o curso já fica liberado." : "Só nome, e-mail e WhatsApp. O curso é liberado na hora."}</p>
+          </>
+        ) : (
+          <>
+            <h1 className="mt-4 text-3xl font-extrabold text-marca-900 sm:text-4xl">Finalizar matrícula</h1>
+            <p className="mt-2 flex items-center gap-2 text-sm text-slate-500">
+              <IconeCadeado className="h-4 w-4 text-green-600" /> Ambiente seguro. Seus dados são protegidos.
+            </p>
+          </>
+        )}
 
         {pagamento?.emTeste && (
           <div className="mt-6 rounded-2xl border border-laranja-500/40 bg-laranja-300/20 p-4 text-sm text-marca-900">
@@ -53,7 +71,7 @@ export default async function Checkout({ params }: Props) {
 
         <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px] lg:items-start">
           {gratis ? (
-            <FormularioGratis cursoId={curso.id} emailInicial={logado?.email} nomeInicial={registro?.nome ?? undefined} cidadeInicial={extras?.cidade ?? undefined} estadoInicial={extras?.estado ?? undefined} cpfInicial={extras?.cpf ?? undefined} telefoneInicial={extras?.telefone ?? undefined} />
+            <FormularioGratis cursoId={curso.id} rapida={rapida ? { nome: rapida.nome, email: rapida.email } : null} sugestoes={sugestoes} emailInicial={logado?.email} nomeInicial={registro?.nome ?? undefined} cidadeInicial={extras?.cidade ?? undefined} estadoInicial={extras?.estado ?? undefined} cpfInicial={extras?.cpf ?? undefined} telefoneInicial={extras?.telefone ?? undefined} />
           ) : (
             <FormularioCheckout pagamento={pagamento!} cursoId={curso.id} precoCentavos={curso.precoCentavos} parcelas={opcoesParcelas(curso.precoCentavos)} />
           )}
@@ -80,7 +98,7 @@ export default async function Checkout({ params }: Props) {
               </ul>
             </div>
             <div className="mx-5 mb-5 mt-1 flex items-center justify-between border-t border-slate-100 pt-4 lg:mx-6 lg:mb-6 lg:mt-6 lg:pt-5">
-              <span className="font-semibold text-slate-600">Total</span>
+              <span className="font-semibold text-slate-600">{gratis ? "Matrícula" : "Total"}</span>
               {gratis ? <span className="font-display text-2xl font-extrabold text-marca-900">{precoDoCurso(curso)}</span> : <TotalResumo valorCentavos={curso.precoCentavos} />}
             </div>
           </aside>
@@ -88,4 +106,19 @@ export default async function Checkout({ params }: Props) {
       </div>
     </div>
   );
+}
+
+/** Cursos grátis para sugerir depois da matrícula: mesma área primeiro, depois os mais procurados. Nunca um que o aluno já tem. */
+async function sugestoesDepoisDaMatricula(curso: Curso, email: string | null): Promise<Curso[]> {
+  try {
+    const [todos, procurados, meus] = await Promise.all([
+      getCursosPublicos(),
+      idsCursosMaisProcurados().catch(() => [] as string[]),
+      email ? idsDosCursos(email).catch(() => [] as string[]) : Promise.resolve([] as string[]),
+    ]);
+    const jaTem = new Set(meus);
+    return cursosQueCombinam([curso], todos.filter((c) => c.gratuito && !jaTem.has(c.id)), procurados, 3);
+  } catch {
+    return [];
+  }
 }

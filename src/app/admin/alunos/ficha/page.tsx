@@ -508,7 +508,7 @@ export default async function Ficha({ searchParams }: Props) {
             <li key={`${a.cursoId}|${a.versao}|${a.onde}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
               <span>
                 <strong className="text-marca-900">{nomeCurso(a.cursoId)}</strong>
-                <span className="text-slate-500"> · {a.onde === "matricula-gratis" ? "matrícula grátis" : a.onde === "compra-curso" ? "compra do curso" : "compra do certificado"} · termos de {versaoPorExtenso(a.versao)}</span>
+                <span className="text-slate-500"> · {a.onde === "matricula-gratis" ? "matrícula grátis" : a.onde === "compra-curso" ? "compra do curso" : "compra do certificado"} · termos de {versaoPorExtenso(a.versao)}{a.reaproveitado ? " · 1 toque (aceite anterior)" : ""}</span>
               </span>
               <span className="text-xs text-slate-500">{dataHoraBR(a.em)}{a.ip ? ` · IP ${a.ip}` : ""}</span>
             </li>
