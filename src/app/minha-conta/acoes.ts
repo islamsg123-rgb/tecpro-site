@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { cursoDoAluno, cursosDoAluno, exigirAluno } from "@/lib/area-aluno";
-import { definirAulaConcluida, marcarEtapa, obterAluno, usarCredito } from "@/lib/dados";
+import { definirAulaConcluida, marcarEtapa, obterAluno, obterConfigLoja, usarCredito } from "@/lib/dados";
 import { registrarPesquisa } from "@/lib/dados/painel";
 import { PCT_MINIMO_VIDEO, situacaoDaAula } from "@/lib/regras-aula";
 import { emitirCertificado, limparNome, situacaoCertificado } from "@/lib/certificados";
@@ -173,6 +173,7 @@ export async function guardarAnotacao(slug: string, aulaId: string, texto: strin
 export async function quererCarteirinha(): Promise<boolean> {
   try {
     const aluno = await exigirAluno();
+    if ((await obterConfigLoja())?.carteirinhaLigada === false) return false;
     const [registro, cursos, certificados] = await Promise.all([
       obterAluno(aluno.email).catch(() => null),
       cursosDoAluno(aluno.email).catch(() => []),

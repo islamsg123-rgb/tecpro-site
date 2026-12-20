@@ -124,6 +124,7 @@ export default async function Configuracoes({ searchParams }: Props) {
           <div className="mt-5 space-y-3">
             <Chave nome="pesquisaNasAulas" ligado={loja.pesquisaNasAulas} titulo="Botão de pesquisa de satisfação nas aulas" texto="O aluno pode, se quiser, dar uma nota e deixar um comentário. As respostas aparecem em Vendas > Pesquisa de satisfação." />
             <Chave nome="mostrarDepoimentos" ligado={loja.mostrarDepoimentos} titulo="Depoimentos na página inicial" texto="Mostra os depoimentos ativos cadastrados em Loja virtual > Depoimentos." />
+            <Chave nome="carteirinhaLigada" ligado={loja.carteirinhaLigada !== false} titulo="Carteirinha de estudante" texto="Faixa e botão “Quero a minha” em Meus cursos, página Carteirinha e item do menu. Desligada, tudo some do site." />
           </div>
           <label className="mt-5 block">
             <span className="text-sm font-semibold text-marca-900">Código do Google Analytics</span>

@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { LogoComParceiro } from "./LogoComParceiro";
 import { MenuCelular } from "./MenuCelular";
+import { obterConfigLoja } from "@/lib/dados";
 
 // Cada item abre a sua própria página (antes eram âncoras da página inicial, que fora dela caíam no topo da loja).
-const links = [
+const todosLinks = [
   { href: "/cursos", rotulo: "Cursos" },
   { href: "/como-funciona", rotulo: "Como funciona" },
   { href: "/certificado", rotulo: "Certificado" },
@@ -11,7 +12,10 @@ const links = [
   { href: "/carteirinha", rotulo: "Carteirinha", selo: "Em breve" },
 ];
 
-export function Cabecalho() {
+export async function Cabecalho() {
+  // Carteirinha desligada em Configurações da loja: o item some do menu.
+  const loja = await obterConfigLoja().catch(() => null);
+  const links = loja?.carteirinhaLigada === false ? todosLinks.filter((l) => l.href !== "/carteirinha") : todosLinks;
   return (
     <header className="sticky top-0 z-30 border-b border-white/10 bg-marca-900/95 backdrop-blur-md">
       <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-6 px-4 sm:px-6">

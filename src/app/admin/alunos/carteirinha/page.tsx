@@ -3,6 +3,7 @@ import Link from "next/link";
 import { exigirAdmin } from "@/lib/admin";
 import { listarPreLista } from "@/lib/carteirinha";
 import { certificadosEmitidos } from "@/lib/dados/online";
+import { obterConfigLoja } from "@/lib/dados";
 import { AvisoSql, dataCurta, Numero, Titulo, Vazio } from "@/components/admin/Blocos";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
 
@@ -21,7 +22,7 @@ async function comCertificado(emails: string[]): Promise<Set<string>> {
 
 export default async function PreListaCarteirinha() {
   await exigirAdmin("alunos");
-  const { lista, tabelaFaltando } = await listarPreLista();
+  const [{ lista, tabelaFaltando }, loja] = await Promise.all([listarPreLista(), obterConfigLoja()]);
   const certificado = await comCertificado(lista.map((p) => p.email));
   const temCert = (p: (typeof lista)[number]) => p.tinhaCertificado || certificado.has(p.email);
   const hoje = new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
@@ -31,6 +32,11 @@ export default async function PreListaCarteirinha() {
   return (
     <>
       <Titulo>Carteirinha (pré-lista)</Titulo>
+      {loja.carteirinhaLigada === false && (
+        <p className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
+          A carteirinha está <strong>desligada</strong> no site. Ligue em <Link href="/admin/configuracoes#site" className="font-semibold text-marca-700 underline">Configurações da loja</Link>.
+        </p>
+      )}
       {tabelaFaltando && <AvisoSql arquivo="0022_carteirinha_interesse.sql" />}
       <div className="grid gap-4 sm:grid-cols-3">
         <Numero rotulo="Na pré-lista" valor={String(lista.length)} dica="Alunos que tocaram em “Quero a minha carteirinha” em Meus cursos." />

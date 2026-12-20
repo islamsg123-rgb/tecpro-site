@@ -14,6 +14,7 @@ import { CartaoCurso } from "@/components/CartaoCurso";
 import { getCursosPublicos } from "@/lib/cursos";
 import { idsCursosMaisProcurados } from "@/lib/dados/mais-procurados";
 import { cursosQueCombinam } from "@/lib/cursos-que-combinam";
+import { obterConfigLoja } from "@/lib/dados";
 
 export const metadata: Metadata = { title: "Meus cursos", robots: { index: false } };
 
@@ -31,9 +32,11 @@ export default async function MeusCursos() {
   );
   const areaPrincipal = combinam[0]?.area;
   // Faixa "Carteirinha em breve": mostra o que o aluno já cumpre dos 2 requisitos.
-  const temCertificado = (await certificadosEmitidos([aluno.email]).catch(() => new Set<string>())).size > 0;
+  // Desligada em Configurações da loja: a faixa não aparece.
+  const carteirinhaLigada = (await obterConfigLoja().catch(() => null))?.carteirinhaLigada !== false;
+  const temCertificado = carteirinhaLigada && (await certificadosEmitidos([aluno.email]).catch(() => new Set<string>())).size > 0;
   const estudando = cursos.some((c) => c.pct < 100);
-  const naPreLista = await estaNaPreLista(aluno.email).catch(() => false);
+  const naPreLista = carteirinhaLigada && (await estaNaPreLista(aluno.email).catch(() => false));
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
@@ -86,7 +89,7 @@ export default async function MeusCursos() {
             </Link>
           )}
           {/* Fica depois do "Continuar aula" para não empurrar o botão principal para baixo. */}
-          <AvisoCarteirinha temCertificado={temCertificado} estudando={estudando} naPreLista={naPreLista} />
+          {carteirinhaLigada && <AvisoCarteirinha temCertificado={temCertificado} estudando={estudando} naPreLista={naPreLista} />}
 
           <h2 className="mt-12 text-xl font-bold text-marca-900">Todos os meus cursos</h2>
           <div className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
