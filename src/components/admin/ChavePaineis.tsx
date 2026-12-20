@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ChaveDeslizante } from "@/components/animacoes/ChaveDeslizante";
 import { menuDaPessoa, areaDoCaminho, temDuasAreas, type Area, type Contadores, type Secao } from "./MenuLateral";
 
 /** Chave no topo do painel: [ Gestão | Financeiro ]. Só aparece para quem tem acesso às duas áreas. */
@@ -23,8 +24,9 @@ export function ChavePaineis({ secoes, contadores = {} }: { secoes: Secao[]; con
       <Link
         href={inicio(a)}
         aria-current={area === a ? "page" : undefined}
+        data-ativo={area === a ? "1" : undefined}
         className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-bold transition-colors sm:px-5 ${
-          area === a ? (a === "financeiro" ? "bg-emerald-500 text-white shadow-sm" : "bg-laranja-500 text-marca-900 shadow-sm") : "text-slate-500 hover:text-marca-900"
+          area === a ? (a === "financeiro" ? "text-white" : "text-marca-900") : "text-slate-500 hover:text-marca-900"
         }`}
       >
         {rotulo}
@@ -34,9 +36,11 @@ export function ChavePaineis({ secoes, contadores = {} }: { secoes: Secao[]; con
   };
 
   return (
-    <nav aria-label="Trocar de painel" className="inline-flex rounded-full border border-slate-200 bg-white p-1 shadow-sm">
-      {botao("gestao", "Gestão")}
-      {botao("financeiro", "Financeiro")}
+    <nav aria-label="Trocar de painel" className="inline-flex rounded-full border border-slate-200 bg-white shadow-sm">
+      <ChaveDeslizante className="flex p-1" corAtiva={`shadow-sm ${area === "financeiro" ? "bg-emerald-500" : "bg-laranja-500"}`}>
+        {botao("gestao", "Gestão")}
+        {botao("financeiro", "Financeiro")}
+      </ChaveDeslizante>
     </nav>
   );
 }
