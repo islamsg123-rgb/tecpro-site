@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
-import { cursoDoAluno, exigirAluno } from "@/lib/area-aluno";
+import { cursoDoAluno, cursosDoAluno, exigirAluno } from "@/lib/area-aluno";
 import { definirAulaConcluida, marcarEtapa, obterAluno, usarCredito } from "@/lib/dados";
 import { registrarPesquisa } from "@/lib/dados/painel";
 import { PCT_MINIMO_VIDEO, situacaoDaAula } from "@/lib/regras-aula";
@@ -10,6 +10,8 @@ import { emitirCertificado, limparNome, situacaoCertificado } from "@/lib/certif
 import { corrigir, type EstadoProva } from "@/lib/provas";
 import { certificadoLiberado } from "@/lib/lembrete-certificado";
 import { salvarAnotacao } from "@/lib/anotacoes";
+import { entrarNaPreLista } from "@/lib/carteirinha";
+import { certificadosEmitidos } from "@/lib/dados/online";
 
 /** Aula pelo id, só se estiver liberada (as anteriores concluídas). */
 async function aulaLiberada(slug: string, aulaId: string) {
@@ -163,6 +165,30 @@ export async function guardarAnotacao(slug: string, aulaId: string, texto: strin
   } catch (e) {
     unstable_rethrow(e);
     console.error("anotacao", e);
+    return false;
+  }
+}
+
+/** Botão "Quero a minha" da carteirinha: coloca o aluno na pré-lista (com o que ele já cumpre hoje). */
+export async function quererCarteirinha(): Promise<boolean> {
+  try {
+    const aluno = await exigirAluno();
+    const [registro, cursos, certificados] = await Promise.all([
+      obterAluno(aluno.email).catch(() => null),
+      cursosDoAluno(aluno.email).catch(() => []),
+      certificadosEmitidos([aluno.email.trim().toLowerCase()]).catch(() => new Set<string>()),
+    ]);
+    await entrarNaPreLista({
+      email: aluno.email,
+      nome: registro?.nome ?? null,
+      tinhaCertificado: certificados.size > 0,
+      estavaEstudando: cursos.some((c) => c.pct < 100),
+    });
+    revalidatePath("/minha-conta");
+    return true;
+  } catch (e) {
+    unstable_rethrow(e);
+    console.error("carteirinha", e);
     return false;
   }
 }
