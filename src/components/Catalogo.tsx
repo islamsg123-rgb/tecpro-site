@@ -6,6 +6,7 @@ import { CartaoCurso } from "./CartaoCurso";
 import { MaisProcurados } from "./MaisProcurados";
 import { IconeBusca, IconeCategoria } from "./Icones";
 import { AREAS } from "@/lib/areas";
+import { ChaveDeslizante } from "./animacoes/ChaveDeslizante";
 
 function normalizar(t: string) {
   return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -79,7 +80,7 @@ export function Catalogo({
         </select>
       </div>
 
-      <div className="mt-5 inline-flex rounded-full bg-white p-1 ring-1 ring-slate-200" role="group" aria-label="Tipo de curso">
+      <ChaveDeslizante className="mt-5 inline-flex rounded-full bg-white p-1 ring-1 ring-slate-200" corAtiva="bg-laranja-500" role="group" aria-label="Tipo de curso">
         {[
           ["todos", "Todos"],
           ["gratuitos", "Gratuitos"],
@@ -89,15 +90,16 @@ export function Catalogo({
             key={v}
             type="button"
             aria-pressed={tipo === v}
+            data-ativo={tipo === v ? "1" : undefined}
             onClick={() => setTipo(v)}
             className={`rounded-full px-5 py-2 text-sm font-bold transition ${
-              tipo === v ? "bg-laranja-500 text-marca-900" : "text-slate-600 hover:text-marca-900"
+              tipo === v ? "text-marca-900" : "text-slate-600 hover:text-marca-900"
             }`}
           >
             {rotulo}
           </button>
         ))}
-      </div>
+      </ChaveDeslizante>
 
       {tipo === "gratuitos" && categoria === "Todas" && !termo && <MaisProcurados cursos={maisProcurados} />}
 

@@ -1,14 +1,14 @@
 /*
  * Telas de "carregando" (esqueletos): blocos cinza pulsando no formato da
- * página que vai abrir, com o aviso "Carregando..." para o aluno.
+ * página que vai abrir (com um brilho passando por cima), com o aviso "Carregando..." para o aluno.
  */
 
 export function Bloco({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded-xl bg-slate-200/80 ${className}`} />;
+  return <div className={`esqueleto-brilho rounded-xl bg-slate-200/80 ${className}`} />;
 }
 
 function BlocoEscuro({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded-xl bg-white/10 ${className}`} />;
+  return <div className={`esqueleto-brilho esqueleto-brilho-escuro rounded-xl bg-white/10 ${className}`} />;
 }
 
 export function AvisoCarregando({ texto = "Carregando..." }: { texto?: string }) {
@@ -105,7 +105,7 @@ export function EsqueletoMeusCursos() {
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
       <AvisoCarregando texto="Carregando seus cursos..." />
       <Bloco className="mt-5 h-10 w-56" />
-      <div className="mt-8 h-36 animate-pulse rounded-3xl bg-marca-900/90" />
+      <div className="mt-8 h-36 esqueleto-brilho esqueleto-brilho-escuro rounded-3xl bg-marca-900/90" />
       <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {[0, 1, 2].map((i) => (
           <div key={i} className="overflow-hidden rounded-3xl border border-slate-200 bg-white">

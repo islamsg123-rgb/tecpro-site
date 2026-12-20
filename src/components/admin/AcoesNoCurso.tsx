@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { BotaoSegurar } from "@/components/animacoes/BotaoSegurar";
+import { ChaveDeslizante } from "@/components/animacoes/ChaveDeslizante";
 
 /**
  * Seção "Ações no curso" da ficha do aluno: pular para uma aula, concluir o curso e certificar.
@@ -88,14 +90,14 @@ export function AcoesNoCurso({ email, nomeAluno, cursos, cursoInicial, acao, avi
         {c.certificado ? "Concluído · certificado emitido" : concluido ? "Concluído" : `Está na aula ${c.atual + 1} de ${c.total}`}
       </p>
 
-      <div className="mt-4 grid grid-cols-3 gap-1 rounded-full bg-slate-100 p-1">
+      <ChaveDeslizante className="mt-4 grid grid-cols-3 gap-1 rounded-full bg-slate-100 p-1" corAtiva="bg-white shadow-sm">
         {abas.map(([id, rotulo]) => (
-          <button key={id} type="button" onClick={() => trocarAba(id)}
-            className={`rounded-full px-2 py-1.5 text-xs font-semibold ${aba === id ? "bg-white text-marca-900 shadow-sm" : "text-slate-500 hover:text-marca-900"}`}>
+          <button key={id} type="button" onClick={() => trocarAba(id)} data-ativo={aba === id ? "1" : undefined}
+            className={`rounded-full px-2 py-1.5 text-xs font-semibold ${aba === id ? "text-marca-900" : "text-slate-500 hover:text-marca-900"}`}>
             {rotulo}
           </button>
         ))}
-      </div>
+      </ChaveDeslizante>
 
       <form action={acao} className="mt-4 space-y-3">
         <input type="hidden" name="email" value={email} />
@@ -123,7 +125,11 @@ export function AcoesNoCurso({ email, nomeAluno, cursos, cursoInicial, acao, avi
                 <p className="font-semibold">Confirmar?</p>
                 <p className="mt-1">{resumo}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button className="rounded-full bg-laranja-500 px-4 py-2 text-xs font-bold text-marca-900 hover:bg-laranja-400">Sim, confirmar</button>
+                  {aba === "certificar" ? (
+                    <BotaoSegurar className="rounded-full bg-laranja-500 px-4 py-2 text-xs font-bold text-marca-900">Segure para certificar</BotaoSegurar>
+                  ) : (
+                    <button className="rounded-full bg-laranja-500 px-4 py-2 text-xs font-bold text-marca-900 hover:bg-laranja-400">Sim, confirmar</button>
+                  )}
                   <button type="button" onClick={() => setConfirmar(false)} className="rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-marca-900 hover:border-marca-900">Cancelar</button>
                 </div>
               </div>

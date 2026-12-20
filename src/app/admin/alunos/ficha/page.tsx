@@ -37,6 +37,7 @@ import { datasCorrigidas, isoParaDia } from "@/lib/datas-certificado";
 import { HistoricoEmails } from "@/components/admin/HistoricoEmails";
 import { emailsDoAluno, semearEmailsDemo } from "@/lib/dados/emails";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
+import { BotaoSegurar } from "@/components/animacoes/BotaoSegurar";
 
 export const metadata: Metadata = { title: "Ficha do aluno" };
 export const dynamic = "force-dynamic";
@@ -619,7 +620,7 @@ function ZonaExcluir({ email, nome, protegido, cursos, eaUsuarioId }: { email: s
               Para confirmar, digite o e-mail do aluno: <span className="font-mono">{email}</span>
               <input name="confirmacao" required autoComplete="off" spellCheck={false} placeholder={email} className="mt-1 w-full rounded-xl border border-red-300 bg-white px-3 py-2 font-normal text-slate-900" />
             </label>
-            <button className="rounded-full bg-red-600 px-6 py-2.5 font-bold text-white hover:bg-red-700">Excluir aluno definitivamente</button>
+            <BotaoSegurar tempo={1500} className="rounded-full bg-red-600 px-6 py-2.5 font-bold text-white">Segure para excluir definitivamente</BotaoSegurar>
           </form>
         </details>
       )}
