@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { obterConfigLoja } from "@/lib/dados";
 import { ChamadaFinal, TopoInfo } from "@/components/PaginaInfo";
 import { IconeCelular, IconeCertificado, IconeCheck, IconePlay } from "@/components/Icones";
 
@@ -19,7 +21,9 @@ const beneficios = [
   { titulo: "Clube de descontos", texto: "Opção com descontos em lojas, restaurantes, cinemas e hotéis parceiros da FESN." },
 ];
 
-export default function Carteirinha() {
+export default async function Carteirinha() {
+  // Desligada em Configurações da loja: a página sai do ar.
+  if ((await obterConfigLoja().catch(() => null))?.carteirinhaLigada === false) notFound();
   return (
     <>
       <TopoInfo

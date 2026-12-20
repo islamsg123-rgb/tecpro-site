@@ -452,6 +452,8 @@ export interface ConfigLoja {
   pesquisaNasAulas: boolean;
   /** Mostra os depoimentos na página inicial. */
   mostrarDepoimentos: boolean;
+  /** Carteirinha de estudante no site (faixa em Meus cursos, página /carteirinha e item do menu). */
+  carteirinhaLigada?: boolean;
   /** Contatos mostrados no rodapé do site (vazio = não mostra). */
   whatsapp: string;
   emailContato: string;
@@ -471,7 +473,7 @@ export interface ConfigLoja {
 }
 const CONFIG_LOJA_PADRAO: ConfigLoja = {
   gateway: "mercadopago",
-  mesesDeAcesso: null, pesquisaNasAulas: true, mostrarDepoimentos: true, whatsapp: "", emailContato: "", instagram: "",
+  mesesDeAcesso: null, pesquisaNasAulas: true, mostrarDepoimentos: true, carteirinhaLigada: true, whatsapp: "", emailContato: "", instagram: "",
   precoCertIndividual: 3790, precoCertEssencial: 8990, precoCertProfissional: 12990, precoCertExtra: 1990,
   videoParabens: "/video/parabens.mp4",
   googleAnalyticsId: "",

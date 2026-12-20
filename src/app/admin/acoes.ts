@@ -98,6 +98,7 @@ export async function salvarConfiguracoes(f: FormData) {
     mesesDeAcesso: meses,
     pesquisaNasAulas: f.get("pesquisaNasAulas") === "on",
     mostrarDepoimentos: f.get("mostrarDepoimentos") === "on",
+    carteirinhaLigada: f.get("carteirinhaLigada") === "on",
     whatsapp, emailContato, instagram,
     precoCertIndividual: precos[0] as number,
     precoCertEssencial: precos[1] as number,
