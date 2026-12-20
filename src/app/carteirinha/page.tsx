@@ -26,7 +26,7 @@ export default function Carteirinha() {
         rotulo="Carteirinha de estudante"
         selo="Em breve"
         titulo={<>Carteirinha <span className="text-laranja-500">meia-entrada</span> para alunos Tecpro</>}
-        texto="Estamos preparando uma novidade: alunos da Tecpro vão poder pedir a carteirinha de estudante da FESN direto pela área do aluno."
+        texto="Estamos preparando uma novidade: alunos da Tecpro vão poder pedir a carteirinha de estudante da FESN direto pela área do aluno. Já dá para entrar na pré-lista em Meus cursos."
       />
 
       <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
@@ -63,7 +63,7 @@ export default function Carteirinha() {
       </section>
 
       <div className="pt-16" />
-      <ChamadaFinal titulo="Comece agora a garantir seu primeiro certificado" botao="Ir para Meus cursos" href="/minha-conta" outro={{ texto: "Ver cursos grátis", href: "/cursos?tipo=gratuitos" }} />
+      <ChamadaFinal titulo="Faça seu pré-cadastro em Meus cursos" botao="Fazer meu pré-cadastro" href="/minha-conta" outro={{ texto: "Ver cursos grátis", href: "/cursos?tipo=gratuitos" }} />
     </>
   );
 }

@@ -61,6 +61,7 @@ export const MENU: Item[] = [
       { rotulo: "Progresso", href: "/admin/alunos/ranking" },
       { rotulo: "Formados", href: "/admin/alunos/formados" },
       { rotulo: "Certificados emitidos", href: "/admin/certificados" },
+      { rotulo: "Carteirinha (pré-lista)", href: "/admin/alunos/carteirinha" },
       { rotulo: "Cadastrar aluno", href: "/admin/alunos/novo" },
     ],
   },
