@@ -56,7 +56,7 @@ export default function Carteirinha() {
               ))}
             </ul>
             <p className="mt-6 flex items-center gap-2 text-sm text-slate-400">
-              <IconeCelular className="h-5 w-5 shrink-0" /> Benefícios oferecidos pela FESN. Os detalhes serão informados no lançamento.
+              <IconeCelular className="h-5 w-5 shrink-0" /> Benefícios oferecidos pela FESN. Os detalhes serão informados no lançamento. A emissão da carteirinha pode ter uma taxa.
             </p>
           </div>
         </div>
