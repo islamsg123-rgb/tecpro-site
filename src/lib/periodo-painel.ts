@@ -97,3 +97,21 @@ export function lerPeriodo(q: { periodo?: string; de?: string; ate?: string }, h
   const nomeAnterior = r.periodo === "hoje" ? "ontem" : r.periodo === "ontem" ? "anteontem" : qtd === 1 ? `dia ${dataCurtaDia(antDe)}` : `${dataCurtaDia(antDe)} a ${dataCurtaDia(antAte)}`;
   return { ...r, antDe, antAte, nomeAnterior };
 }
+
+/**
+ * Quando o período termina hoje, o dia de hoje ainda não acabou. Para a comparação ser justa,
+ * o período anterior é cortado no mesmo horário: hoje às 11:32 compara com ontem até 11:32.
+ * Devolve o instante do corte (no último dia do período anterior) e a hora "HH:MM",
+ * ou null quando o período já terminou (ontem, mês passado, datas antigas).
+ */
+export function corteMesmoHorario(p: PeriodoLido, hoje = diaBR(), agora = Date.now()): { ate: number; hora: string } | null {
+  if (p.ate !== hoje) return null;
+  const hhmmss = new Date(agora - 3 * 3_600_000).toISOString().slice(11, 19);
+  return { ate: Date.parse(`${p.antAte}T${hhmmss}-03:00`), hora: hhmmss.slice(0, 5) };
+}
+
+/** Texto da etiqueta de comparação: "vs ontem até 11:32", "vs mesmos dias de novembro até 11:32"... */
+export function textoComparacao(p: PeriodoLido, corte: { hora: string } | null): string {
+  const base = p.periodo === "hoje" ? "vs ontem" : p.periodo === "ontem" ? "vs anteontem" : p.periodo === "mes" ? "vs mês passado" : p.periodo === "mespassado" ? "vs mês anterior" : "vs período anterior";
+  return corte ? `${base} até ${corte.hora}` : base;
+}

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getCursos } from "@/lib/cursos";
 import { matriculasEntre, type AlunoNovo, type Inscricao } from "@/lib/dados/matriculas";
 import {
-  dataCurtaDia, diaBR, diasEntre, inicioDoDia, lerPeriodo, nomeDia, OPCOES_PERIODO, somaDias,
+  corteMesmoHorario, dataCurtaDia, diaBR, diasEntre, inicioDoDia, lerPeriodo, nomeDia, OPCOES_PERIODO, somaDias, textoComparacao,
 } from "@/lib/periodo-painel";
 import { Caixa, Numero, Vazio } from "@/components/admin/Blocos";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
@@ -43,7 +43,12 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
   };
   const entre = <T extends { em: string }>(l: T[], de: string, ate: string) => l.filter((x) => dia(x.em) >= de && dia(x.em) <= ate);
   const novos: AlunoNovo[] = dados ? entre(dados.alunosNovos, p.de, p.ate) : [];
-  const novosAntes = dados ? entre(dados.alunosNovos, p.antDe, p.antAte).length : 0;
+  // Se o período termina hoje, o anterior é cortado no mesmo horário (hoje às 11:32 x ontem até 11:32).
+  const corte = corteMesmoHorario(p, hoje);
+  const novosAntes = dados
+    ? entre(dados.alunosNovos, p.antDe, p.antAte).filter((a) => !corte || dia(a.em) !== p.antAte || Date.parse(a.em) <= corte.ate).length
+    : 0;
+  const nomeComparado = corte ? `${p.nomeAnterior} até ${corte.hora}` : p.nomeAnterior;
   const insc: Inscricao[] = dados ? entre(dados.inscricoes, p.de, p.ate) : [];
   const gratis = insc.filter((i) => curso.get(i.cursoId)?.gratuito ?? !i.valorCentavos).length;
   const variacao = novosAntes ? Math.round(((novos.length - novosAntes) / novosAntes) * 100) : null;
@@ -95,9 +100,9 @@ export async function MatriculasPeriodo({ q, verAlunos }: { q: { periodo?: strin
           detalhe={umDia ? "pessoas que entraram pela 1ª vez" : `média de ${(novos.length / qtdDias).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} por dia`}
           cor="laranja"
           variacao={variacao}
-          textoVariacao={p.periodo === "hoje" ? "vs ontem" : p.periodo === "ontem" ? "vs anteontem" : "vs período anterior"}
+          textoVariacao={textoComparacao(p, corte)}
           serie={barras.map((b) => b.n)}
-          dica={`Pessoas que viraram aluno ${p.nome}: fizeram a primeira matrícula (curso grátis ou pago) ou foram cadastradas pelo painel.`}
+          dica={`Pessoas que viraram aluno ${p.nome}: fizeram a primeira matrícula (curso grátis ou pago) ou foram cadastradas pelo painel. A etiqueta compara com ${nomeComparado}.`}
         />
         <Numero
           rotulo="Matrículas em cursos"

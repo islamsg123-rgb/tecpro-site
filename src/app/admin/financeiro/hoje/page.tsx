@@ -16,7 +16,7 @@ import { EscolhaPeriodo } from "@/components/admin/EscolhaPeriodo";
 import { GraficoTempo } from "@/components/admin/GraficoTempo";
 import type { Cobranca } from "@/lib/pagamentos/tipos";
 import { Itens, Recolhivel } from "@/components/ListaRecolhida";
-import { dataCurtaDia as dataCurta, diaBR, diasEntre, lerPeriodo, nomeDia, OPCOES_FINANCEIRO, somaDias } from "@/lib/periodo-painel";
+import { corteMesmoHorario, dataCurtaDia as dataCurta, diaBR, diasEntre, lerPeriodo, nomeDia, OPCOES_FINANCEIRO, somaDias, textoComparacao } from "@/lib/periodo-painel";
 
 export const metadata: Metadata = { title: "Vendas por período" };
 export const dynamic = "force-dynamic";
@@ -44,10 +44,11 @@ export default async function Hoje({ searchParams }: Props) {
   const [cobrancas, taxas, registros, retiradas, locais] = await Promise.all([
     cobrancasParaRelatorio().catch(() => [] as Cobranca[]),
     obterTaxas(),
-    listarVendasRegistradas(new Date(`${somaDias(p.de, -1)}T00:00:00-03:00`).toISOString()).catch(() => []),
+    listarVendasRegistradas(new Date(`${[somaDias(p.de, -1), p.antAte].sort()[0]}T00:00:00-03:00`).toISOString()).catch(() => []),
     listarRetiradas(p.de, p.ate).catch(() => [] as Retirada[]),
     localidadesDosAlunos().catch(() => new Map<string, { cidade: string | null; estado: string | null }>()),
   ]);
+  // (Lê os horários desde o último dia do período anterior, para cortar a comparação no mesmo horário.)
   const registro = new Map(registros.map((r) => [r.cobrancaId, r]));
   const pagas = cobrancas.filter((c) => c.situacao === "pago");
   const diaPago = (c: Cobranca) => (c.pagoEm ?? "").slice(0, 10);
@@ -59,7 +60,15 @@ export default async function Hoje({ searchParams }: Props) {
     (registro.get(b.id)?.em ?? diaPago(b)).localeCompare(registro.get(a.id)?.em ?? diaPago(a)),
   );
   const total = soma(vendas);
-  const totalAnterior = soma(entre(antDe, antAte));
+  // Período anterior para comparar. Se o período termina hoje, o último dia do anterior é cortado no
+  // mesmo horário de agora (hoje às 11:32 x ontem até 11:32). Venda sem horário registrado continua contando.
+  const corte = corteMesmoHorario(p, hoje);
+  const anteriores = entre(antDe, antAte).filter((c) => {
+    if (!corte || diaPago(c) !== antAte) return true;
+    const em = registro.get(c.id)?.em;
+    return !em || Date.parse(em) <= corte.ate;
+  });
+  const totalAnterior = soma(anteriores);
   const fin = vendas.map((c) => financasDaVenda(c, taxas));
   const liquido = fin.reduce((s, f) => s + f.liquidoCentavos, 0);
   const algumEstimado = fin.some((f) => f.estimado);
@@ -93,7 +102,7 @@ export default async function Hoje({ searchParams }: Props) {
   const geradosPagos = gerados.filter((c) => c.situacao === "pago" || c.situacao === "estornado").length;
   const conversao = gerados.length ? Math.round((geradosPagos / gerados.length) * 100) : null;
   const variacaoQtd = (() => {
-    const ant = entre(antDe, antAte).length;
+    const ant = anteriores.length;
     return ant ? Math.round(((vendas.length - ant) / ant) * 100) : null;
   })();
 
@@ -147,7 +156,8 @@ export default async function Hoje({ searchParams }: Props) {
 
   const serieValor = pontos.map((x) => x.centavos);
   const serieQtd = pontos.map((x) => x.qtd);
-  const textoAnt = p.periodo === "hoje" ? "vs ontem" : p.periodo === "ontem" ? "vs anteontem" : p.periodo === "mes" ? "vs mês passado" : p.periodo === "mespassado" ? "vs mês anterior" : "vs período anterior";
+  const textoAnt = textoComparacao(p, corte);
+  const nomeComparado = corte ? `${nomeAnterior} até ${corte.hora}` : nomeAnterior;
 
   return (
     <>
@@ -165,7 +175,7 @@ export default async function Hoje({ searchParams }: Props) {
           variacao={variacao}
           textoVariacao={textoAnt}
           serie={serieValor}
-          dica={`Soma dos pagamentos confirmados ${p.nome} (cartão aprovado, Pix e boletos pagos). A etiqueta compara com ${nomeAnterior}.`}
+          dica={`Soma dos pagamentos confirmados ${p.nome} (cartão aprovado, Pix e boletos pagos). A etiqueta compara com ${nomeComparado}.`}
         />
         <Numero
           rotulo="Vendas aprovadas"
@@ -174,7 +184,7 @@ export default async function Hoje({ searchParams }: Props) {
           variacao={variacaoQtd}
           textoVariacao={textoAnt}
           serie={serieQtd}
-          dica="Quantos pagamentos foram confirmados no período."
+          dica={`Quantos pagamentos foram confirmados no período. A etiqueta compara com ${nomeComparado}.`}
         />
         <Numero
           rotulo="Fica para a Tecpro"
