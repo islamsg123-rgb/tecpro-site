@@ -33,7 +33,7 @@ export default async function Problemas({ searchParams }: Props) {
     <>
       <Titulo>Problemas relatados</Titulo>
       {tabelaFaltando && <AvisoSql arquivo="mensagens-ajuda.sql" />}
-      <FiltrosMensagens caminho={CAMINHO} status={status} tipo={tipo} tipos={[...new Set(doCanal.map((m) => m.tipo))]} />
+      <FiltrosMensagens caminho={CAMINHO} status={status} tipo={tipo} mensagens={doCanal} />
       <div id="lista" className="mt-6 scroll-mt-20">
         {!lista.length ? (
           <Vazio>{status === "novas" ? "Nenhum problema novo. Tudo em dia!" : "Nenhuma mensagem aqui."}</Vazio>

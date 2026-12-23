@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { exigirAdmin } from "@/lib/admin";
 import { obterConfigLoja } from "@/lib/dados";
 import { listarMensagens } from "@/lib/dados/mensagens";
@@ -35,8 +36,13 @@ export default async function Suporte({ searchParams }: Props) {
   const conta = loja?.emailContato?.trim() || "contato@tecpromultiensino.com.br";
   const doCanal = todas.filter((m) => canalDaMensagem(m) === "suporte");
   const { fila, falhou } = await filaDeAtendimento(doCanal);
+  // Quadros de cima (posição na fila) e categorias se combinam: cada um conta dentro do que o outro escolheu.
+  const filaEscolhida = status === "novas" && GRUPOS.some((g) => String(g.p) === q.fila) ? q.fila! : "";
+  const naFila = doCanal.filter((m) => !filaEscolhida || String(fila.get(m.id)!.prioridade) === filaEscolhida);
   const lista = doCanal.filter((m) => !tipo || m.tipo === tipo);
   const grupos = GRUPOS.map((g) => ({ ...g, mensagens: lista.filter((m) => fila.get(m.id)!.prioridade === g.p) }));
+
+  const visiveis = grupos.filter((g) => g.mensagens.length > 0 && (!filaEscolhida || String(g.p) === filaEscolhida));
 
   return (
     <>
@@ -46,16 +52,26 @@ export default async function Suporte({ searchParams }: Props) {
 
       {status === "novas" && (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {grupos.map((g) => <Numero key={g.p} rotulo={g.titulo} valor={String(g.mensagens.length)} cor={g.cor} href={`#p${g.p}`} dica={g.dica} />)}
+          {grupos.map((g) => {
+            const escolhido = filaEscolhida === String(g.p);
+            const href = `${CAMINHO}?${new URLSearchParams({ status, ...(tipo ? { tipo } : {}), ...(escolhido ? {} : { fila: String(g.p) }) })}`;
+            return (
+              <div key={g.p} className={`rounded-2xl *:h-full ${escolhido ? "ring-2 ring-laranja-500" : filaEscolhida ? "opacity-60" : ""}`}>
+                <Numero rotulo={g.titulo} valor={String(g.mensagens.length)} cor={g.cor} href={href} dica={g.dica} />
+              </div>
+            );
+          })}
         </div>
       )}
 
-      <FiltrosMensagens caminho={CAMINHO} status={status} tipo={tipo} tipos={[...new Set(doCanal.map((m) => m.tipo))]} />
+      <FiltrosMensagens caminho={CAMINHO} status={status} tipo={tipo} fila={filaEscolhida} mensagens={naFila} />
 
-      {!lista.length ? (
-        <div className="mt-6"><Vazio>{status === "novas" ? "Nenhuma mensagem nova. Tudo em dia!" : "Nenhuma mensagem aqui."}</Vazio></div>
+      {!(status === "novas" ? visiveis : lista).length ? (
+        <div className="mt-6"><Vazio>{tipo || filaEscolhida
+          ? <>Nenhuma mensagem com esse filtro. <Link href={`${CAMINHO}?status=${status}`} className="font-semibold text-marca-700 underline">Ver todas</Link></>
+          : status === "novas" ? "Nenhuma mensagem nova. Tudo em dia!" : "Nenhuma mensagem aqui."}</Vazio></div>
       ) : status === "novas" ? (
-        grupos.filter((g) => g.mensagens.length).map((g) => (
+        visiveis.map((g) => (
           <section key={g.p} id={`p${g.p}`} className="mt-8 scroll-mt-20">
             <h2 className="flex items-center gap-2 text-lg font-bold text-marca-900">
               <span className={`h-2.5 w-2.5 rounded-full ${g.ponto}`} aria-hidden /> {g.p}. {g.titulo}
