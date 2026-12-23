@@ -1,11 +1,9 @@
 /**
  * Regras do suporte, usadas na janela do site e no painel (não depende do servidor).
  *
- * Dois canais (pedido do Islam, 2026-12-23):
- *  - "suporte":  quem está estudando, emitindo certificado ou pagando;
- *  - "problema": o botão "Relatar problema" da loja e das outras páginas. Quem escolhe
- *    "Não consigo entrar" ou "Problema no pagamento" cai no suporte mesmo assim.
- * O canal é calculado pelo assunto e pela página, então vale também para as mensagens antigas.
+ * Dois botões no site (pedido do Islam, 2026-12-23): "Suporte" para quem está estudando, emitindo
+ * certificado ou pagando, e "Relatar problema" na loja e nas outras páginas.
+ * No painel, tudo chega na mesma lista.
  */
 
 export const TIPOS_AJUDA = {
@@ -27,13 +25,6 @@ export const naPaginaDaAula = (caminho: string) => /^\/minha-conta\/cursos\/[^/]
 /** Curso do aluno (aula, página do curso com o certificado) e pagamento têm suporte; o resto, "Relatar problema". */
 export const canalDaPagina = (caminho: string): CanalAjuda =>
   /^\/(minha-conta\/cursos|checkout)\//.test(caminho) ? "suporte" : "problema";
-
-export function canalDaMensagem(m: { tipo: string; pagina: string | null; logado: boolean }): CanalAjuda {
-  if (m.tipo === "acesso" || m.tipo === "pagamento") return "suporte";
-  if (canalDaPagina(m.pagina ?? "/") === "suporte") return "suporte";
-  // Mensagens da janela antiga, que deixava escolher estes assuntos em qualquer página.
-  return m.logado && (m.tipo === "video" || m.tipo === "certificado") ? "suporte" : "problema";
-}
 
 /* ---------- Respostas prontas ---------- */
 

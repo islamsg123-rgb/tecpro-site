@@ -78,8 +78,7 @@ export const MENU: Item[] = [
     area: "gestao", secao: "mensagens", rotulo: "Comunicação", href: "/admin/mensagens",
     icone: svg(<><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A1.5 1.5 0 0 1 4 14.5z" /><path d="M8 8.5h8M8 11.5h5" /></>),
     sub: [
-      { rotulo: "Suporte aos alunos", href: "/admin/mensagens" },
-      { rotulo: "Problemas relatados", href: "/admin/mensagens/problemas" },
+      { rotulo: "Suporte", href: "/admin/mensagens" },
       { rotulo: "Lembretes de estudo", href: "/admin/lembretes", secao: "alunos" },
       { rotulo: "E-mails do certificado", href: "/admin/mensagens/emails" },
     ],

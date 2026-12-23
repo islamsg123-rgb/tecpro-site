@@ -1,5 +1,5 @@
 import "server-only";
-import { canalDaMensagem, TIPOS_AJUDA, type CanalAjuda, type TipoAjuda } from "../suporte";
+import { TIPOS_AJUDA, type TipoAjuda } from "../suporte";
 import { bancoEmDemonstracao, db, lerEmPaginas } from "./index";
 
 /**
@@ -86,7 +86,7 @@ const COLUNAS = "id,origem,tipo,mensagem,nome,email,telefone,logado,pagina,curso
 
 /**
  * Mensagens de uma situação, mais recentes primeiro. Vem sem a imagem (que é pesada); ela só carrega ao abrir a mensagem.
- * As novas vêm todas (senão um aluno prioritário poderia ficar de fora); das resolvidas, as `limite` mais recentes.
+ * As novas vêm todas (senão as mais antigas sem resposta sumiriam da tela); das resolvidas, as `limite` mais recentes.
  */
 export async function listarMensagens(status: StatusMensagem, limite = 500): Promise<{ lista: MensagemAjuda[]; tabelaFaltando: boolean }> {
   if (bancoEmDemonstracao) return { lista: mem().lista.filter((m) => m.status === status).map((m) => ({ ...m, print: m.print ? "sim" : null })), tabelaFaltando: false };
@@ -108,15 +108,11 @@ export async function obterMensagem(id: number): Promise<MensagemAjuda | null> {
   return data ? daLinha(data) : null;
 }
 
-/** Quantas mensagens novas (não resolvidas) há em cada canal. Usado nos contadores do menu. */
-export async function contarNovas(): Promise<Record<CanalAjuda, number>> {
-  const linhas = bancoEmDemonstracao
-    ? mem().lista.filter((m) => m.status === "nova")
-    : await lerEmPaginas<{ tipo: string; pagina: string | null; logado: boolean }>((de, ate, contar) =>
-        db().from("mensagens_ajuda").select("tipo,pagina,logado", contar ? { count: "exact" } : undefined).eq("status", "nova").order("id").range(de, ate));
-  const total: Record<CanalAjuda, number> = { suporte: 0, problema: 0 };
-  for (const m of linhas) total[canalDaMensagem(m)]++;
-  return total;
+/** Quantas mensagens novas (não resolvidas) há. Usado no contador do menu. */
+export async function contarNovas(): Promise<number> {
+  if (bancoEmDemonstracao) return mem().lista.filter((m) => m.status === "nova").length;
+  const { count, error } = await db().from("mensagens_ajuda").select("id", { count: "exact", head: true }).eq("status", "nova");
+  return error ? 0 : count ?? 0;
 }
 
 export async function definirStatus(id: number, status: StatusMensagem, quem: string): Promise<void> {

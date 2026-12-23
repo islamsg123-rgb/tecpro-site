@@ -19,12 +19,10 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
   await exigirAdmin();
   const acesso = (await acessoPainel())!;
   const secoes = ["painel", ...acesso.permissoes, ...(acesso.dono ? ["sistema"] : [])] as Parameters<typeof MenuLateral>[0]["secoes"];
-  // Mensagens novas do suporte e do "Relatar problema" (números vermelhos no menu).
+  // Mensagens novas do botão de ajuda (número vermelho no menu).
   const contadores: Contadores = {};
   if (acesso.permissoes.includes("mensagens")) {
-    const novas = await contarNovas().catch(() => ({ suporte: 0, problema: 0 }));
-    contadores["/admin/mensagens"] = novas.suporte;
-    contadores["/admin/mensagens/problemas"] = novas.problema;
+    contadores["/admin/mensagens"] = await contarNovas().catch(() => 0);
   }
   const avisos = [
     usandoDadosDeExemplo && "cursos de exemplo (falta a chave da Escola Avançada)",
