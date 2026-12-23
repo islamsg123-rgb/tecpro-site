@@ -3,6 +3,7 @@ import Link from "next/link";
 import { exigirAdmin } from "@/lib/admin";
 import { obterConfigLoja } from "@/lib/dados";
 import { listarMensagens, type MensagemAjuda } from "@/lib/dados/mensagens";
+import { pagou, quemPagou } from "@/lib/dados/quem-pagou";
 import { TIPOS_AJUDA } from "@/lib/suporte";
 import { AvisoSql, Numero, Titulo, Vazio } from "@/components/admin/Blocos";
 import { anotarMensagem, excluirMensagem, marcarResolvida } from "./acoes";
@@ -12,7 +13,7 @@ import { Itens, Recolhivel } from "@/components/ListaRecolhida";
 export const metadata: Metadata = { title: "Mensagens" };
 export const dynamic = "force-dynamic";
 
-type Props = { searchParams: Promise<{ status?: string; tipo?: string }> };
+type Props = { searchParams: Promise<{ status?: string; tipo?: string; pago?: string }> };
 
 const corTipo: Record<string, string> = {
   aula: "bg-indigo-100 text-indigo-800",
@@ -63,7 +64,8 @@ function linkGmail(m: MensagemAjuda, conta: string) {
   return `https://mail.google.com/mail/?${q.toString().replace(/\+/g, "%20")}`;
 }
 
-function Cartao({ m, conta }: { m: MensagemAjuda; conta: string }) {
+/** `pago`: null = não deu para conferir, então não mostra nada. */
+function Cartao({ m, conta, pago }: { m: MensagemAjuda; conta: string; pago: boolean | null }) {
   const ap = aparelho(m.navegador);
   return (
     <li id={`m${m.id}`} className={`rounded-2xl border bg-white p-5 ${m.status === "nova" ? "border-laranja-500/60 shadow-sm" : "border-slate-200 opacity-90"}`}>
@@ -85,6 +87,7 @@ function Cartao({ m, conta }: { m: MensagemAjuda; conta: string }) {
             {m.logado && m.email
               ? <Link href={`/admin/alunos/ficha?email=${encodeURIComponent(m.email)}`} className="hover:underline">{m.nome ?? m.email}</Link>
               : m.nome ?? "Sem nome"}
+            {pago !== null && <span className={`ml-2 inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 align-middle text-xs font-semibold ${pago ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-600"}`}>{pago ? "✓ Pagou" : "Não pagou"}</span>}
             {m.email && <span className="ml-2 break-all text-sm font-normal text-slate-500">{m.email}</span>}
             {m.telefone && <span className="ml-2 whitespace-nowrap text-sm font-normal text-slate-500">· {m.telefone}</span>}
           </p>
@@ -137,7 +140,7 @@ function Cartao({ m, conta }: { m: MensagemAjuda; conta: string }) {
 
 export default async function Mensagens({ searchParams }: Props) {
   await exigirAdmin("mensagens");
-  const { status = "novas", tipo = "" } = await searchParams;
+  const { status = "novas", tipo = "", pago = "" } = await searchParams;
   const [abertas, fechadas, loja] = await Promise.all([listarMensagens("nova"), listarMensagens("resolvida"), obterConfigLoja().catch(() => null)]);
   const todas = [...abertas.lista, ...fechadas.lista].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
   const tabelaFaltando = abertas.tabelaFaltando;
@@ -145,8 +148,12 @@ export default async function Mensagens({ searchParams }: Props) {
   const conta = loja?.emailContato?.trim() || "contato@tecpromultiensino.com.br";
   const novas = todas.filter((m) => m.status === "nova").length;
   const resolvidas = todas.length - novas;
-  const lista = todas.filter((m) => (status === "todas" || (status === "resolvidas" ? m.status === "resolvida" : m.status === "nova")) && (!tipo || m.tipo === tipo));
-  const filtro = (s: string, t = tipo) => `/admin/mensagens?status=${s}${t ? `&tipo=${t}` : ""}`;
+  const pagantes = await quemPagou(todas.map((m) => m.email));
+  const doFiltro = todas.filter((m) => (status === "todas" || (status === "resolvidas" ? m.status === "resolvida" : m.status === "nova")) && (!tipo || m.tipo === tipo));
+  const pagos = pagantes ? doFiltro.filter((m) => pagou(pagantes, m.email)) : [];
+  const naoPagos = pagantes ? doFiltro.filter((m) => !pagou(pagantes, m.email)) : [];
+  const lista = !pagantes ? doFiltro : pago === "sim" ? pagos : pago === "nao" ? naoPagos : doFiltro;
+  const filtro = (s: string, t = tipo, p = pago) => `/admin/mensagens?status=${s}${t ? `&tipo=${t}` : ""}${p ? `&pago=${p}` : ""}`;
 
   return (
     <>
@@ -154,9 +161,9 @@ export default async function Mensagens({ searchParams }: Props) {
       {tabelaFaltando && <AvisoSql arquivo="mensagens-ajuda.sql" />}
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Numero rotulo="Novas (para resolver)" valor={String(novas)} cor={novas ? "laranja" : "cinza"} href={filtro("novas", "")} dica="Mensagens do botão de ajuda que ainda esperam resposta." />
-        <Numero rotulo="Resolvidas" valor={String(resolvidas)} cor="verde" href={filtro("resolvidas", "")} dica="Mensagens que já foram marcadas como resolvidas." />
-        <Numero rotulo="Total recebidas" valor={String(todas.length)} href={filtro("todas", "")} dica="Todas as mensagens que chegaram pelo botão de ajuda do site." />
+        <Numero rotulo="Novas (para resolver)" valor={String(novas)} cor={novas ? "laranja" : "cinza"} href={filtro("novas", "", "")} dica="Mensagens do botão de ajuda que ainda esperam resposta." />
+        <Numero rotulo="Resolvidas" valor={String(resolvidas)} cor="verde" href={filtro("resolvidas", "", "")} dica="Mensagens que já foram marcadas como resolvidas." />
+        <Numero rotulo="Total recebidas" valor={String(todas.length)} href={filtro("todas", "", "")} dica="Todas as mensagens que chegaram pelo botão de ajuda do site." />
       </div>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
@@ -166,6 +173,7 @@ export default async function Mensagens({ searchParams }: Props) {
         <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block" />
         <form className="flex items-center gap-2">
           <input type="hidden" name="status" value={status} />
+          {pago && <input type="hidden" name="pago" value={pago} />}
           <select name="tipo" defaultValue={tipo} className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm">
             <option value="">Todos os assuntos</option>
             {Object.entries(TIPOS_AJUDA).map(([id, r]) => <option key={id} value={id}>{r}</option>)}
@@ -174,11 +182,23 @@ export default async function Mensagens({ searchParams }: Props) {
         </form>
       </div>
 
+      {pagantes ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {([["", "Pagos e não pagos", doFiltro.length], ["sim", "Pagos", pagos.length], ["nao", "Não pagos", naoPagos.length]] as const).map(([p, r, n]) => (
+            <Link key={r} href={filtro(status, tipo, p)} className={`rounded-full px-4 py-2 text-sm font-semibold ${pago === p ? "bg-marca-900 text-white" : "border border-slate-200 bg-white text-slate-600 hover:border-marca-900"}`}>
+              {r} <span className={`ml-1 text-xs ${pago === p ? "text-white/70" : "text-slate-400"}`}>{n}</span>
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">Não deu para conferir os pagamentos agora. Atualize a página em instantes.</p>
+      )}
+
       <div className="mt-6">
         {!lista.length ? (
-          <Vazio>{status === "novas" ? "Nenhuma mensagem nova. Tudo em dia!" : "Nenhuma mensagem aqui."}</Vazio>
+          <Vazio>{status === "novas" && !tipo && !pago ? "Nenhuma mensagem nova. Tudo em dia!" : "Nenhuma mensagem aqui."}</Vazio>
         ) : (
-          <Recolhivel total={lista.length}><ul className="space-y-3"><Itens>{lista.map((m) => <Cartao key={m.id} m={m} conta={conta} />)}</Itens></ul></Recolhivel>
+          <Recolhivel total={lista.length}><ul className="space-y-3"><Itens>{lista.map((m) => <Cartao key={m.id} m={m} conta={conta} pago={pagantes && pagou(pagantes, m.email)} />)}</Itens></ul></Recolhivel>
         )}
       </div>
     </>
