@@ -4,6 +4,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 import { alternarAula, iniciarAula, registrarVideo } from "@/app/minha-conta/acoes";
 import type { PerguntaPublica } from "@/lib/provas";
 import { IconeCadeado, IconeCheck, IconePlay } from "@/components/Icones";
+import { guardarAulaAberta } from "@/lib/suporte";
 import { ProvaAula } from "./ProvaAula";
 
 type Tipo = "panda" | "outro" | "nenhum";
@@ -174,6 +175,11 @@ export function AulaInterativa(p: Props) {
   }, [p.tipo, videoOk, faltam, p.feita]);
 
   const pronto = p.feita || (videoOk && provaOk);
+  // A janela de suporte mostra o que falta nesta aula (vídeo, prova ou só tocar em Concluir).
+  useEffect(() => {
+    guardarAulaAberta({ pctVideo: video.pct, temVideo: p.tipo === "panda", videoOk, temProva: p.perguntas.length > 0, provaOk, feita: p.feita });
+  }, [video.pct, p.tipo, videoOk, p.perguntas.length, provaOk, p.feita]);
+  useEffect(() => () => guardarAulaAberta(null), []);
   // O vídeo chegou ao fim (ou o aluno já passou do meio) e ainda falta: mostra o atalho para o trecho não visto.
   const trechoQueFalta = p.tipo === "panda" && !p.feita && !videoOk && video.pct !== null && (video.fim || video.pct >= 20)
     ? () => { video.irParaTrechoQueFalta(); player.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }

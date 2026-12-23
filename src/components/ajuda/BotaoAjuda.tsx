@@ -1,6 +1,6 @@
 import { JanelaAjuda } from "./JanelaAjuda";
 
-/** Bolinha de ajuda (canto inferior direito). */
+/** Botão do canto da tela: Suporte ou Relatar problema, conforme a página. */
 export function BotaoAjuda() {
   return <JanelaAjuda />;
 }

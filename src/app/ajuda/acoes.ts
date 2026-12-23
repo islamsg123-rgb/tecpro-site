@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { alunoLogado } from "@/lib/auth";
 import { obterAluno } from "@/lib/dados";
-import { envioRecentesDoIp, registrarMensagem, TIPOS_AJUDA, type TipoAjuda } from "@/lib/dados/mensagens";
+import { envioRecentesDoIp, registrarMensagem } from "@/lib/dados/mensagens";
+import { TIPOS_AJUDA, type TipoAjuda } from "@/lib/suporte";
 import { getCursoPorSlug, getModulos } from "@/lib/cursos";
 import { emailValido } from "@/lib/validacao";
 
