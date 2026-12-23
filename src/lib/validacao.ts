@@ -16,6 +16,13 @@ export function cpfValido(valor: string): boolean {
 
 export const emailValido = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
 
+/**
+ * O endereço tem um formato que os serviços de e-mail aceitam? Mais rígida que `emailValido`: recusa ponto
+ * sobrando ("ana@gmail.com.", "ana@.gmail.com", ".ana@gmail.com") e final errado ("gmail.com83", "hotmail.com.b").
+ */
+export const emailEntregavel = (v: string) =>
+  /^[a-z0-9_%+'-]+(\.[a-z0-9_%+'-]+)*@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i.test(v.trim());
+
 export const telefoneValido = (v: string) => {
   const d = soDigitos(v);
   return d.length === 10 || d.length === 11;

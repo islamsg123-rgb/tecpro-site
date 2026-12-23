@@ -36,7 +36,7 @@ function fraseDoCurso(c: Curso): string {
 import { SITE_OFICIAL } from "./site";
 import { diasDesde } from "./dias";
 import { titulosLocais } from "./conteudo-escola";
-import { aberturasNuncaComecou } from "./dados/emails";
+import { aberturasNuncaComecou, emailsQueVoltaram } from "./dados/emails";
 
 /** Tempo máximo mandando lembretes numa rodada (a função da Vercel tem 5 minutos no total). */
 const TEMPO_MAXIMO_ENVIO = 200_000;
@@ -804,6 +804,13 @@ async function rodada(base: string): Promise<ResultadoRodada> {
   // Quem não abriu nenhum dos primeiros e-mails de "nunca começou" pula os do meio e recebe só o último.
   const aberturas = extras ? await aberturasNuncaComecou(Math.max(cfg.limiteDias, 30) + 30) : null;
 
+  // Endereço que devolveu e-mail nos últimos 30 dias (caixa cheia, não existe...) descansa: insistir faz o
+  // Gmail e o Resend desconfiarem do domínio (o Resend considera risco acima de 4% de devoluções).
+  const voltaram = await emailsQueVoltaram().catch((e) => {
+    console.error("[lembretes] e-mails que voltaram:", e instanceof Error ? e.message : e);
+    return new Set<string>();
+  });
+
   const enviados = historico.filter((h) => h.status === "enviado");
   const chaveEnvio = (tipo: string, email: string, curso: string, etapa: number, ref: string) => `${tipo}|${email}|${curso}|${etapa}|${new Date(ref).getTime()}`;
   const jaFoi = new Set(enviados.map((h) => chaveEnvio(h.tipo, h.email, h.cursoId, h.etapa, h.ultimaAtividade)));
@@ -819,6 +826,7 @@ async function rodada(base: string): Promise<ResultadoRodada> {
   // Quem pode receber hoje, e qual e-mail da sequência.
   const pode = (p: Envio): number => {
     if (sairam.has(p.email) || (p.email === EMAIL_DEMO && !bancoEmDemonstracao)) return 0;
+    if (voltaram.has(p.email.trim().toLowerCase())) return 0;
     const etapa = etapaPara(p.dias, cfg, p.tipo);
     if (!etapa) return 0;
     if (jaFoi.has(chaveEnvio(p.tipo, p.email, p.cursoId, etapa, p.referencia))) return 0;

@@ -1,6 +1,7 @@
 import "server-only";
 import { anotarEmail, marcarEmailCancelado, type TipoEmail } from "./dados/emails";
 import { marcarLinksDoEmail } from "./origem";
+import { emailEntregavel } from "./validacao";
 
 /**
  * E-mails do próprio site, enviados pelo Resend (resend.com).
@@ -76,15 +77,26 @@ export interface EmailDoLote {
  * Manda vários e-mails de uma vez (até 100 por chamada ao Resend), sem anexo e sem agendamento.
  * Um envio por vez fica preso no limite do Resend (2 chamadas por segundo); em lote, 300 e-mails saem em poucos segundos.
  * Devolve, na mesma ordem, o id do Resend de cada e-mail ou o erro dele.
- * Se o Resend recusar o lote inteiro, manda aquele lote um por um (como antes), até `prazo` (horário em ms).
+ * Endereço escrito errado nem vai para o lote: um só fazia o Resend recusar os outros 99 (HTTP 422).
+ * Se mesmo assim um lote for recusado por causa de um e-mail, ele é dividido ao meio até isolar o problema.
+ * Outras falhas mandam aquele lote um por um. Tudo até `prazo` (horário em ms).
  */
 export async function enviarEmailsEmLote(lista: EmailDoLote[], prazo = Infinity): Promise<({ id: string | null } | { erro: string } | null)[]> {
   if (!CHAVE) throw new Error("RESEND_API_KEY não configurada na Vercel: e-mail não enviado");
   const out: ({ id: string | null } | { erro: string } | null)[] = lista.map(() => null);
-  for (let i = 0; i < lista.length; i += 100) {
+  const bons: number[] = [];
+  lista.forEach((e, i) => {
+    if (emailEntregavel(e.para)) bons.push(i);
+    else out[i] = { erro: "Endereço de e-mail escrito errado: não dá para enviar." };
+  });
+  // Cada lote é uma lista de posições em `lista`.
+  const lotes: number[][] = [];
+  for (let i = 0; i < bons.length; i += 100) lotes.push(bons.slice(i, i + 100));
+  while (lotes.length) {
     if (Date.now() > prazo) break;
-    const lote = lista.slice(i, i + 100);
-    const corpo = lote.map((e) => {
+    const lote = lotes.shift()!;
+    const corpo = lote.map((i) => {
+      const e = lista[i];
       const campanha = e.campanha ?? (e.tipo ? CAMPANHA_DO_TIPO[e.tipo] : undefined);
       return {
         from: REMETENTE, to: [e.para], subject: e.assunto, html: campanha ? marcarLinksDoEmail(e.html, campanha) : e.html, text: e.texto,
@@ -93,6 +105,7 @@ export async function enviarEmailsEmLote(lista: EmailDoLote[], prazo = Infinity)
     });
     let ids: (string | null)[] | null = null;
     let falha = "";
+    let recusado = false;
     try {
       const resp = await fetch("https://api.resend.com/emails/batch", {
         method: "POST",
@@ -104,6 +117,7 @@ export async function enviarEmailsEmLote(lista: EmailDoLote[], prazo = Infinity)
         const r = (await resp.json().catch(() => null)) as { data?: { id?: string }[] } | null;
         ids = lote.map((_, j) => r?.data?.[j]?.id ?? null);
       } else {
+        recusado = resp.status === 422;
         falha = `HTTP ${resp.status}: ${(await resp.text()).slice(0, 200)}`;
       }
     } catch (err) {
@@ -111,22 +125,30 @@ export async function enviarEmailsEmLote(lista: EmailDoLote[], prazo = Infinity)
     }
     if (ids) {
       const certos = ids;
-      await Promise.all(lote.map((e, j) => {
-        out[i + j] = { id: certos[j] };
+      await Promise.all(lote.map((i, j) => {
+        const e = lista[i];
+        out[i] = { id: certos[j] };
         return anotarEmail({ resendId: certos[j], para: e.para, tipo: e.tipo ?? "outro", assunto: e.assunto, curso: e.curso, status: "enviado" });
       }));
       // Respeita o limite do Resend entre uma chamada e outra.
       await new Promise((ok) => setTimeout(ok, 600));
       continue;
     }
+    if (recusado && lote.length > 1) {
+      console.warn("[email] lote recusado, dividindo ao meio:", falha);
+      const meio = Math.ceil(lote.length / 2);
+      lotes.unshift(lote.slice(0, meio), lote.slice(meio));
+      await new Promise((ok) => setTimeout(ok, 600));
+      continue;
+    }
     console.error("[email] lote recusado, mandando um por um:", falha);
-    for (let j = 0; j < lote.length; j++) {
+    for (const i of lote) {
       if (Date.now() > prazo) break;
       const comecou = Date.now();
       try {
-        out[i + j] = { id: await enviarEmail(lote[j]) };
+        out[i] = { id: await enviarEmail(lista[i]) };
       } catch (err) {
-        out[i + j] = { erro: (err as Error).message };
+        out[i] = { erro: (err as Error).message };
       }
       await new Promise((ok) => setTimeout(ok, Math.max(0, 550 - (Date.now() - comecou))));
     }

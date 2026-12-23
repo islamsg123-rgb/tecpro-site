@@ -61,7 +61,7 @@ export async function testeCertificado() {
   redirect(`${PAGINA}?teste=${encodeURIComponent(a.email)}#certificado`);
 }
 
-/** Botão "Rodar agora": e-mails 2 a 8 do certificado e prazo de 30 dias, sem esperar as 9h/15h. */
+/** Botão "Rodar agora": e-mails 2 a 8 do certificado e prazo de 30 dias, sem esperar o horário. */
 export async function rodarCertificadoAgora() {
   await exigirAdmin("mensagens");
   await rodarCertificado("painel");

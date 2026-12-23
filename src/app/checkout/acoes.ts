@@ -29,7 +29,7 @@ import { registrarAceiteTermos, type OndeAceitou } from "@/lib/dados/aceite-term
 import { VERSAO_TERMOS } from "@/lib/termos";
 import { dadosMatriculaRapida } from "@/lib/matricula-rapida";
 import {
-  cartaoValido, cepValido, cpfValido, emailValido, soDigitos, telefoneValido, validadeValida,
+  cartaoValido, cepValido, cpfValido, emailEntregavel, soDigitos, telefoneValido, validadeValida,
 } from "@/lib/validacao";
 
 export interface EstadoCheckout {
@@ -87,7 +87,7 @@ function lerComprador(f: FormData, cpfOpcional = false) {
   };
   const campos: Record<string, string> = {};
   if (comprador.nome.split(/\s+/).length < 2) campos.nome = "Informe nome e sobrenome.";
-  if (!emailValido(comprador.email)) campos.email = "E-mail inválido.";
+  if (!emailEntregavel(comprador.email)) campos.email = "Confira o e-mail: ele parece estar escrito errado.";
   if (!(cpfOpcional && !comprador.cpf) && !cpfValido(comprador.cpf)) campos.cpf = "CPF inválido.";
   if (!telefoneValido(comprador.telefone)) campos.telefone = "Telefone inválido.";
   return { comprador, campos };
