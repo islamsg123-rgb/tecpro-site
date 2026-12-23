@@ -318,7 +318,7 @@ export function emailLembrete(d: {
         `Você não precisa recomeçar do zero. É só clicar no botão abaixo e você cai direto em ${proximaHtml}, exatamente de onde parou.`,
       ],
       botao: "Voltar para a minha aula",
-      dica: "Teve alguma dificuldade para entrar, assistir ou fazer a prova? Use o botão “Precisa de ajuda?” no site e a gente te ajuda.",
+      dica: "Teve alguma dificuldade para assistir ou fazer a prova? Abra a aula e toque no botão de suporte, no canto da tela.",
     },
     {
       assunto: voc(`faltam ${faltamTxt} para você terminar ${d.curso}`),
@@ -336,7 +336,7 @@ export function emailLembrete(d: {
         `Lembra por que você começou? Esse objetivo continua aí, e o seu progresso também: ${d.pct}% já feito. Volte hoje, mesmo que seja por uma aula só, e você continua exatamente de onde parou.`,
       ],
       botao: "Voltar a estudar hoje",
-      dica: "Torcemos por você! Se precisar de ajuda, use o botão “Precisa de ajuda?” no site.",
+      dica: "Torcemos por você! Se precisar de ajuda, abra a aula e toque no botão de suporte, no canto da tela.",
     },
   ];
   const v = variacoes[Math.min(Math.max(d.etapa, 1), variacoes.length) - 1];
@@ -475,7 +475,7 @@ export function emailNuncaComecou(d: {
       lista: [
         `<strong>Esqueceu a senha?</strong> Na tela de entrar, peça o link de acesso. Ele chega neste e-mail na hora.`,
         `<strong>O vídeo não abre?</strong> Tente outro navegador, como o Chrome, ou o celular.`,
-        `<strong>Outra dúvida?</strong> Use o botão "Precisa de ajuda?" no site e a gente responde.`,
+        `<strong>Não conseguiu entrar?</strong> No site, toque em "Relatar problema", no canto da tela, e a gente te ajuda.`,
       ],
       botao: "Tentar entrar de novo",
     },

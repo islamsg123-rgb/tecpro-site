@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Dúvidas frequentes", description: "
 export default function PaginaDuvidas() {
   return (
     <>
-      <TopoInfo rotulo="Dúvidas" titulo="Perguntas frequentes" texto="Toque na pergunta para ver a resposta. Não achou? Use o botão de ajuda no canto da tela." />
+      <TopoInfo rotulo="Dúvidas" titulo="Perguntas frequentes" texto="Toque na pergunta para ver a resposta." />
       <section className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
         <Duvidas perguntas={PERGUNTAS_FREQUENTES} />
       </section>
