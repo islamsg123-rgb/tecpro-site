@@ -223,6 +223,15 @@ export async function emailsDoAluno(email: string, limite = 100): Promise<EmailE
   return (data ?? []).map(daLinha);
 }
 
+/** Endereços que não receberam (e-mail voltou, falhou ou foi marcado como spam) nos últimos `dias`. */
+export async function emailsQueVoltaram(dias = 30): Promise<Set<string>> {
+  if (bancoEmDemonstracao) return new Set();
+  const desde = new Date(Date.now() - dias * 86_400_000).toISOString();
+  const linhas = await lerEmPaginas<{ email: string }>((de, ate, contar) => db().from("emails_enviados")
+    .select("email", contar ? { count: "exact" } : undefined).in("status", ["voltou", "falhou", "spam"]).gte("criado_em", desde).order("id").range(de, ate));
+  return new Set(linhas.map((l) => norm(l.email)));
+}
+
 /** Para as prévias (modo demonstração): um histórico de exemplo. */
 export function semearEmailsDemo(email: string): void {
   if (!bancoEmDemonstracao || demo().some((m) => m.email === norm(email))) return;

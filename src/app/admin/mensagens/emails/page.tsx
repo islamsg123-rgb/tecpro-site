@@ -54,11 +54,11 @@ const ficha = (email: string) => `/admin/alunos/ficha?email=${encodeURIComponent
 const cartao = "rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]";
 const nomeCurto = (t: TipoEmailCertificado) => NOME_EMAIL_CERTIFICADO[t].replace(/^\dº /, "");
 
-/** Próxima rodada automática: 9h ou 15h de Brasília (cron 12h e 18h UTC). */
+/** Próxima rodada automática: 9h, 12h, 15h ou 18h de Brasília (cron 12h, 15h, 18h e 21h UTC). */
 function proximaRodada(agora = new Date()): string {
   const d = new Date(agora);
   for (let i = 0; i < 3; i++) {
-    for (const h of [12, 18]) {
+    for (const h of [12, 15, 18, 21]) {
       const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + i, h));
       if (t > agora) return t.toISOString();
     }
@@ -123,7 +123,7 @@ function Agora({ cfg, rodada, proximos, rodou }: {
           {ligado ? "● Ligado" : "○ Desligado"}
         </span>
         {ligado && (
-          <Dica texto="O site prepara os e-mails do 2º ao 8º todo dia às 9h e às 15h e aplica o prazo de 30 dias. O 1º sai sozinho 1 hora depois que a pessoa conclui.">
+          <Dica texto="O site prepara os e-mails do 2º ao 8º todo dia às 9h, 12h, 15h e 18h e aplica o prazo de 30 dias. O 1º sai sozinho 1 hora depois que a pessoa conclui.">
             <span className="text-sm text-slate-600">Próxima rodada: <strong className="text-marca-900">{quandoFoi(proximaRodada())}</strong></span>
           </Dica>
         )}
@@ -439,7 +439,7 @@ function ConfigCertificado({ cfg, erro, aberto }: { cfg: ConfigLembretes; erro?:
             {erro === "desconto" && <p className="mt-2 text-sm text-red-700">Preço de pelo menos R$ 5,00 e menor que o do Certificado Individual.</p>}
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <Dica texto={`Concluiu um curso gratuito e não pagou o certificado: fica com o curso por ${PRAZO_DIAS} dias. Depois, na rodada das 9h, o curso sai da conta e o progresso é apagado. Pix ou boleto gerado nos últimos 4 dias ganha uns dias a mais. Está nos Termos de uso (item 5).`}>
+            <Dica texto={`Concluiu um curso gratuito e não pagou o certificado: fica com o curso por ${PRAZO_DIAS} dias. Depois, na próxima rodada, o curso sai da conta e o progresso é apagado. Pix ou boleto gerado nos últimos 4 dias ganha uns dias a mais. Está nos Termos de uso (item 5).`}>
               <p className="font-semibold text-marca-900">Prazo de {PRAZO_DIAS} dias</p>
             </Dica>
             <div className="mt-2 text-sm text-slate-600">

@@ -6,7 +6,7 @@ import { garantirInicioDoPrazo, rodadaPrazo, type RodadaPrazo } from "./prazo-ce
 /**
  * Rodada própria do certificado (separada dos lembretes de estudo desde 2026-12-09, porque a rodada única
  * das 10h era cortada em 5 minutos antes de chegar nos e-mails do certificado e no prazo de 30 dias).
- * Roda pelo cron /api/cron/certificado (9h e 15h, horário de Brasília) e pelo botão "Rodar agora"
+ * Roda pelo cron /api/cron/certificado (9h, 12h, 15h e 18h, horário de Brasília) e pelo botão "Rodar agora"
  * em Mensagens > E-mails. Faz: e-mails 2 a 8 do certificado e depois o prazo de 30 dias.
  */
 

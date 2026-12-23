@@ -20,7 +20,7 @@ import { comDatasDoCertificado } from "./datas-certificado";
  *  - 1º "comprar": concluiu um curso de certificado pago, viu a tela do certificado e não comprou.
  *     Sai X horas depois (padrão 1). A data desta linha também marca a conclusão, para contar os outros.
  *  - 2º a 8º: X dias depois (padrão 1, 3, 7, 14, 20, 25 e 28), só se a pessoa ainda não comprou/emitiu.
- *     A rodada do certificado (9h e 15h, e o botão Rodar agora) agenda no Resend os que vencem nas próximas 24h.
+ *     A rodada do certificado (9h, 12h, 15h e 18h, e o botão Rodar agora) agenda no Resend os que vencem nas próximas 24h.
  *     Comprou antes: os que faltam são cancelados. O 7º e o 8º só saem com o prazo de 30 dias ligado.
  *     Os nomes no banco vêm da sequência antiga de 4 (comprar2 = 1 dia, comprar3 = 7 dias, comprar4 = 25 dias),
  *     assim quem já recebeu um deles não recebe de novo. Os novos são comprar5 (3 dias), comprar6 (14),
@@ -267,7 +267,7 @@ async function paresDaTabela(tabela: "certificados" | "certificados_pagos"): Pro
 }
 
 /**
- * Rodada dos e-mails 2 a 8 (rodada própria do certificado: cron às 9h e às 15h e botão "Rodar agora"
+ * Rodada dos e-mails 2 a 8 (rodada própria do certificado: cron às 9h, 12h, 15h e 18h e botão "Rodar agora"
  * em Mensagens > E-mails). Agenda no Resend os que vencem nas próximas 24h, para saírem no horário exato.
  *
  * No máximo 1 e-mail por aluno e curso em cada rodada: o mais recente que já venceu (ou vence nas próximas 24h).
@@ -348,6 +348,7 @@ export async function rodadaEmailsCertificado(tempoMs = 230_000): Promise<Rodada
         r.ficaramParaDepois = tarefas.length - i;
         break;
       }
+      const inicioDeste = Date.now();
       const { base, tipo, vence, saiDaConta } = tarefas[i];
       const curso = cursos.find((c) => c.id === base.cursoId)!;
       let semSql = false;
@@ -362,7 +363,7 @@ export async function rodadaEmailsCertificado(tempoMs = 230_000): Promise<Rodada
         if (atrasado) r.recuperados++;
         else r.agendados++;
       } else r.erros++;
-      await new Promise((ok) => setTimeout(ok, 550)); // o Resend aceita até 2 por segundo
+      await new Promise((ok) => setTimeout(ok, Math.max(0, 550 - (Date.now() - inicioDeste)))); // o Resend aceita até 2 por segundo
     }
   } catch (err) {
     console.error("[email certificado] rodada:", err instanceof Error ? err.message : err);
