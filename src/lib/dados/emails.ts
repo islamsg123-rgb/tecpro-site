@@ -83,6 +83,45 @@ export async function anotarEmail(e: {
   }
 }
 
+/** Anota um lote de e-mails enviados de uma vez só (tenta 3 vezes). Nunca lança erro. */
+export async function anotarEmailsEnviados(lista: { resendId: string | null; para: string; tipo: TipoEmail; assunto: string; curso?: string | null }[]): Promise<void> {
+  if (bancoEmDemonstracao) {
+    for (const e of lista) await anotarEmail({ ...e, status: "enviado" });
+    return;
+  }
+  const linhas = lista.map((e) => ({
+    resend_id: e.resendId, email: norm(e.para), tipo: e.tipo, assunto: e.assunto.slice(0, 300), curso_nome: e.curso ?? null, status: "enviado",
+  }));
+  const erro = await inserirComNovaTentativa("emails_enviados", linhas);
+  if (erro) console.error("[historico-emails] anotar lote:", erro);
+}
+
+/** Insere as linhas de uma vez; se a conexão falhar, tenta de novo (3 vezes). Devolve o erro, ou null se deu certo. */
+export async function inserirComNovaTentativa(tabela: string, linhas: Record<string, unknown>[]): Promise<string | null> {
+  let erro = "";
+  for (let vez = 1; vez <= 3; vez++) {
+    try {
+      const { error } = await db().from(tabela).insert(linhas);
+      if (!error) return null;
+      erro = error.message;
+    } catch (err) {
+      erro = (err as Error).message;
+    }
+    if (vez < 3) await new Promise((ok) => setTimeout(ok, 500 * vez));
+  }
+  return erro;
+}
+
+/** Lembretes de estudo que saíram de verdade nos últimos `dias` (anotados na hora do envio, lote por lote). */
+export async function lembretesQueSairam(dias: number): Promise<{ tipo: string; email: string; cursoNome: string | null; quando: string }[]> {
+  if (bancoEmDemonstracao) return [];
+  const desde = new Date(Date.now() - dias * 86_400_000).toISOString();
+  const linhas = await lerEmPaginas<{ tipo: string; email: string; curso_nome: string | null; criado_em: string }>((de, ate, contar) =>
+    db().from("emails_enviados").select("tipo, email, curso_nome, criado_em", contar ? { count: "exact" } : undefined)
+      .in("tipo", ["lembrete", "nunca_comecou", "proximo_curso"]).neq("status", "erro").gte("criado_em", desde).order("id").range(de, ate));
+  return linhas.map((l) => ({ tipo: l.tipo, email: norm(l.email), cursoNome: l.curso_nome, quando: l.criado_em }));
+}
+
 /** Marca como cancelado (e-mail agendado que não vai mais sair). */
 export async function marcarEmailCancelado(resendId: string): Promise<void> {
   try {
