@@ -2,19 +2,6 @@ import Link from "next/link";
 import type { MensagemAjuda } from "@/lib/dados/mensagens";
 import { TIPOS_AJUDA } from "@/lib/suporte";
 import { anotarMensagem, excluirMensagem, marcarResolvida } from "@/app/admin/mensagens/acoes";
-import { Dica } from "./Dica";
-
-const corTipo: Record<string, string> = {
-  video: "bg-purple-100 text-purple-800",
-  aula: "bg-indigo-100 text-indigo-800",
-  prova: "bg-teal-100 text-teal-800",
-  erro: "bg-red-100 text-red-700",
-  acesso: "bg-blue-100 text-blue-800",
-  pagamento: "bg-emerald-100 text-emerald-800",
-  certificado: "bg-amber-100 text-amber-900",
-  duvida: "bg-sky-100 text-sky-800",
-  outro: "bg-slate-100 text-slate-700",
-};
 
 const quando = (iso: string) =>
   new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -53,76 +40,83 @@ function linkGmail(m: MensagemAjuda, conta: string) {
   return `https://mail.google.com/mail/?${q.toString().replace(/\+/g, "%20")}`;
 }
 
-/** Uma mensagem do site, com os botões de resolver, responder e anotar. Usada em Suporte aos alunos e em Problemas relatados. */
-export function CartaoMensagem({ m, conta, motivo }: { m: MensagemAjuda; conta: string; motivo?: string | null }) {
-  const ap = aparelho(m.navegador);
+const diaEHora = (iso: string) =>
+  new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "");
+
+/** Etiqueta curta da linha: só uma por mensagem, dizendo por que a pessoa é prioridade. */
+export interface EtiquetaMensagem { texto: string; cor: string }
+
+/**
+ * Uma mensagem, como numa caixa de e-mail: a linha mostra quem, a etiqueta e o começo do texto;
+ * ao tocar, abre a mensagem inteira com os botões. Usada em Suporte aos alunos e em Problemas relatados.
+ */
+export function CartaoMensagem({ m, conta, motivo, etiqueta }: { m: MensagemAjuda; conta: string; motivo?: string | null; etiqueta?: EtiquetaMensagem | null }) {
+  const nova = m.status === "nova";
+  const detalhes = [
+    motivo,
+    m.cursoNome && `Curso: ${m.cursoNome}`,
+    m.aulaTitulo && `Aula: ${m.aulaTitulo}`,
+    aparelho(m.navegador),
+  ].filter(Boolean).join(" · ");
+  const claro = "rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-marca-900 hover:border-marca-900";
   return (
-    <li id={`m${m.id}`} className={`rounded-2xl border bg-white p-5 ${m.status === "nova" ? "border-laranja-500/60 shadow-sm" : "border-slate-200 opacity-90"}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <Dica texto="O assunto que a pessoa escolheu ao mandar a mensagem."><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${corTipo[m.tipo] ?? corTipo.outro}`}>{TIPOS_AJUDA[m.tipo]}</span></Dica>
-            {m.status === "nova"
-              ? <Dica texto="Ainda não foi resolvida. Depois de responder, clique em Marcar como resolvida."><span className="rounded-full bg-laranja-500 px-2.5 py-1 text-xs font-bold text-marca-900">Nova</span></Dica>
-              : <Dica texto="Já foi marcada como resolvida."><span className="rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800">Resolvida</span></Dica>}
-            <Dica texto={m.origem === "aluno" ? "Enviada pelo botão do site dentro da área do aluno (aulas, meus cursos)." : m.logado ? "Enviada pelo botão do site nas páginas de venda, por alguém que já tinha entrado na conta." : "Enviada pelo botão do site nas páginas de venda, por um visitante sem login."}>
-              <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${m.origem === "aluno" ? "bg-marca-50 text-marca-700" : "bg-slate-100 text-slate-600"}`}>
-                {m.origem === "aluno" ? "Veio da Área do aluno" : m.logado ? "Veio da Loja virtual (com login)" : "Veio da Loja virtual"}
-              </span>
-            </Dica>
-            {motivo && <span className="rounded-full bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">{motivo}</span>}
-            <span className="text-xs text-slate-500">{quando(m.criadoEm)}</span>
+    <li id={`m${m.id}`}>
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-slate-50 group-open:bg-slate-50 sm:px-5 [&::-webkit-details-marker]:hidden">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="truncate font-semibold text-marca-900">{m.nome ?? m.email ?? "Sem nome"}</span>
+              {etiqueta && <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${etiqueta.cor}`}>{etiqueta.texto}</span>}
+              <span className="ml-auto shrink-0 text-xs text-slate-400">{diaEHora(m.criadoEm)}</span>
+            </div>
+            <p className="mt-0.5 truncate text-sm text-slate-500 group-open:hidden">
+              <span className="font-medium text-slate-700">{TIPOS_AJUDA[m.tipo]}:</span> {m.mensagem}
+            </p>
           </div>
-          <p className="mt-2 font-semibold text-marca-900">
-            {m.logado && m.email
-              ? <Link href={`/admin/alunos/ficha?email=${encodeURIComponent(m.email)}`} className="hover:underline">{m.nome ?? m.email}</Link>
-              : m.nome ?? "Sem nome"}
-            {m.email && <span className="ml-2 break-all text-sm font-normal text-slate-500">{m.email}</span>}
-            {m.telefone && <span className="ml-2 whitespace-nowrap text-sm font-normal text-slate-500">· {m.telefone}</span>}
+          <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden><path d="m6 9 6 6 6-6" /></svg>
+        </summary>
+
+        <div className="space-y-3 bg-slate-50 px-4 pb-5 sm:px-5">
+          <p className="whitespace-pre-line rounded-xl border border-slate-200 bg-white p-4 text-[15px] text-slate-800">
+            <span className="mb-1 block text-xs font-semibold text-slate-500">{TIPOS_AJUDA[m.tipo]}</span>
+            {m.mensagem}
           </p>
-          <p className="mt-0.5 text-xs text-slate-500">
-            {[
-              m.cursoNome && `Curso: ${m.cursoNome}`,
-              m.aulaTitulo && `Aula: ${m.aulaTitulo}`,
-              ap,
-            ].filter(Boolean).join(" · ")}
-          </p>
-        </div>
-      </div>
-
-      <p className="mt-3 whitespace-pre-line rounded-xl bg-slate-50 p-3 text-[15px] text-slate-800">{m.mensagem}</p>
-
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        {m.pagina && <a href={m.pagina} target="_blank" rel="noopener noreferrer" className="text-marca-700 underline">Abrir a página onde estava</a>}
-        {m.print && <a href={`/admin/mensagens/imagem/${m.id}`} target="_blank" rel="noopener noreferrer" className="text-marca-700 underline">Ver print anexado</a>}
-      </div>
-
-      {m.anotacao && <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><strong>Anotação da equipe:</strong> {m.anotacao}</p>}
-      {m.status === "resolvida" && m.resolvidaEm && <p className="mt-2 text-xs text-slate-500">Resolvida em {quando(m.resolvidaEm)}{m.resolvidaPor ? ` por ${m.resolvidaPor}` : ""}.</p>}
-
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
-        <form action={marcarResolvida}>
-          <input type="hidden" name="id" value={m.id} />
-          {m.status === "resolvida" && <input type="hidden" name="reabrir" value="1" />}
-          <button className={`rounded-full px-4 py-2 text-sm font-semibold ${m.status === "nova" ? "bg-marca-900 text-white hover:bg-marca-800" : "border border-slate-200 text-slate-600 hover:border-marca-900"}`}>
-            {m.status === "nova" ? "✓ Marcar como resolvida" : "Reabrir"}
-          </button>
-        </form>
-        {m.email && <a href={linkGmail(m, conta)} target="_blank" rel="noopener noreferrer" title="Abre o Gmail numa nova aba, já com a resposta começada" className="rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-marca-900 hover:border-marca-900">Responder pelo Gmail</a>}
-        {m.telefone && <a href={linkWhats(m.telefone)} target="_blank" rel="noopener noreferrer" className="rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-marca-900">Chamar no WhatsApp</a>}
-        <details className="group">
-          <summary className="cursor-pointer list-none rounded-full px-3 py-2 text-sm font-semibold text-slate-500 hover:text-marca-900">{m.anotacao ? "Editar anotação" : "Anotar"}</summary>
-          <form action={anotarMensagem} className="mt-2 flex w-full flex-wrap gap-2 sm:w-[420px]">
+          {m.anotacao && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><strong>Anotação da equipe:</strong> {m.anotacao}</p>}
+          <div className="text-xs text-slate-500">
+            {(m.email || m.telefone) && <p className="break-all">{[m.email, m.telefone].filter(Boolean).join(" · ")}</p>}
+            {detalhes && <p className="mt-0.5">{detalhes}</p>}
+            {!nova && m.resolvidaEm && <p className="mt-0.5">Resolvida em {quando(m.resolvidaEm)}{m.resolvidaPor ? ` por ${m.resolvidaPor}` : ""}.</p>}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {m.email && <a href={linkGmail(m, conta)} target="_blank" rel="noopener noreferrer" title="Abre o Gmail numa nova aba, já com a resposta começada" className="rounded-full bg-marca-900 px-4 py-2 text-sm font-semibold text-white hover:bg-marca-800">Responder pelo Gmail</a>}
+            {m.telefone && <a href={linkWhats(m.telefone)} target="_blank" rel="noopener noreferrer" className={claro}>Chamar no WhatsApp</a>}
+            <form action={marcarResolvida}>
+              <input type="hidden" name="id" value={m.id} />
+              {!nova && <input type="hidden" name="reabrir" value="1" />}
+              <button className={claro}>{nova ? "✓ Marcar como resolvida" : "Reabrir"}</button>
+            </form>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            {m.logado && m.email && <Link href={`/admin/alunos/ficha?email=${encodeURIComponent(m.email)}`} className="text-marca-700 underline">Ficha do aluno</Link>}
+            {m.print && <a href={`/admin/mensagens/imagem/${m.id}`} target="_blank" rel="noopener noreferrer" className="text-marca-700 underline">Ver print</a>}
+            {m.pagina && <a href={m.pagina} target="_blank" rel="noopener noreferrer" className="text-marca-700 underline">Página onde estava</a>}
+            <form action={excluirMensagem} className="ml-auto">
+              <input type="hidden" name="id" value={m.id} />
+              <button className="text-xs text-slate-400 hover:text-red-600">Excluir</button>
+            </form>
+          </div>
+          <form action={anotarMensagem} className="flex gap-2 sm:max-w-md">
             <input type="hidden" name="id" value={m.id} />
-            <input name="anotacao" defaultValue={m.anotacao ?? ""} placeholder="Ex.: liguei para o aluno, vídeo trocado" className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-            <button className="rounded-full bg-marca-900 px-4 py-2 text-sm font-semibold text-white">Salvar</button>
+            <input name="anotacao" defaultValue={m.anotacao ?? ""} aria-label="Anotação da equipe" placeholder="Anotação para a equipe" className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" />
+            <button className="px-2 text-sm font-semibold text-slate-500 hover:text-marca-900">Salvar</button>
           </form>
-        </details>
-        <form action={excluirMensagem} className="ml-auto">
-          <input type="hidden" name="id" value={m.id} />
-          <button className="text-xs text-slate-400 hover:text-red-600">Excluir</button>
-        </form>
-      </div>
+        </div>
+      </details>
     </li>
   );
+}
+
+/** A caixa branca onde ficam as linhas. */
+export function CaixaDeMensagens({ children }: { children: React.ReactNode }) {
+  return <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">{children}</ul>;
 }
