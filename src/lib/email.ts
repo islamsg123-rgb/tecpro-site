@@ -1,5 +1,5 @@
 import "server-only";
-import { anotarEmail, marcarEmailCancelado, type TipoEmail } from "./dados/emails";
+import { anotarEmail, anotarEmailsEnviados, marcarEmailCancelado, type TipoEmail } from "./dados/emails";
 import { marcarLinksDoEmail } from "./origem";
 import { emailEntregavel } from "./validacao";
 
@@ -125,10 +125,10 @@ export async function enviarEmailsEmLote(lista: EmailDoLote[], prazo = Infinity)
     }
     if (ids) {
       const certos = ids;
-      await Promise.all(lote.map((i, j) => {
+      lote.forEach((i, j) => { out[i] = { id: certos[j] }; });
+      await anotarEmailsEnviados(lote.map((i, j) => {
         const e = lista[i];
-        out[i] = { id: certos[j] };
-        return anotarEmail({ resendId: certos[j], para: e.para, tipo: e.tipo ?? "outro", assunto: e.assunto, curso: e.curso, status: "enviado" });
+        return { resendId: certos[j], para: e.para, tipo: e.tipo ?? "outro", assunto: e.assunto, curso: e.curso };
       }));
       // Respeita o limite do Resend entre uma chamada e outra.
       await new Promise((ok) => setTimeout(ok, 600));

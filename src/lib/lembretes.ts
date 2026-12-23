@@ -36,7 +36,7 @@ function fraseDoCurso(c: Curso): string {
 import { SITE_OFICIAL } from "./site";
 import { diasDesde } from "./dias";
 import { titulosLocais } from "./conteudo-escola";
-import { aberturasNuncaComecou, emailsQueVoltaram } from "./dados/emails";
+import { aberturasNuncaComecou, emailsQueVoltaram, inserirComNovaTentativa, lembretesQueSairam } from "./dados/emails";
 
 /** Tempo máximo mandando lembretes numa rodada (a função da Vercel tem 5 minutos no total). */
 const TEMPO_MAXIMO_ENVIO = 200_000;
@@ -317,18 +317,29 @@ export async function listarLembretes(dias = 120, limite = 100_000): Promise<{ l
   }
 }
 
-async function registrar(r: Omit<RegistroLembrete, "id" | "enviadoEm">): Promise<void> {
+/** Grava vários registros de uma vez (500 por chamada, com nova tentativa). Devolve quantos não deu para gravar. */
+async function registrarVarios(lista: Omit<RegistroLembrete, "id">[]): Promise<number> {
   if (bancoEmDemonstracao) {
-    mem().registros.push({ ...r, id: mem().seq++, enviadoEm: new Date().toISOString() });
-    return;
+    for (const r of lista) mem().registros.push({ ...r, id: mem().seq++ });
+    return 0;
   }
-  const { error } = await db().from("lembretes_estudo").insert({
-    // Sem a coluna "tipo" (SQL lembretes-novos-alunos.sql não rodado), os lembretes de parados continuam funcionando.
-    ...(r.tipo !== "parado" ? { tipo: r.tipo } : {}),
-    email: r.email, nome: r.nome, curso_id: r.cursoId, curso_nome: r.cursoNome, etapa: r.etapa, dias_parado: r.diasParado,
-    progresso_pct: r.progressoPct, ultima_atividade: r.ultimaAtividade, status: r.status, detalhe: r.detalhe?.slice(0, 500) ?? null,
-  });
-  if (error) throw new Error(`Não deu para gravar o registro do lembrete: ${error.message}`);
+  // Sem a coluna "tipo" (SQL lembretes-novos-alunos.sql não rodado), só há lembretes de parados: vai sem ela.
+  const comTipo = lista.some((r) => r.tipo !== "parado");
+  let falhou = 0;
+  for (let i = 0; i < lista.length; i += 500) {
+    const parte = lista.slice(i, i + 500);
+    const erro = await inserirComNovaTentativa("lembretes_estudo", parte.map((r) => ({
+      ...(comTipo ? { tipo: r.tipo } : {}),
+      email: r.email, nome: r.nome, curso_id: r.cursoId, curso_nome: r.cursoNome, etapa: r.etapa, dias_parado: r.diasParado,
+      progresso_pct: r.progressoPct, ultima_atividade: r.ultimaAtividade, status: r.status, detalhe: r.detalhe?.slice(0, 500) ?? null,
+      enviado_em: r.enviadoEm,
+    })));
+    if (erro) {
+      console.error("[lembretes] gravar histórico:", erro);
+      falhou += parte.length;
+    }
+  }
+  return falhou;
 }
 
 /** true quando falta rodar o SQL que cria a coluna "tipo" (lembretes para quem nunca começou). */
@@ -742,6 +753,41 @@ interface Envio {
   montar: (etapa: number) => { assunto: string; html: string; texto: string };
 }
 
+/** Quantos dias para trás a rodada confere se todo e-mail que saiu está no histórico. */
+const DIAS_PARA_CONFERIR = 7;
+
+/**
+ * Compara os e-mails que saíram (`sairam`, anotados lote por lote) com o histórico dos lembretes (`enviados`).
+ * `avisos` = os que saíram e não estão no histórico. `faltando` = os registros deles, com o número do e-mail
+ * calculado pelo dia em que saiu; só para quem não voltou a estudar depois (para os outros a sequência recomeça).
+ */
+function envioSemRegistro(
+  sairam: Awaited<ReturnType<typeof lembretesQueSairam>>, enviados: RegistroLembrete[], fila: Envio[], cfg: ConfigLembretes,
+) {
+  const chave = (tipoEmail: string, email: string, curso: string | null) => `${tipoEmail}|${email.trim().toLowerCase()}|${curso ?? ""}`;
+  const gravados = new Map<string, number[]>();
+  for (const h of enviados) {
+    const k = chave(TIPO_EMAIL[h.tipo], h.email, h.cursoNome);
+    gravados.set(k, [...(gravados.get(k) ?? []), new Date(h.enviadoEm).getTime()]);
+  }
+  // O histórico é gravado no fim da rodada: poucos minutos depois do envio.
+  const avisos = sairam.filter((x) => !gravados.get(chave(x.tipo, x.email, x.cursoNome))?.some((t) => Math.abs(t - new Date(x.quando).getTime()) < 3_600_000));
+  const naFila = new Map(fila.map((p) => [chave(TIPO_EMAIL[p.tipo], p.email, p.cursoNome), p]));
+  const faltando: Omit<RegistroLembrete, "id">[] = [];
+  for (const x of avisos) {
+    const p = naFila.get(chave(x.tipo, x.email, x.cursoNome));
+    if (!p || new Date(p.referencia).getTime() >= new Date(x.quando).getTime()) continue;
+    const dias = diasDesde(p.referencia, x.quando) ?? 0;
+    const etapa = etapaPara(dias, cfg, p.tipo);
+    if (!etapa) continue;
+    faltando.push({
+      tipo: p.tipo, email: p.email, nome: p.nome, cursoId: p.cursoId, cursoNome: p.cursoNome, etapa, diasParado: dias,
+      progressoPct: p.pct, ultimaAtividade: p.referencia, status: "enviado", detalhe: null, enviadoEm: x.quando,
+    });
+  }
+  return { faltando, avisos };
+}
+
 async function rodada(base: string): Promise<ResultadoRodada> {
   const cfg = await obterConfigLembretes();
   const r: ResultadoRodada = { enviados: 0, erros: 0, pulados: [], detalhes: [] };
@@ -812,10 +858,16 @@ async function rodada(base: string): Promise<ResultadoRodada> {
   });
 
   const enviados = historico.filter((h) => h.status === "enviado");
+  // Se a rodada anterior mandou e não conseguiu gravar o histórico, completa agora (senão o mesmo e-mail sairia de novo).
+  // Se esta leitura falhar, a rodada para: melhor atrasar do que repetir e-mail.
+  const { faltando, avisos } = envioSemRegistro(await lembretesQueSairam(DIAS_PARA_CONFERIR), enviados, fila, cfg);
+  enviados.push(...faltando.map((f) => ({ ...f, id: 0 })));
+  if (faltando.length) await registrarVarios(faltando);
   const chaveEnvio = (tipo: string, email: string, curso: string, etapa: number, ref: string) => `${tipo}|${email}|${curso}|${etapa}|${new Date(ref).getTime()}`;
   const jaFoi = new Set(enviados.map((h) => chaveEnvio(h.tipo, h.email, h.cursoId, h.etapa, h.ultimaAtividade)));
   const ultimoPorAluno = new Map<string, number>();
   for (const h of enviados) ultimoPorAluno.set(h.email, Math.max(ultimoPorAluno.get(h.email) ?? 0, new Date(h.enviadoEm).getTime()));
+  for (const a of avisos) ultimoPorAluno.set(a.email, Math.max(ultimoPorAluno.get(a.email) ?? 0, new Date(a.quando).getTime()));
   const ultimoParadoDoCurso = new Map<string, number>();
   for (const h of enviados) {
     if (h.tipo !== "parado") continue;
@@ -871,7 +923,8 @@ async function rodada(base: string): Promise<ResultadoRodada> {
   }));
   const resultados = await enviarEmailsEmLote(montados, prazo);
   let faltou = 0;
-  const registros: Omit<RegistroLembrete, "id" | "enviadoEm">[] = [];
+  const registros: Omit<RegistroLembrete, "id">[] = [];
+  const enviadoEm = new Date().toISOString();
   for (let i = 0; i < escolhidos.length; i++) {
     const res = resultados[i];
     if (!res) { faltou++; continue; }
@@ -880,11 +933,11 @@ async function rodada(base: string): Promise<ResultadoRodada> {
     if (erro) { r.erros++; r.detalhes.push(`${p.email}: ${erro}`); } else r.enviados++;
     registros.push({
       tipo: p.tipo, email: p.email, nome: p.nome, cursoId: p.cursoId, cursoNome: p.cursoNome, etapa, diasParado: p.dias,
-      progressoPct: p.pct, ultimaAtividade: p.referencia, status: erro ? "erro" : "enviado", detalhe: erro,
+      progressoPct: p.pct, ultimaAtividade: p.referencia, status: erro ? "erro" : "enviado", detalhe: erro, enviadoEm,
     });
   }
-  // Grava o histórico de 20 em 20 (um por um levava muito tempo com centenas de e-mails).
-  for (let i = 0; i < registros.length; i += 20) await Promise.all(registros.slice(i, i + 20).map(registrar));
+  const semGravar = await registrarVarios(registros);
+  if (semGravar) r.pulados.push(`${semGravar} e-mails saíram, mas não entraram no Histórico. A próxima rodada completa sozinha, sem repetir o e-mail.`);
   if (faltou) r.pulados.push(`Tempo da rodada esgotado depois de ${r.enviados + r.erros} e-mails; ${faltou} ficam para amanhã.`);
   return r;
 }

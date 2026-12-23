@@ -19,10 +19,10 @@ function numeroDoDia(d: Date | string | number): number {
   return Date.UTC(a, m - 1, dia) / DIA;
 }
 
-/** Dias de calendário desde uma data (null = nunca): 0 = hoje, 1 = ontem. */
-export function diasDesde(iso: string | null | undefined): number | null {
+/** Dias de calendário desde uma data (null = nunca): 0 = hoje, 1 = ontem. `ate` = contar até outro momento, não até agora. */
+export function diasDesde(iso: string | null | undefined, ate: Date | string | number = Date.now()): number | null {
   if (!iso) return null;
-  return Math.max(0, numeroDoDia(Date.now()) - numeroDoDia(iso));
+  return Math.max(0, numeroDoDia(ate) - numeroDoDia(iso));
 }
 
 /** Meia-noite (horário de Brasília) do começo dos "últimos N dias", contando hoje como 1 (ISO). */
