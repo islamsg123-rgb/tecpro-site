@@ -7,6 +7,7 @@ import { IconeCertificado, IconeRelogio, IconeSeta } from "./Icones";
 export function CartaoCurso({ curso }: { curso: Curso }) {
   return (
     <Link
+      prefetch={false}
       href={`/cursos/${curso.slug}`}
       className="group flex flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm transition duration-300 hover:-translate-y-1.5 hover:border-laranja-500/40 hover:shadow-2xl hover:shadow-marca-900/10"
     >

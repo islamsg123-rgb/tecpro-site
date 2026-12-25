@@ -1,4 +1,5 @@
 import Image from "next/image";
+import logoTecpro from "../../public/logo-tecpro-transparente.png";
 import type { Curso } from "@/lib/types";
 import { IconeCategoria } from "./Icones";
 
@@ -34,7 +35,7 @@ export function CapaCurso({ curso, className = "" }: { curso: Curso; className?:
 
       {/* Textos (à esquerda) */}
       <div className="relative flex h-full w-[56%] flex-col justify-between p-[5.5%]">
-        <Image src="/logo-tecpro-transparente.png" alt="" width={240} height={88} className="h-auto w-[30%] min-w-12" aria-hidden />
+        <Image src={logoTecpro} alt="" width={240} height={88} className="h-auto w-[30%] min-w-12" aria-hidden />
         <div>
           <span className="flex items-center gap-[1.5cqw] text-[max(9px,2.6cqw)] font-bold uppercase tracking-wider text-laranja-500">
             <IconeCategoria categoria={area} className="h-[max(12px,4cqw)] w-[max(12px,4cqw)] shrink-0" />

@@ -26,11 +26,11 @@ export function ChamadaFinal({ titulo, botao, href, outro }: { titulo: string; b
       <div className="rounded-[2rem] bg-marca-50 px-6 py-10 text-center">
         <h2 className="text-2xl font-extrabold text-marca-900">{titulo}</h2>
         <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <Link href={href} className="inline-flex items-center gap-2 rounded-full bg-laranja-500 px-7 py-3.5 font-bold text-marca-900 transition hover:bg-laranja-400">
+          <Link prefetch={false} href={href} className="inline-flex items-center gap-2 rounded-full bg-laranja-500 px-7 py-3.5 font-bold text-marca-900 transition hover:bg-laranja-400">
             {botao} <IconeSeta className="h-5 w-5" />
           </Link>
           {outro && (
-            <Link href={outro.href} className="rounded-full px-5 py-3 font-semibold text-marca-700 hover:bg-white">
+            <Link prefetch={false} href={outro.href} className="rounded-full px-5 py-3 font-semibold text-marca-700 hover:bg-white">
               {outro.texto}
             </Link>
           )}

@@ -18,7 +18,7 @@ export default async function Validacao({ params }: Props) {
         <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-100 text-3xl font-bold text-red-600">!</span>
         <h1 className="mt-6 text-3xl font-extrabold text-marca-900">Certificado não encontrado</h1>
         <p className="mt-3 text-slate-600">Não existe certificado com o código <strong className="font-mono">{codigo}</strong>. Confira se digitou corretamente.</p>
-        <Link href="/validar" className="mt-8 inline-block font-bold text-marca-700 underline decoration-laranja-500 decoration-2 underline-offset-4">Tentar outro código</Link>
+        <Link prefetch={false} href="/validar" className="mt-8 inline-block font-bold text-marca-700 underline decoration-laranja-500 decoration-2 underline-offset-4">Tentar outro código</Link>
       </section>
     );
   }

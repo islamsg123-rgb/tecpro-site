@@ -13,6 +13,7 @@ export function MaisProcurados({ cursos }: { cursos: Curso[] }) {
         {cursos.map((c, i) => (
           <li key={c.id} className="min-w-0">
             <Link
+              prefetch={false}
               href={`/cursos/${c.slug}`}
               className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-marca-50/60 px-3 py-2.5 transition hover:border-laranja-500/50 hover:bg-white"
             >

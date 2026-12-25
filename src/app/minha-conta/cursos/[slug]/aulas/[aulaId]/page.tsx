@@ -77,7 +77,7 @@ export default async function Aula({ params, searchParams }: Props) {
   return (
     <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_360px]">
       <div className="min-w-0">
-        <Link href={`/minha-conta/cursos/${slug}`} className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-marca-900">
+        <Link prefetch={false} href={`/minha-conta/cursos/${slug}`} className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-marca-900">
           <IconeChevron className="h-4 w-4 rotate-90" /> {c.curso.nome}
         </Link>
 
@@ -148,7 +148,7 @@ export default async function Aula({ params, searchParams }: Props) {
               <p className="text-sm font-bold uppercase tracking-widest text-laranja-500">Curso concluído</p>
               <p className="mt-1 text-lg font-bold">Parabéns! Seu certificado já pode ser emitido.</p>
             </div>
-            <Link href={`/minha-conta/cursos/${slug}#certificado`} className="rounded-full bg-laranja-500 px-6 py-3 font-bold text-marca-900 hover:bg-laranja-400">
+            <Link prefetch={false} href={`/minha-conta/cursos/${slug}#certificado`} className="rounded-full bg-laranja-500 px-6 py-3 font-bold text-marca-900 hover:bg-laranja-400">
               Emitir certificado
             </Link>
             {prazo && <AvisoPrazo ate={dataCurta(prazo)} claro className="w-full" />}
@@ -159,7 +159,7 @@ export default async function Aula({ params, searchParams }: Props) {
 
         <div className="mt-8 grid grid-cols-2 gap-2 sm:flex">
           {anterior && (
-            <Link href={link(anterior.id)} className="col-start-1 inline-flex items-center justify-center gap-1 rounded-full border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-600 hover:border-marca-900">
+            <Link prefetch={false} href={link(anterior.id)} className="col-start-1 inline-flex items-center justify-center gap-1 rounded-full border border-slate-200 bg-white px-5 py-3.5 text-sm font-semibold text-slate-600 hover:border-marca-900">
               <IconeChevron className="h-4 w-4 rotate-90" /> Anterior
             </Link>
           )}
@@ -191,7 +191,7 @@ export default async function Aula({ params, searchParams }: Props) {
                     </Link>
                   );
                 return (
-                  <Link key={a.id} href={link(a.id)} className={`flex items-center gap-3 px-5 py-3 text-sm ${atual ? "bg-laranja-500/10 font-semibold text-marca-900" : "text-slate-600 hover:bg-marca-50"}`}>
+                  <Link prefetch={false} key={a.id} href={link(a.id)} className={`flex items-center gap-3 px-5 py-3 text-sm ${atual ? "bg-laranja-500/10 font-semibold text-marca-900" : "text-slate-600 hover:bg-marca-50"}`}>
                     <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${ok ? "bg-green-500 text-white" : atual ? "border-2 border-laranja-500" : "border-2 border-slate-200"}`}>
                       {ok && <IconeCheck className="h-3.5 w-3.5" />}
                     </span>

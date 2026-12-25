@@ -49,7 +49,7 @@ export default async function MeusCursos() {
           <p className="mt-2 text-slate-500">
             Se acabou de comprar, o acesso aparece assim que o pagamento for confirmado. Confira se entrou com o mesmo e-mail da compra.
           </p>
-          <Link href="/cursos" className="mt-6 inline-block rounded-full bg-laranja-500 px-7 py-3 font-bold text-marca-900">Ver cursos</Link>
+          <Link prefetch={false} href="/cursos" className="mt-6 inline-block rounded-full bg-laranja-500 px-7 py-3 font-bold text-marca-900">Ver cursos</Link>
         </div>
       ) : (
         <>
@@ -95,6 +95,7 @@ export default async function MeusCursos() {
           <div className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {cursos.map((c) => (
               <Link
+                prefetch={false}
                 key={c.curso.id}
                 href={`/minha-conta/cursos/${c.curso.slug}`}
                 className="group flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white transition hover:-translate-y-1 hover:shadow-xl"
@@ -128,7 +129,7 @@ export default async function MeusCursos() {
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <h2 className="text-xl font-bold text-marca-900">Cursos que combinam com você</h2>
                 {areaPrincipal && (
-                  <Link href={`/cursos?categoria=${encodeURIComponent(areaPrincipal)}`} className="text-sm font-bold text-laranja-600 hover:underline">
+                  <Link prefetch={false} href={`/cursos?categoria=${encodeURIComponent(areaPrincipal)}`} className="text-sm font-bold text-laranja-600 hover:underline">
                     Ver mais de {areaPrincipal}
                   </Link>
                 )}

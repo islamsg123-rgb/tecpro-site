@@ -107,7 +107,7 @@ export function CartaoCertificado({
             <a href={`/certificados/${s.certificado.codigo}/pdf`} target="_blank" rel="noopener" className="mt-5 block rounded-full bg-marca-900 py-3.5 text-center font-bold text-white hover:bg-marca-800">
               Baixar certificado (PDF)
             </a>
-            <Link href={`/validar/${s.certificado.codigo}`} className="mt-3 block text-center text-sm font-semibold text-marca-700 hover:underline">
+            <Link prefetch={false} href={`/validar/${s.certificado.codigo}`} className="mt-3 block text-center text-sm font-semibold text-marca-700 hover:underline">
               Ver página de validação
             </Link>
           </>
@@ -122,7 +122,7 @@ export function AvisoPrazo({ ate, className = "", claro = false }: { ate: string
   return (
     <p className={`text-xs leading-relaxed ${claro ? "text-slate-400" : "text-slate-500"} ${className}`}>
       Este curso e o seu progresso ficam disponíveis até {ate}. Emitindo o certificado, o acesso passa a ser para sempre.{" "}
-      <Link href="/termos#prazo" className="underline underline-offset-2">Saiba mais</Link>
+      <Link prefetch={false} href="/termos#prazo" className="underline underline-offset-2">Saiba mais</Link>
     </p>
   );
 }

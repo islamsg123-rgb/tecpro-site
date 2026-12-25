@@ -36,7 +36,7 @@ export default async function MeuCurso({ params, searchParams }: Props) {
         <div className="fundo-grade absolute inset-0" />
         <div className="relative mx-auto flex max-w-7xl flex-col gap-8 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
-            <Link href="/minha-conta" className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-white">
+            <Link prefetch={false} href="/minha-conta" className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-white">
               <IconeChevron className="h-4 w-4 rotate-90" /> Meus cursos
             </Link>
             <h1 className="mt-3 text-3xl font-extrabold sm:text-4xl">{c.curso.nome}</h1>
@@ -83,7 +83,7 @@ export default async function MeuCurso({ params, searchParams }: Props) {
                       );
                     return (
                       <li key={a.id}>
-                        <Link href={link(a.id)} className="flex items-center gap-3 px-5 py-4 text-[15px] hover:bg-marca-50 sm:px-6 sm:py-3.5 sm:text-sm">
+                        <Link prefetch={false} href={link(a.id)} className="flex items-center gap-3 px-5 py-4 text-[15px] hover:bg-marca-50 sm:px-6 sm:py-3.5 sm:text-sm">
                           <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${ok ? "bg-green-500 text-white" : "border-2 border-slate-200"}`}>
                             {ok && <IconeCheck className="h-4 w-4" />}
                           </span>

@@ -43,7 +43,7 @@ export default async function SairLembretes({ searchParams }: Props) {
             </form>
           </>
         )}
-        <Link href="/minha-conta" className="mt-8 inline-block text-sm text-slate-500 hover:text-marca-900">Ir para Meus cursos</Link>
+        <Link prefetch={false} href="/minha-conta" className="mt-8 inline-block text-sm text-slate-500 hover:text-marca-900">Ir para Meus cursos</Link>
       </div>
     </section>
   );

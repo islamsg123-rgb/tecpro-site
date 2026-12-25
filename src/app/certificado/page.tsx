@@ -70,7 +70,7 @@ export default function SobreCertificado() {
             ))}
           </ol>
           <p className="mt-8 text-center text-sm text-slate-600">
-            Recebeu um certificado da Tecpro? <Link href="/validar" className="font-bold text-marca-700 underline decoration-laranja-500 decoration-2 underline-offset-4">Validar certificado</Link>
+            Recebeu um certificado da Tecpro? <Link prefetch={false} href="/validar" className="font-bold text-marca-700 underline decoration-laranja-500 decoration-2 underline-offset-4">Validar certificado</Link>
           </p>
         </div>
       </section>

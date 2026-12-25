@@ -22,7 +22,7 @@ export function FormularioSenha({ email }: { email: string }) {
         <p className="mt-3 text-slate-600">
           Na próxima vez, entre com <strong className="text-marca-900">{email}</strong> e a sua senha. O link por e-mail continua funcionando se preferir.
         </p>
-        <Link href="/minha-conta" className="mt-6 inline-block rounded-full bg-laranja-500 px-7 py-3 font-bold text-marca-900">Ir para meus cursos</Link>
+        <Link prefetch={false} href="/minha-conta" className="mt-6 inline-block rounded-full bg-laranja-500 px-7 py-3 font-bold text-marca-900">Ir para meus cursos</Link>
       </AvisoVisivel>
     );
   }

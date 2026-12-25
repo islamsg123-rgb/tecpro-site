@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import logoTecpro from "../../../public/logo-tecpro-transparente.png";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
@@ -50,7 +51,7 @@ export default async function Entrar({ searchParams }: Props) {
         <div className="relative lg:mt-12">
           {/* No celular a foto some (para o cartão não descer demais): fica só o logo pequeno */}
           <Image
-            src="/logo-tecpro-transparente.png"
+            src={logoTecpro}
             alt="Tecpro Multi Ensino"
             width={453}
             height={165}
@@ -90,7 +91,7 @@ export default async function Entrar({ searchParams }: Props) {
           </div>
           <p className="mt-6 text-center text-sm text-slate-600">
             Ainda não é aluno?{" "}
-            <Link href="/cursos?tipo=gratuitos" className="font-semibold text-marca-700 underline decoration-laranja-500 decoration-2 underline-offset-4 hover:text-marca-900">
+            <Link prefetch={false} href="/cursos?tipo=gratuitos" className="font-semibold text-marca-700 underline decoration-laranja-500 decoration-2 underline-offset-4 hover:text-marca-900">
               Conheça os cursos gratuitos
             </Link>
           </p>
