@@ -454,6 +454,8 @@ export interface ConfigLoja {
   mostrarDepoimentos: boolean;
   /** Carteirinha de estudante no site (faixa em Meus cursos, página /carteirinha e item do menu). */
   carteirinhaLigada?: boolean;
+  /** Venda da carteirinha na área do aluno (/minha-conta/carteirinha). Começa desligada. */
+  vendaCarteirinha?: boolean;
   /** Contatos mostrados no rodapé do site (vazio = não mostra). */
   whatsapp: string;
   emailContato: string;
@@ -473,7 +475,7 @@ export interface ConfigLoja {
 }
 const CONFIG_LOJA_PADRAO: ConfigLoja = {
   gateway: "mercadopago",
-  mesesDeAcesso: null, pesquisaNasAulas: true, mostrarDepoimentos: true, carteirinhaLigada: true, whatsapp: "", emailContato: "", instagram: "",
+  mesesDeAcesso: null, pesquisaNasAulas: true, mostrarDepoimentos: true, carteirinhaLigada: true, vendaCarteirinha: false, whatsapp: "", emailContato: "", instagram: "",
   precoCertIndividual: 3790, precoCertEssencial: 8990, precoCertProfissional: 12990, precoCertExtra: 1990,
   videoParabens: "/video/parabens.mp4",
   googleAnalyticsId: "",

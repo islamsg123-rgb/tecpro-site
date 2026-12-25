@@ -1,5 +1,8 @@
 import "server-only";
-import { bancoEmDemonstracao, db } from "@/lib/dados";
+import { bancoEmDemonstracao, db, type ConfigLoja } from "@/lib/dados";
+
+/** A venda só vale com as duas chaves ligadas: a da carteirinha e a da venda. */
+export const vendaCarteirinhaLigada = (loja: ConfigLoja | null) => loja?.carteirinhaLigada !== false && loja?.vendaCarteirinha === true;
 
 /** Pré-lista da carteirinha de estudante (tabela carteirinha_interesse, migração 0022). */
 

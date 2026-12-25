@@ -125,6 +125,8 @@ export default async function Configuracoes({ searchParams }: Props) {
             <Chave nome="pesquisaNasAulas" ligado={loja.pesquisaNasAulas} titulo="Botão de pesquisa de satisfação nas aulas" texto="O aluno pode, se quiser, dar uma nota e deixar um comentário. As respostas aparecem em Vendas > Pesquisa de satisfação." />
             <Chave nome="mostrarDepoimentos" ligado={loja.mostrarDepoimentos} titulo="Depoimentos na página inicial" texto="Mostra os depoimentos ativos cadastrados em Loja virtual > Depoimentos." />
             <Chave nome="carteirinhaLigada" ligado={loja.carteirinhaLigada !== false} titulo="Carteirinha de estudante" texto="Faixa e botão “Quero a minha” em Meus cursos, página Carteirinha e item do menu. Desligada, tudo some do site." />
+            <Chave nome="vendaCarteirinha" ligado={loja.vendaCarteirinha === true} titulo="Vender a carteirinha" texto="Troca a pré-lista pelo botão “Pedir minha carteirinha”. Precisa da chave de cima ligada." />
+            <a href="/minha-conta/carteirinha" target="_blank" rel="noopener" className="inline-block text-sm font-semibold text-marca-700 underline">Ver a tela de pedido</a>
           </div>
           <label className="mt-5 block">
             <span className="text-sm font-semibold text-marca-900">Código do Google Analytics</span>

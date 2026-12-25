@@ -9,7 +9,7 @@ import { CNPJ_TECPRO } from "./site";
  *
  * Texto-base: vale um advogado revisar.
  */
-export const VERSAO_TERMOS = "2026-12-01";
+export const VERSAO_TERMOS = "2026-12-25";
 
 /** Data da versão por extenso, ex.: 1º de dezembro de 2026. */
 export function versaoPorExtenso(v = VERSAO_TERMOS): string {
@@ -134,6 +134,7 @@ export const SECOES_PRIVACIDADE: SecaoTexto[] = [
     t: "4. Com quem compartilhamos",
     p: [
       "Somente com os serviços necessários para o site funcionar: a plataforma de ensino parceira que hospeda parte das aulas (para liberar o seu acesso), o Mercado Pago (pagamentos), o serviço de envio de e-mails, a hospedagem do site e o banco de dados.",
+      "Se você pedir a carteirinha de estudante: a Monetizze (pagamento) e a FESN (emissão) recebem o seu nome, e-mail e celular.",
       "Usamos também o Google Analytics e o pixel da Meta (Facebook e Instagram) para medir visitas e anúncios. Não vendemos os seus dados.",
     ],
   },

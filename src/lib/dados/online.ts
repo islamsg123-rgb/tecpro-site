@@ -1,5 +1,5 @@
 import "server-only";
-import { bancoEmDemonstracao, db } from "./index";
+import { bancoEmDemonstracao, db, listarCertificados } from "./index";
 import { listarCarrinhos } from "./carrinhos";
 import { JANELA_ONLINE_MS, type LugarOnline } from "../online";
 import type { Canal, OrigemVisita } from "../origem";
@@ -81,7 +81,8 @@ export async function resumoPresenca(): Promise<ResumoPresenca> {
 
 /** Quais (e-mail|curso_id) já têm certificado emitido: quem já tem não está "pagando o certificado". */
 export async function certificadosEmitidos(emails: string[]): Promise<Set<string>> {
-  if (!emails.length || bancoEmDemonstracao) return new Set();
+  if (!emails.length) return new Set();
+  if (bancoEmDemonstracao) return new Set((await listarCertificados()).filter((c) => emails.includes(c.email)).map((c) => `${c.email}|${c.cursoId}`));
   const { data } = await db().from("certificados").select("email, curso_id").in("email", emails);
   return new Set((data ?? []).map((r) => `${r.email}|${r.curso_id}`));
 }

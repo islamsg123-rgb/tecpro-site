@@ -8,7 +8,7 @@ import { MEDALHAS, medalhasGanhas } from "@/components/aluno/Conquistas";
 import { AvisoCertificado } from "@/components/aluno/AvisoCertificado";
 import { AvisoCarteirinha } from "@/components/aluno/AvisoCarteirinha";
 import { certificadosEmitidos } from "@/lib/dados/online";
-import { estaNaPreLista } from "@/lib/carteirinha";
+import { estaNaPreLista, vendaCarteirinhaLigada } from "@/lib/carteirinha";
 import { dadosAvisoCertificado } from "@/lib/aviso-certificado";
 import { CartaoCurso } from "@/components/CartaoCurso";
 import { getCursosPublicos } from "@/lib/cursos";
@@ -97,7 +97,7 @@ export default async function MeusCursos() {
             </Link>
           )}
           {/* Fica depois do "Continuar aula" para não empurrar o botão principal para baixo. */}
-          {carteirinhaLigada && <AvisoCarteirinha temCertificado={temCertificado} estudando={estudando} naPreLista={naPreLista} />}
+          {carteirinhaLigada && <AvisoCarteirinha venda={vendaCarteirinhaLigada(config)} temCertificado={temCertificado} estudando={estudando} naPreLista={naPreLista} />}
 
           <h2 className="mt-12 text-xl font-bold text-marca-900">Todos os meus cursos</h2>
           <div className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

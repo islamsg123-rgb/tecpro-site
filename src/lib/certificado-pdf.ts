@@ -9,16 +9,16 @@ import { CNPJ_TECPRO, SITE_OFICIAL } from "./site";
 
 /** Gera o PDF do certificado (A4 deitado) no padrão visual da Tecpro. */
 
-const AZUL = rgb(1 / 255, 23 / 255, 73 / 255); // #011749
-const LARANJA = rgb(1, 165 / 255, 0); // #FFA500
-const CINZA = rgb(0.36, 0.4, 0.47);
-const CINZA_CLARO = rgb(0.86, 0.88, 0.92);
+export const AZUL = rgb(1 / 255, 23 / 255, 73 / 255); // #011749
+export const LARANJA = rgb(1, 165 / 255, 0); // #FFA500
+export const CINZA = rgb(0.36, 0.4, 0.47);
+export const CINZA_CLARO = rgb(0.86, 0.88, 0.92);
 
 const raiz = process.cwd();
-const ler = (...p: string[]) => readFile(path.join(raiz, ...p));
+export const ler = (...p: string[]) => readFile(path.join(raiz, ...p));
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-function dataPorExtenso(iso: string) {
+export function dataPorExtenso(iso: string) {
   const d = new Date(iso);
   const partes = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "numeric", month: "numeric", year: "numeric" })
     .formatToParts(d)
@@ -28,18 +28,18 @@ function dataPorExtenso(iso: string) {
 
 const dataCurta = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
-function formatarCpf(cpf?: string | null): string | null {
+export function formatarCpf(cpf?: string | null): string | null {
   const d = (cpf ?? "").replace(/\D/g, "");
   return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : null;
 }
 
-function centralizado(page: PDFPage, texto: string, y: number, font: PDFFont, size: number, color = AZUL) {
+export function centralizado(page: PDFPage, texto: string, y: number, font: PDFFont, size: number, color = AZUL) {
   const w = font.widthOfTextAtSize(texto, size);
   page.drawText(texto, { x: (page.getWidth() - w) / 2, y, size, font, color });
 }
 
 /** Quebra o texto em linhas que caibam na largura. */
-function quebrar(texto: string, font: PDFFont, size: number, largura: number): string[] {
+export function quebrar(texto: string, font: PDFFont, size: number, largura: number): string[] {
   const linhas: string[] = [];
   let atual = "";
   for (const palavra of texto.split(" ")) {

@@ -21,7 +21,7 @@ const evento = (nome: string) => {
  * Botão "Quero a minha" coloca o aluno na pré-lista e mostra os 2 requisitos com o que ele já cumpre.
  * "Fechar" esconde por 3 dias neste aparelho.
  */
-export function AvisoCarteirinha({ temCertificado, estudando, naPreLista }: { temCertificado: boolean; estudando: boolean; naPreLista: boolean }) {
+export function AvisoCarteirinha({ temCertificado, estudando, naPreLista, venda = false }: { venda?: boolean; temCertificado: boolean; estudando: boolean; naPreLista: boolean }) {
   const [visivel, setVisivel] = useState(false);
   const [naLista, setNaLista] = useState(naPreLista);
   const [erro, setErro] = useState(false);
@@ -64,11 +64,25 @@ export function AvisoCarteirinha({ temCertificado, estudando, naPreLista }: { te
         ×
       </button>
       <span className="inline-block rounded-full bg-marca-900 px-3 py-1 text-xs font-bold uppercase tracking-wider text-laranja-400">
-        {naLista ? "Pré-cadastro feito" : "Em breve · pré-cadastro"}
+        {venda ? "Novidade" : naLista ? "Pré-cadastro feito" : "Em breve · pré-cadastro"}
       </span>
-      <h2 className="mt-3 pr-8 font-display text-xl font-extrabold leading-tight sm:text-3xl">Carteirinha de estudante: pague meia-entrada</h2>
+      <h2 className="mt-3 pr-8 font-display text-xl font-extrabold leading-tight sm:text-3xl">{venda ? "Peça sua carteirinha de estudante" : "Carteirinha de estudante: pague meia-entrada"}</h2>
 
-      {!naLista ? (
+      {venda ? (
+        <>
+          <p className="mt-2 max-w-2xl text-sm font-medium sm:text-base">
+            Emitida pela FESN, nas versões física e digital. A partir de R$ 39,90.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <Link prefetch={false} href="/minha-conta/carteirinha" onClick={() => evento("aviso_carteirinha_pedir")} className="inline-flex w-full items-center justify-center rounded-full bg-marca-900 px-7 py-3.5 text-base font-bold text-white shadow-lg shadow-marca-900/20 hover:bg-marca-800 sm:w-auto">
+              Pedir minha carteirinha
+            </Link>
+            <Link prefetch={false} href="/carteirinha" onClick={() => evento("aviso_carteirinha_clicou")} className="text-sm font-bold underline underline-offset-4">
+              Saiba mais
+            </Link>
+          </div>
+        </>
+      ) : !naLista ? (
         <>
           <p className="mt-2 max-w-2xl text-sm font-medium sm:text-base">
             Vem aí a carteirinha estudantil da FESN para alunos Tecpro: meia-entrada em cinemas, shows e eventos, carteirinha digital no celular e clube de descontos.
