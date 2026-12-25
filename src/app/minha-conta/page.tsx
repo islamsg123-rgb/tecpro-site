@@ -21,22 +21,30 @@ export const metadata: Metadata = { title: "Meus cursos", robots: { index: false
 export default async function MeusCursos() {
   const aluno = await exigirAluno();
   const cursos = await cursosDoAluno(aluno.email);
-  // Concluiu curso grátis e não emitiu o certificado: janela de lembrete (no máximo 1 vez por dia).
-  const aviso = await dadosAvisoCertificado(aluno.email, cursos);
+  // Tudo o que não depende um do outro é buscado junto, para a página abrir mais rápido.
+  const [aviso, publicos, procurados, config, emitidos, preLista] = await Promise.all([
+    // Concluiu curso grátis e não emitiu o certificado: janela de lembrete (no máximo 1 vez por dia).
+    dadosAvisoCertificado(aluno.email, cursos),
+    cursos.length ? getCursosPublicos().catch(() => []) : [],
+    cursos.length ? idsCursosMaisProcurados().catch(() => [] as string[]) : [],
+    obterConfigLoja().catch(() => null),
+    certificadosEmitidos([aluno.email]).catch(() => new Set<string>()),
+    estaNaPreLista(aluno.email).catch(() => false),
+  ]);
   const emAndamento = cursos.find((c) => c.pct > 0 && c.pct < 100) ?? cursos.find((c) => c.pct < 100);
   // "Cursos que combinam com você": 3 cursos da mesma área dos que o aluno já tem (o curso em andamento decide o empate).
   const combinam = cursos.length === 0 ? [] : cursosQueCombinam(
     [...(emAndamento ? [emAndamento.curso] : []), ...cursos.map((c) => c.curso).filter((c) => c.id !== emAndamento?.curso.id)],
-    await getCursosPublicos().catch(() => []),
-    await idsCursosMaisProcurados().catch(() => [] as string[]),
+    publicos,
+    procurados,
   );
   const areaPrincipal = combinam[0]?.area;
   // Faixa "Carteirinha em breve": mostra o que o aluno já cumpre dos 2 requisitos.
   // Desligada em Configurações da loja: a faixa não aparece.
-  const carteirinhaLigada = (await obterConfigLoja().catch(() => null))?.carteirinhaLigada !== false;
-  const temCertificado = carteirinhaLigada && (await certificadosEmitidos([aluno.email]).catch(() => new Set<string>())).size > 0;
+  const carteirinhaLigada = config?.carteirinhaLigada !== false;
+  const temCertificado = carteirinhaLigada && emitidos.size > 0;
   const estudando = cursos.some((c) => c.pct < 100);
-  const naPreLista = carteirinhaLigada && (await estaNaPreLista(aluno.email).catch(() => false));
+  const naPreLista = carteirinhaLigada && preLista;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
