@@ -1,9 +1,12 @@
 import Image from "next/image";
+import logoTecpro from "../../public/logo-tecpro-transparente.png";
+import logoFormaBrasil from "../../public/logo-forma-brasil.png";
 
 /**
  * Logo da Tecpro (sem alteração) + "+" + logo do programa parceiro Programa Forma Brasil.
  * O logo parceiro é verde e amarelo, então fica numa plaquinha branca para aparecer bem
  * sobre o fundo azul-marinho do cabeçalho e do rodapé.
+ * Os logos são importados (e não "/logo.png") para o navegador guardar a imagem e não perguntar por ela a cada página.
  * Tamanhos: menor no celular, normal a partir de telas médias.
  */
 export function LogoComParceiro({ grande = false }: { grande?: boolean }) {
@@ -12,7 +15,7 @@ export function LogoComParceiro({ grande = false }: { grande?: boolean }) {
   return (
     <span className="flex items-center gap-2 sm:gap-3">
       <Image
-        src="/logo-tecpro-transparente.png"
+        src={logoTecpro}
         alt="Tecpro Multi Ensino"
         width={453}
         height={165}
@@ -24,7 +27,7 @@ export function LogoComParceiro({ grande = false }: { grande?: boolean }) {
       </span>
       <span className="flex shrink-0 items-center rounded-lg bg-white px-2 py-1.5 shadow-sm sm:px-2.5 sm:py-2">
         <Image
-          src="/logo-forma-brasil.png"
+          src={logoFormaBrasil}
           alt="Programa Forma Brasil"
           width={1000}
           height={167}

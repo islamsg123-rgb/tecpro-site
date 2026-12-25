@@ -15,15 +15,15 @@ import resumos from "@/data/resumos-cursos.json";
 type Props = { params: Promise<{ slug: string }> };
 
 /**
- * A página de cada curso fica guardada pronta por 10 minutos (e é refeita na hora quando o painel muda preço/vitrine).
+ * A página de cada curso fica guardada pronta por 1 hora (e é refeita na hora quando o painel muda preço/vitrine).
  * Antes ela era montada a cada visita e a cada "passar o dedo" no catálogo, o que gastava muito na Vercel.
  */
 export const dynamic = "force-static";
-export const revalidate = 600;
+export const revalidate = 3600;
 
 export async function generateStaticParams() {
   // Nenhuma página é montada na publicação (deixa a publicação rápida e barata):
-  // cada curso é montado na 1ª visita e fica guardado por 10 minutos.
+  // cada curso é montado na 1ª visita e fica guardado por 1 hora.
   return [];
 }
 
@@ -76,9 +76,9 @@ export default async function PaginaCurso({ params }: Props) {
         <div className="absolute -left-32 top-0 h-96 w-96 rounded-full bg-marca-500/30 blur-[110px]" />
         <div className="relative mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 lg:pb-24">
           <nav className="flex items-center gap-2 text-sm text-slate-400">
-            <Link href="/cursos" className="hover:text-white">Cursos</Link>
+            <Link prefetch={false} href="/cursos" className="hover:text-white">Cursos</Link>
             <IconeChevron className="h-4 w-4 -rotate-90" />
-            <Link href={`/cursos?categoria=${encodeURIComponent(curso.area)}`} className="flex items-center gap-1.5 hover:text-white">
+            <Link prefetch={false} href={`/cursos?categoria=${encodeURIComponent(curso.area)}`} className="flex items-center gap-1.5 hover:text-white">
               <IconeCategoria categoria={curso.area} className="h-4 w-4 text-laranja-500" /> {curso.area}
             </Link>
           </nav>

@@ -38,7 +38,7 @@ export default async function Checkout({ params }: Props) {
   return (
     <div className="bg-[#f3f6fb]">
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
-        <Link href={`/cursos/${curso.slug}`} className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-marca-900">
+        <Link prefetch={false} href={`/cursos/${curso.slug}`} className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-marca-900">
           <IconeChevron className="h-4 w-4 rotate-90" /> Voltar para o curso
         </Link>
         {gratis ? (

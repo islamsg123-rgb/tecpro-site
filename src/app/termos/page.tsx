@@ -12,7 +12,7 @@ export default function Termos() {
       <h1 className="text-3xl font-extrabold text-marca-900 sm:text-4xl">Termos de uso</h1>
       <p className="mt-2 text-sm text-slate-500">
         Versão de {versaoPorExtenso()}. Veja também a{" "}
-        <Link href="/privacidade" className="font-semibold text-marca-700 underline">Política de privacidade</Link>.
+        <Link prefetch={false} href="/privacidade" className="font-semibold text-marca-700 underline">Política de privacidade</Link>.
       </p>
       <div className="mt-8">
         <TextoSecoes secoes={SECOES_TERMOS} grande />

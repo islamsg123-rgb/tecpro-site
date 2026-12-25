@@ -80,6 +80,7 @@ export default async function Inicio() {
 
             {gratuitos.length > 0 && (
               <Link
+                prefetch={false}
                 href="/cursos?tipo=gratuitos"
                 className="mt-8 inline-flex items-center gap-2 rounded-full bg-laranja-500 px-8 py-4 text-lg font-bold text-marca-900 shadow-xl shadow-laranja-500/30 transition hover:bg-laranja-400"
               >
@@ -177,6 +178,7 @@ export default async function Inicio() {
         <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {areas.map(({ area, qtd }) => (
             <Link
+              prefetch={false}
               key={area}
               href={`/cursos?categoria=${encodeURIComponent(area)}`}
               className="group flex flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-4 transition hover:-translate-y-1 hover:border-laranja-500/50 hover:shadow-xl hover:shadow-marca-900/10 sm:flex-row sm:items-center sm:gap-4 sm:p-5"
@@ -286,7 +288,7 @@ export default async function Inicio() {
                   <li key={t} className="flex items-center gap-2"><IconeCheck className="h-5 w-5 text-laranja-500" /> {t}</li>
                 ))}
               </ul>
-              <Link href="/cursos" className="mt-8 inline-flex items-center gap-2 rounded-full bg-laranja-500 px-7 py-3.5 font-bold text-marca-900 transition hover:bg-laranja-400">
+              <Link prefetch={false} href="/cursos" className="mt-8 inline-flex items-center gap-2 rounded-full bg-laranja-500 px-7 py-3.5 font-bold text-marca-900 transition hover:bg-laranja-400">
                 Escolher meu curso <IconeSeta className="h-5 w-5" />
               </Link>
             </div>
@@ -361,7 +363,7 @@ export default async function Inicio() {
             ) : (
               <>Cursos a partir de <strong className="text-marca-900">{formatarPreco(Math.min(...cursos.map((c) => c.precoCentavos)))}</strong>.{" "}</>
             )}
-            <Link href="/cursos" className="font-bold text-marca-700 underline decoration-laranja-500 decoration-2 underline-offset-4">
+            <Link prefetch={false} href="/cursos" className="font-bold text-marca-700 underline decoration-laranja-500 decoration-2 underline-offset-4">
               Ver todos
             </Link>
           </p>
@@ -387,7 +389,7 @@ function VitrineCursos({
             <h2 className="mt-2 text-3xl font-extrabold text-marca-900 sm:text-4xl">{titulo}</h2>
             {subtitulo && <p className="mt-2 text-slate-500">{subtitulo}</p>}
           </div>
-          <Link href={link} className="flex items-center gap-2 text-sm font-bold text-marca-700 hover:text-laranja-600">
+          <Link prefetch={false} href={link} className="flex items-center gap-2 text-sm font-bold text-marca-700 hover:text-laranja-600">
             {textoLink} <IconeSeta className="h-4 w-4" />
           </Link>
         </div>

@@ -206,7 +206,7 @@ export function JanelaAjuda() {
                   <p className="mt-4 text-sm text-slate-600">
                     {pathname.startsWith("/minha-conta")
                       ? "Problema em uma aula ou no certificado? Abra o curso e toque no botão laranja de suporte."
-                      : <>É só uma dúvida? <Link href="/duvidas" className="font-semibold text-marca-700 underline">Veja as perguntas frequentes</Link>.</>}
+                      : <>É só uma dúvida? <Link prefetch={false} href="/duvidas" className="font-semibold text-marca-700 underline">Veja as perguntas frequentes</Link>.</>}
                   </p>
                 )}
               </div>

@@ -32,7 +32,7 @@ export function AvisoCriarSenha() {
           <p className="text-sm text-slate-600">Com a senha você entra na hora, sem precisar esperar um código no e-mail. Leva 1 minuto.</p>
         </div>
         <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
-          <Link href="/minha-conta/senha" className="rounded-full bg-laranja-500 px-5 py-2.5 text-sm font-bold text-marca-900 hover:bg-laranja-400">
+          <Link prefetch={false} href="/minha-conta/senha" className="rounded-full bg-laranja-500 px-5 py-2.5 text-sm font-bold text-marca-900 hover:bg-laranja-400">
             Criar minha senha
           </Link>
           <button type="button" onClick={() => fechar(adiarAvisoSenha)} className="rounded-full px-2.5 py-2.5 text-sm font-semibold text-slate-600 hover:text-marca-900">

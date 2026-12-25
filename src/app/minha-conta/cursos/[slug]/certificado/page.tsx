@@ -47,7 +47,7 @@ export default async function EmitirCertificado({ params, searchParams }: Props)
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <Link href={pacote ? `/minha-conta/cursos/${slug}/certificado` : `/minha-conta/cursos/${slug}`} className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-marca-900">
+      <Link prefetch={false} href={pacote ? `/minha-conta/cursos/${slug}/certificado` : `/minha-conta/cursos/${slug}`} className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-marca-900">
         <IconeChevron className="h-4 w-4 rotate-90" /> {pacote ? "Ver as outras opções" : c.curso.nome}
       </Link>
 
@@ -100,6 +100,7 @@ export default async function EmitirCertificado({ params, searchParams }: Props)
                   </p>
                 )}
                 <Link
+                  prefetch={false}
                   href={`/minha-conta/cursos/${slug}/certificado?pacote=${p.id}`}
                   className={`mt-5 block rounded-full py-3.5 text-center font-bold ${p.destaque ? "bg-laranja-500 text-marca-900 hover:bg-laranja-400" : "bg-marca-900 text-white hover:bg-marca-800"}`}
                 >

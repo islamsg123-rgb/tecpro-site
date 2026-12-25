@@ -27,7 +27,7 @@ export function VoltarAoPainel() {
   return (
     <div className="fixed bottom-5 left-4 z-40 flex items-center gap-1 rounded-full bg-neutral-950 p-1 pl-4 text-sm text-white shadow-2xl ring-1 ring-white/20 print:hidden">
       <span className="hidden text-xs text-white/70 sm:inline">Vendo como aluno</span>
-      <Link href="/admin" onClick={() => definirModoAluno(false)} className="ml-2 rounded-full bg-laranja-500 px-4 py-2 font-bold text-marca-900 hover:bg-laranja-400">
+      <Link prefetch={false} href="/admin" onClick={() => definirModoAluno(false)} className="ml-2 rounded-full bg-laranja-500 px-4 py-2 font-bold text-marca-900 hover:bg-laranja-400">
         ← Voltar ao painel
       </Link>
     </div>

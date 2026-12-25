@@ -82,7 +82,7 @@ export function AvisoCarteirinha({ temCertificado, estudando, naPreLista }: { te
             >
               {salvando ? "Salvando..." : "Quero a minha carteirinha"}
             </button>
-            <Link href="/carteirinha" onClick={() => evento("aviso_carteirinha_clicou")} className="text-sm font-bold underline underline-offset-4">
+            <Link prefetch={false} href="/carteirinha" onClick={() => evento("aviso_carteirinha_clicou")} className="text-sm font-bold underline underline-offset-4">
               Saiba mais
             </Link>
           </div>
@@ -107,7 +107,7 @@ export function AvisoCarteirinha({ temCertificado, estudando, naPreLista }: { te
               ))}
             </ul>
           </div>
-          <Link href="/carteirinha" onClick={() => evento("aviso_carteirinha_clicou")} className="mt-4 inline-block text-sm font-bold underline underline-offset-4">
+          <Link prefetch={false} href="/carteirinha" onClick={() => evento("aviso_carteirinha_clicou")} className="mt-4 inline-block text-sm font-bold underline underline-offset-4">
             Saiba mais
           </Link>
         </>

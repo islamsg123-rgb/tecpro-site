@@ -175,7 +175,7 @@ function SugestoesDepois({ sugestoes, dados }: { sugestoes: Curso[]; dados: Form
           const s = situacao[c.id];
           return (
             <li key={c.id} className="flex items-center gap-3 rounded-2xl border border-slate-200 p-3">
-              <Link href={`/cursos/${c.slug}`} className="w-24 shrink-0 overflow-hidden rounded-xl">
+              <Link prefetch={false} href={`/cursos/${c.slug}`} className="w-24 shrink-0 overflow-hidden rounded-xl">
                 <CapaCurso curso={c} comTitulo={false} />
               </Link>
               <span className="min-w-0 flex-1">
